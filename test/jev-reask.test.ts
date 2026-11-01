@@ -13,7 +13,8 @@ const HOLDS = ["WAIT", "HOLD", "RIDE"];
 async function harness(env: Record<string, string>) {
   const cfg = testConfig({ DRY_RUN: "true", BEE_START_EQUITY_USD: "1000", ...env });
   const v = view([coin("BTC", { ret7dPct: 25, ret24hPct: 5 }, 100), coin("SOL", { ret7dPct: 20 }, 100), coin("ETH", { ret7dPct: 15 }, 100)]);
-  const feed = { view: () => v, refresh: async () => {}, refreshTickers: async () => {}, lastRefreshAt: NOW } as never;
+  const clock = { t: NOW };
+  const feed = { view: () => v, refresh: async () => {}, refreshTickers: async () => {}, get lastRefreshAt() { return clock.t; } } as never;
   const reqs: Req[] = [];
   const client = {
     async systemOne(req: unknown) {
@@ -26,11 +27,10 @@ async function harness(env: Record<string, string>) {
     },
   };
   const db = new Db(":memory:");
-  const clock = { t: NOW };
   const engine = new Engine({ cfg, db, feed, jev: new Jev({ ...cfg.jev, client, now: () => clock.t }), exec: new SimExecutor(() => v, cfg.risk.takerFeeRate, () => clock.t), bus: new EventBus(db), alerts: new Alerts(undefined), now: () => clock.t });
   await engine.start();
   engine.stop();
-  return { engine, reqs, clock, cfg };
+  return { engine, reqs, clock, cfg, v };
 }
 
 describe("JEV_REASK_MIN", () => {
@@ -59,6 +59,18 @@ describe("JEV_REASK_MIN", () => {
     clock.t += 10_000;
     await engine.tick();
     expect(reqs.length).toBe(2 * first);
+  });
+
+  it("asks before the cache expires when market indicators materially change", async () => {
+    const { engine, reqs, clock, v } = await harness({ JEV_REASK_MIN: "5" });
+    await engine.tick();
+    clock.t += 10_000;
+    await engine.tick();
+    const before = reqs.length;
+    for (const s of v.stats.values()) s.rsi14 = s.rsi14 === 95 ? 5 : 95;
+    clock.t += 10_000;
+    await engine.tick();
+    expect(reqs.length).toBeGreaterThan(before);
   });
 
   it("does not ask for a bunny sent home by the daily loss stop", async () => {

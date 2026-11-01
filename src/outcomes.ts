@@ -40,6 +40,7 @@ interface EvaluationRow {
   arm: string;
   policy_version_id: string;
   answers_json: string | null;
+  metrics_json: string;
 }
 
 /** Turn each menu option into a counterfactual directional portfolio at the decision-time mids. */
@@ -144,7 +145,7 @@ export class OutcomeCollector {
       }
 
       const evaluations = this.db.raw
-        .prepare("SELECT experiment_id, arm, policy_version_id, answers_json FROM decision_evaluations WHERE decision_id = ? ORDER BY id")
+        .prepare("SELECT experiment_id, arm, policy_version_id, answers_json, metrics_json FROM decision_evaluations WHERE decision_id = ? ORDER BY id")
         .all(row.decision_id) as unknown as EvaluationRow[];
       const best = Math.max(...utilities.values());
       const bestLabels = [...utilities].filter(([, value]) => Math.abs(value - best) < 1e-9).map(([label]) => label);
@@ -166,6 +167,16 @@ export class OutcomeCollector {
             utilityBps: Object.fromEntries(utilities),
           };
           if (chosen !== undefined) {
+            const metrics = JSON.parse(evaluation.metrics_json) as Record<string, unknown>;
+            const baseline = typeof metrics.deterministicBaselineChoice === "string" ? utilities.get(metrics.deterministicBaselineChoice) : undefined;
+            if (metrics.source === "jev" && baseline !== undefined) {
+              outcomes += this.db.experiments.recordOutcome({
+                experimentId: evaluation.experiment_id, decisionId: row.decision_id, policyVersionId: evaluation.policy_version_id,
+                ts: now, horizon: row.horizon, metric: "jev_vs_deterministic_gross_markout_bps", value: chosen - baseline,
+                metadata: { ...metadata, baselineChoice: metrics.deterministicBaselineChoice,
+                  limitation: "Selection diagnostic only: excludes execution, stops, sizing, fees, funding and model cost; not portfolio P&L" },
+              }) > 0 ? 1 : 0;
+            }
             outcomes += this.db.experiments.recordOutcome({
               experimentId: evaluation.experiment_id,
               decisionId: row.decision_id,

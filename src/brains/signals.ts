@@ -25,7 +25,7 @@ export class LabSignals {
   votes(slot: string, coins: Array<{ instId: string; coin: string }>, candles: (instId: string) => Candle[]): Record<string, number> | null {
     const plan = this.playbook()?.bees[slot];
     if (!plan?.skills.length) return null;
-    const planKey = plan.skills.map((s) => `${s.id}:${s.weight}`).join("|");
+    const planKey = plan.skills.map((s) => `${s.id}:${s.weight}:${JSON.stringify(s.params)}`).join("|");
     const out: Record<string, number> = {};
     for (const { instId, coin } of coins) {
       const c = candles(instId).filter((x) => x.confirmed);

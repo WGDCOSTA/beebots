@@ -1,4 +1,7 @@
 import { customBrain } from "./bees/custom.js";
+import { evidenceBrain } from "./bees/evidence.js";
+import type { ResearchReport } from "./brains/marketResearch.js";
+import { relationship } from "./market/relationships.js";
 import { BRAINS } from "./bees/index.js";
 import { brainInfo } from "./brains/llm.js";
 import { macro } from "./bees/macro.js";
@@ -91,6 +94,7 @@ export interface EngineDeps {
    */
   specialization?: (id: BeeId) => { kind: "style" | "skill"; id: string; params?: Record<string, number> } | null | undefined;
   skillById?: (id: string) => Skill | undefined;
+  marketResearch?: () => ResearchReport;
   /** A later phase may attach the real decision to an active experiment. No assignment means the baseline arm. */
   experiment?: (id: BeeId, policyVersionId: string) => { experimentId: string; arm: ExperimentArm } | null | undefined;
   /** Separate Jev client and budget for challengers. Shadow answers are recorded but can never reach execution. */
@@ -181,6 +185,7 @@ export class Engine {
   private outcomes: OutcomeCollector;
   private shadow: ShadowRunner | null;
   private experimentEvaluator: ExperimentEvaluator;
+  private evidenceActive = new Set<BeeId>();
 
   /** Every bee this engine runs (the four main agents plus extras), in slot order. */
   private get ids(): BeeId[] {
@@ -221,6 +226,9 @@ export class Engine {
 
     for (const id of this.ids) {
       this.bees[id] = db.loadBee(id) ?? freshBee(id, startEquityOf(cfg, id), this.now());
+      if (cfg.lab.autonomousPaper && this.d.marketResearch && cfg.slots[id].market === "crypto" &&
+        !FIXED_METHOD_STYLES.includes(cfg.slots[id].style) && !cfg.slots[id].rules.trim() &&
+        db.getMeta(`evidence_${id}`) === "v1") this.evidenceActive.add(id);
       await this.d.exec.init(id);
       try {
         const saved = JSON.parse(db.getMeta(`spec_${id}`) ?? "null") as ActiveSpec | null;
@@ -359,9 +367,8 @@ export class Engine {
       if (this.closedAt === null && this.d.closeRequested?.()) this.beginClose(now);
       if (this.closedAt === null && this.d.takeResumeRequest?.()) await this.resumeLast(now);
       if (this.closedAt !== null) await this.windDown(now);
-      else
-        await Promise.all(
-          this.ids.map(async (id) => {
+      else {
+          const processBee = async (id: BeeId) => {
             // The scalp loop may be working this bee right now: it and this tick never act on it at the same time.
             if (this.beeBusy.has(id)) return;
             this.beeBusy.add(id);
@@ -377,8 +384,12 @@ export class Engine {
             } finally {
               this.beeBusy.delete(id);
             }
-          }),
-        );
+          };
+          // Paper ensemble decisions observe earlier fills before building their exposure-filtered menus.
+          if (this.d.cfg.lab.autonomousPaper) {
+            for (const id of this.ids) await processBee(id);
+          } else await Promise.all(this.ids.map(processBee));
+      }
 
       if (now - this.lastEquityAt >= EQUITY_SNAPSHOT_MS) {
         this.lastEquityAt = now;
@@ -429,6 +440,7 @@ export class Engine {
    * every position still shares one aggregate notional/leverage cap. A bee in danger or worse is back to one.
    */
   private slots(id: BeeId): number {
+    if (this.evidenceActive.has(id)) return Math.min(3, this.d.cfg.evolution.maxPositions);
     if (this.spec[id]?.kind === "style" && this.spec[id]?.id === "scalp") return 1; // a scalper holds one position
     const ev = this.d.evolution;
     if (!ev) return Math.min(3, this.d.cfg.evolution.maxPositions);
@@ -606,7 +618,16 @@ export class Engine {
   private choiceFingerprint(id: BeeId, labels: string[], uplR: number | null): string {
     const b = this.bees[id];
     const held = allPositions(b).map((p) => `${p.side}:${p.instId}`);
-    return JSON.stringify([[...labels].sort(), held, uplR === null ? null : Math.floor(uplR)]);
+    const view = this.d.feed.view();
+    const signals = this.brain(id).snapshotCoins(this.ctx(id, this.now())).map((instId) => {
+      const s = view.stats.get(instId);
+      const bars = this.d.feed.candles1h?.(instId).filter((c) => c.confirmed) ?? [];
+      const close = bars.at(-1);
+      const atrPct = s?.atr14Pct;
+      return [instId, close?.ts ?? null, s && close && atrPct && atrPct > 0 ? Math.floor((s.mid / close.c - 1) * 100 / atrPct) : null,
+        s?.rsi14 == null ? null : Math.floor(s.rsi14 / 10), Math.sign(s?.macdHistPct ?? 0)];
+    });
+    return JSON.stringify([[...labels].sort(), held, uplR === null ? null : Math.floor(uplR), signals]);
   }
 
   /** Track the peak and tighten the stop to the ratchet's candidate, if any. */
@@ -616,6 +637,22 @@ export class Engine {
     const atr = this.d.feed.view().stats.get(p.instId)?.atr14Pct ?? null;
     const cand = dynamicRatchetStop(p.side, p.entryPx, p.peakPx, atr, rc.lock, rc.hug);
     if (cand !== null && Number.isFinite(cand)) ratchetStop(p, cand);
+  }
+
+  /** Cross-bot crowding guard for the experimental ensemble; sequential decisions see prior fills. */
+  private correlatedExposure(instId: string, side: Side, ctx: BeeContext): boolean {
+    const target = ctx.candles?.(instId) ?? [];
+    let cluster = 0;
+    for (const bee of Object.values(this.bees)) {
+      for (const p of allPositions(bee)) {
+        if (p.instId === instId) return true;
+        const rel = relationship(target, ctx.candles?.(p.instId) ?? []);
+        const direction = side === p.side ? 1 : -1;
+        if (!rel || rel.correlation * direction >= 0.85) cluster++;
+      }
+    }
+    // Unknown correlation is conservatively counted, not silently assumed independent.
+    return cluster >= 2;
   }
 
   private async decide(id: BeeId, now: number): Promise<void> {
@@ -631,6 +668,15 @@ export class Engine {
     const menu = brain.menu(ctx);
     const legOptions = this.legMenu(id, ctx);
     Object.assign(menu, legOptions);
+    if (this.evidenceActive.has(id)) {
+      for (const [label, option] of Object.entries(menu)) {
+        const i = option.intent;
+        if (i.kind === "open" || i.kind === "leg_open") {
+          const bar = ctx.candles?.(i.instId).filter((c) => c.confirmed).at(-1)?.ts;
+          if (!bar || this.d.db.getMeta(`evidence_bar_${id}_${i.instId}`) === String(bar) || this.correlatedExposure(i.instId, i.side, ctx)) delete menu[label];
+        }
+      }
+    }
     let lab: Record<string, number> | null = null;
     try {
       lab = this.d.labVotes?.(id, brain.snapshotCoins(ctx)) ?? null;
@@ -644,7 +690,9 @@ export class Engine {
     const snap = buildSnapshot(brain, ctx, Object.keys(extra).length ? extra : null, cfg.jev.tech !== false);
     if (brain.id === "boozy" && bee.top1.coin) snap.state.top1 = `${bee.top1.coin} x${bee.top1.streak}`;
     const active = this.spec[id];
-    const method: PolicyDescriptor["method"] = active
+    const method: PolicyDescriptor["method"] = this.evidenceActive.has(id)
+      ? { kind: "skill", id: "evidence_ensemble_v1", params: {} }
+      : active
       ? { kind: active.kind, id: active.id, params: active.params }
       : { kind: brain.id === "skill" ? "skill" : "style", id: brain.id, params: {} };
     const policy = db.experiments.ensurePolicy({
@@ -677,17 +725,24 @@ export class Engine {
     // One legal move and it is "keep what you hold" (a Momentum bee inside its 24h lock): asking Jev buys nothing, so
     // the rules make the call. Only for a hold: a lone open or close still goes to Jev.
     const labels = Object.keys(menu);
+    // Freeze a no-model comparator from the same already-ranked, risk-filtered opportunity menu.
+    // Flat-book choices only: this is a directional markout comparison, not a second execution portfolio.
+    const deterministicBaseline = this.evidenceActive.has(id) && !allPositions(bee).length
+      ? labels.find((label) => menu[label]!.intent.kind === "open") ?? null : null;
     const required = labels.length === 1 && menu[labels[0]!]!.intent.kind === "hold";
     const instructionSuffix = [lab && this.d.labNote ? this.d.labNote : null, survival ? SURVIVAL_NOTE : null, session ? SESSION_NOTE : null, mkt ? CMC_NOTE : null, Object.keys(legOptions).length ? MULTI_ORDER_NOTE : null].filter(Boolean).join(" ");
     const strategy = [brain.strategy, instructionSuffix].filter(Boolean).join(" ");
     // Nothing Jev could choose has changed since it last said hold/wait, a short while ago: keep that answer.
     const fp = this.choiceFingerprint(id, labels, ctx.uplR);
     const asked = this.lastHoldAsk[id];
-    const reuse = cfg.jev.reaskMin > 0 && asked?.fp === fp && now - asked.at < cfg.jev.reaskMin * 60_000 && menu[asked.label]?.intent.kind === "hold";
-    if (jev.capTripped) jevStatus = "daily_cap";
+    const reaskMin = this.evidenceActive.has(id) ? Math.max(5, cfg.jev.reaskMin) : cfg.jev.reaskMin;
+    const reuse = reaskMin > 0 && asked?.fp === fp && now - asked.at < reaskMin * 60_000 && menu[asked.label]?.intent.kind === "hold";
+    // Do not spend tokens on stale market data or a menu with no discretionary decision.
+    if (now - this.d.feed.lastRefreshAt > 3 * cfg.dataRefreshMs + 30_000) jevStatus = "no_options";
     else if (labels.length === 0) jevStatus = "no_options";
     else if (required) r = requiredAnswer(labels[0]!, cfg.jev.model);
     else if (reuse) r = requiredAnswer(asked.label, cfg.jev.model);
+    else if (jev.capTripped) jevStatus = "daily_cap";
     else {
       r = await jev.decide({ strategy, state: snap.state, menu, convictionLabels: brain.convictionLabels });
       if (r.ok && menu[r.choice]?.intent.kind === "hold") this.lastHoldAsk[id] = { fp, label: r.choice, at: now };
@@ -728,11 +783,12 @@ export class Engine {
     const costUsd = r && r.ok ? r.costUsd : 0;
     const dist = r && r.ok ? distributionMetrics(r.probabilities) : null;
     const evaluationMetrics = {
-      source: required ? "rules" : r?.ok ? "jev" : r ? "jev_failure" : "no_answer",
+      source: required || reuse ? "rules" : r?.ok ? "jev" : r ? "jev_failure" : "no_answer",
       jevStatus,
       required,
       actionConfidence: r && r.ok ? r.confidence : null,
       conviction: r && r.ok ? r.convictionRaw : null,
+      deterministicBaselineChoice: r?.ok && !required && !reuse ? deterministicBaseline : null,
       ...(dist ?? { entropy: null, margin: null, topProbability: null, options: labels.length }),
     };
     const decisionId = db.insertDecision({
@@ -770,7 +826,7 @@ export class Engine {
         metrics: evaluationMetrics,
       },
     });
-    if (r?.ok && !required) {
+    if (r?.ok && !required && !reuse) {
       this.outcomes.schedule({ decisionId, bee: id, ts: now, menu, state: bee, view: ctx.view });
       this.shadow?.enqueue({
         decisionId,
@@ -821,6 +877,13 @@ export class Engine {
     );
 
     if (risk.action.kind !== "none") await this.execute(id, risk.action, decisionId, ctx, proposal?.conviction ?? 0);
+    if (this.evidenceActive.has(id) && (risk.action.kind === "open" || risk.action.kind === "leg_open")) {
+      const instId = risk.action.instId;
+      if (allPositions(bee).some((p) => p.instId === instId)) {
+        const bar = ctx.candles?.(instId).filter((c) => c.confirmed).at(-1)?.ts;
+        if (bar) db.setMeta(`evidence_bar_${id}_${instId}`, String(bar));
+      }
+    }
     db.saveBee(bee, now);
   }
 
@@ -1359,7 +1422,9 @@ export class Engine {
    */
   private brain(id: BeeId): BeeBrain {
     const s = this.d.cfg.slots[id];
-    const owner = (this.brains[id] ??= customBrain(this.baseBrain(id), { coins: s.coins, rules: s.rules }));
+    const broad = this.d.cfg.mode === "dry" && this.d.cfg.lab.broadScan && s.market === "crypto";
+    const owner = (this.brains[id] ??= customBrain(this.baseBrain(id), { coins: broad ? [] : s.coins, rules: s.rules }));
+    if (broad) return owner;
     const w = this.watch(id);
     if (!w) return owner;
     const key = `${w.coins.join(",")}|${w.probation.join(",")}`;
@@ -1376,10 +1441,10 @@ export class Engine {
    */
   private baseBrain(id: BeeId): BeeBrain {
     const s = this.d.cfg.slots[id];
-    // Degen stays Degen. On paper, a closed lab gate falls back to its bounded 30-minute quick-trade method so it can
-    // generate forward evidence while the autonomous scalp lab searches. Demo/live remain flat behind the native gate.
+    if (this.evidenceActive.has(id) && this.d.marketResearch) return evidenceBrain(this.d.marketResearch);
+    // A closed native scalp gate means wait, including on paper: never substitute forced exploratory entries.
     if (s.market === "crypto" && s.style === "degen") {
-      if (this.d.cfg.scalp.enabled && (this.scalpAvailable() || this.d.cfg.mode !== "dry")) return scalpBrain(this.scalpDeps());
+      if (this.d.cfg.scalp.enabled) return scalpBrain(this.scalpDeps());
       return BRAINS.degen;
     }
     const a = this.spec[id];
@@ -1433,6 +1498,17 @@ export class Engine {
    * not sooner than SPECIALIZE_MIN_HOURS after its last switch (a new bee's first choice applies at once).
    */
   private adoptSpecialization(id: BeeId, now: number): void {
+    const slot = this.d.cfg.slots[id];
+    if (this.d.cfg.lab.autonomousPaper && this.d.marketResearch && slot.market === "crypto" &&
+      !FIXED_METHOD_STYLES.includes(slot.style) && !slot.rules.trim()) {
+      if (!allPositions(this.bees[id]).length && !this.evidenceActive.has(id)) {
+        this.evidenceActive.add(id);
+        this.d.db.setMeta(`evidence_${id}`, "v1");
+        delete this.brains[id];
+        delete this.watched[id];
+      }
+      if (this.evidenceActive.has(id)) return;
+    }
     if (!this.d.specialization || !this.d.cfg.lab.specialization) return;
     if (FIXED_METHOD_STYLES.includes(this.d.cfg.slots[id].style)) {
       if (this.spec[id]) {
@@ -1461,6 +1537,7 @@ export class Engine {
 
   /** The watchlist the engine applies right now (null = the style's normal coin choice). */
   private watch(id: BeeId): { coins: string[]; probation: string[]; items: Array<{ coin: string; reason: string; probation: boolean; addedAt: number | null }> } | null {
+    if (this.d.cfg.lab.broadScan && this.d.cfg.slots[id].market === "crypto") return null;
     if (!this.d.watchlist) return null;
     const s = this.d.cfg.slots[id];
     try {
@@ -1500,7 +1577,7 @@ export class Engine {
       this.jevDownAlerted = false;
     } else if (!this.jevDownAlerted && now - since > 5 * 60_000) {
       this.jevDownAlerted = true;
-      this.d.alerts.send("Jev unreachable for over 5 minutes: all bunnies holding");
+      this.d.alerts.send("Jev unreachable for over 5 minutes: model-dependent decisions are paused; check credentials and API credits");
     }
   }
 
@@ -1605,6 +1682,7 @@ export class Engine {
       squad: this.d.cfg.slots[id].squad,
       /** The method it trades: its brains' specialisation, or its own style. */
       method: (() => {
+        if (this.evidenceActive.has(id)) return { kind: "skill", id: "evidence_ensemble_v1", name: "Evidence ensemble (paper)", since: null };
         const a = this.spec[id];
         if (a?.kind === "skill") return { kind: "skill", id: a.id, name: this.d.skillById?.(a.id)?.name ?? a.id, since: a.since };
         if (a?.kind === "style") return { kind: "style", id: a.id, name: a.id, since: a.since };
@@ -1701,6 +1779,9 @@ export class Engine {
           return list.map((b) => ({ ...b, label: brainInfo(b.id).label }));
         })(),
         labSignals: !!this.d.labVotes,
+        research: this.d.marketResearch?.() ?? null,
+        broadScan: this.d.cfg.lab.broadScan,
+        autonomousPaper: this.d.cfg.lab.autonomousPaper,
         cmc: this.cmcView(),
         scalp: { enabled: this.d.cfg.scalp.enabled, gateOpen: this.scalpAvailable(), reason: this.d.cfg.scalp.enabled ? (this.d.cfg.scalp.requireLab ? (this.d.scalpGate?.().reason ?? "no lab report") : "lab gate off (paper only)") : "SCALP is off", bees: this.ids.filter((id) => isScalpBrain(this.brain(id))).length },
         watchlist: !!this.d.watchlist,

@@ -20,7 +20,7 @@ const descriptor: PolicyDescriptor = {
 };
 
 describe("decision outcome collector", () => {
-  it("settles markout, regret and Brier once at the configured horizon", () => {
+  it.each([false, true])("settles outcomes and optional deterministic comparison once (comparison=%s)", (comparison) => {
     const db = new Db(":memory:");
     const policy = db.experiments.ensurePolicy(descriptor, NOW);
     const instId = "BTC-USD_UM_XPERP-310404";
@@ -60,19 +60,20 @@ describe("decision outcome collector", () => {
         answeredModel: "jev-1.13.0",
         questions: {},
         answers: { action: { choice: "LONG_BTC", probabilities: { LONG_BTC: 0.8, WAIT: 0.2 } } },
-        metrics: {},
+        metrics: comparison ? { source: "jev", deterministicBaselineChoice: "WAIT" } : {},
       },
     };
     const decisionId = db.insertDecision(decision);
     const collector = new OutcomeCollector(db, [{ name: "1h", ms: 60 * 60_000 }]);
     expect(collector.schedule({ decisionId, bee: "bee1", ts: NOW, menu, state: freshBee("bee1", 333, NOW), view: view([coin("BTC", {}, 100)]) })).toBe(1);
     expect(collector.settle(view([coin("BTC", {}, 110)]), NOW + 59 * 60_000)).toEqual({ targets: 0, outcomes: 0, deferred: 0 });
-    expect(collector.settle(view([coin("BTC", {}, 110)]), NOW + 60 * 60_000)).toEqual({ targets: 1, outcomes: 3, deferred: 0 });
+    expect(collector.settle(view([coin("BTC", {}, 110)]), NOW + 60 * 60_000)).toEqual({ targets: 1, outcomes: comparison ? 4 : 3, deferred: 0 });
 
     const rows = db.raw.prepare("SELECT metric, value FROM experiment_outcomes ORDER BY metric").all() as unknown as Array<{ metric: string; value: number }>;
-    expect(Object.fromEntries(rows.map((r) => [r.metric, r.value]))).toEqual({ action_brier: expect.closeTo(0.08, 10), chosen_markout_bps: expect.closeTo(1000, 8), regret_bps: 0 });
+    expect(Object.fromEntries(rows.map((r) => [r.metric, r.value]))).toEqual({ action_brier: expect.closeTo(0.08, 10), chosen_markout_bps: expect.closeTo(1000, 8), regret_bps: 0,
+      ...(comparison ? { jev_vs_deterministic_gross_markout_bps: expect.closeTo(1000, 8) } : {}) });
     expect(collector.settle(view([coin("BTC", {}, 120)]), NOW + 2 * 60 * 60_000)).toEqual({ targets: 0, outcomes: 0, deferred: 0 });
-    expect((db.raw.prepare("SELECT COUNT(*) AS n FROM experiment_outcomes").get() as { n: number }).n).toBe(3);
+    expect((db.raw.prepare("SELECT COUNT(*) AS n FROM experiment_outcomes").get() as { n: number }).n).toBe(comparison ? 4 : 3);
     db.close();
   });
 });

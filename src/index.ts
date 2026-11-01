@@ -17,6 +17,8 @@ import { loadScalpReport, scalpGate } from "./lab/scalp.js";
 import { checkOkxAccount } from "./okx/account.js";
 import { createOkxCli } from "./okx/cli.js";
 import { createNewsSource } from "./okx/news.js";
+import { MarketResearch } from "./brains/marketResearch.js";
+import { CONTRACT_EVIDENCE_FILE, loadContractEvidence, type ContractEvidence } from "./lab/contractEvidence.js";
 import { createPublicApi } from "./okx/public.js";
 import { createOkxPublicRest } from "./okx/rest.js";
 import { safeError } from "./redact.js";
@@ -337,7 +339,17 @@ async function main() {
   };
   const sessionTimers = [setInterval(sampleSessions, 60_000), setInterval(saveSessions, 10 * 60_000)];
 
+  let contractCache: { at: number; report: ContractEvidence | null } = { at: 0, report: null };
+  const readContracts = () => {
+    if (Date.now() - contractCache.at > 60_000) contractCache = {
+      at: Date.now(), report: loadContractEvidence(join(cfg.lab.dir, CONTRACT_EVIDENCE_FILE)),
+    };
+    return contractCache.report;
+  };
+  // No global-ranking fallback: only the isolated, frozen per-contract report can qualify this policy.
+  const marketResearch = new MarketResearch(skillMap, readRanking, cfg.lab.autonomousPaper ? readContracts : undefined);
   engine = new Engine({
+    marketResearch: () => marketResearch.scan(feed.view(), (id) => feed.candles1h(id), cfg.risk.takerFeeRate, Date.now()),
     cfg, db, feed, jev, shadowJev, exec, bus, alerts, closeRequested: () => existsSync(closeFlag), takeResumeRequest, evolution,
     sessions: () => sessions.calendar,
     cmc: cmcState,
@@ -371,9 +383,10 @@ async function main() {
   // Keep the evidence underneath every learned skill fresh without ever blocking a trading tick. History downloads,
   // walk-forward tournaments and scalp validation run in a child process; their schedule survives engine restarts.
   const swapInstrument = (coin: string) => coin.includes("-") ? coin.toUpperCase() : `${coin.toUpperCase()}-USDT-SWAP`;
+  const executionInstruments = (coins: string[]) => feed.view().gated.filter((id) => coins.some((coin) => coin === id || coin.toUpperCase() === feed.view().instruments.get(id)?.coin));
   const scalpUniverse = () => cfg.scalp.coins.includes("*")
     ? feed.view().gated
-    : cfg.scalp.coins.map(swapInstrument);
+    : cfg.lab.autonomousPaper ? executionInstruments(cfg.scalp.coins) : cfg.scalp.coins.map(swapInstrument);
   const autoLabInstruments = [...new Set([
     "BTC-USDT-SWAP", "ETH-USDT-SWAP", "SOL-USDT-SWAP", "HYPE-USDT-SWAP",
     ...cfg.beeIds.filter((id) => cfg.slots[id].market === "crypto").flatMap((id) => cfg.slots[id].coins.map(swapInstrument)),
@@ -401,15 +414,24 @@ async function main() {
     intervalHours: cfg.lab.autoLabIntervalHours,
     scalpIntervalHours: cfg.lab.autoScalpLabIntervalHours,
     startDelayMin: cfg.lab.autoLabStartDelayMin,
-    instruments: autoLabInstruments,
+    instruments: cfg.lab.autonomousPaper ? () => feed.view().gated.filter((id) => feed.view().instruments.get(id)?.kind === "crypto") : autoLabInstruments,
+    ...(cfg.lab.autonomousPaper ? { historyBase: cfg.okx.apiBase } : {}),
     scalpCoins: scalpUniverse,
     scalpBatchSize: cfg.scalp.universeSize,
     // Coins with passing rules, then coins where the book has rules waiting for a test, then the lab brain's focus.
-    scalpPinned: () => [...new Set([...scalpLabGate().rules.map((rule) => rule.coin), ...coinBook.priorityCoins().slice(0, 10), ...(labBrain?.focus() ?? [])])].map(swapInstrument),
+    scalpPinned: () => {
+      const coins = [...new Set([...scalpLabGate().rules.map((rule) => rule.coin), ...coinBook.priorityCoins().slice(0, 10), ...(labBrain?.focus() ?? [])])];
+      return cfg.lab.autonomousPaper ? executionInstruments(coins) : coins.map(swapInstrument);
+    },
     scalpEnabled: cfg.scalp.enabled,
     run: labProcessRunner(cfg.settingsPath),
     onScalpReport: recordLatestScalpReport,
   });
+  // Refresh once when moving from proxy SWAP histories to the actual execution-contract universe.
+  // The existing attempt backoff and child-process limits still apply; no repeated restart-triggered jobs.
+  if (cfg.lab.autonomousPaper && !db.getMeta("autolab_frozen_contracts_v1")) {
+    if (autoLab.request("ranking", 0)) db.setMeta("autolab_frozen_contracts_v1", "1");
+  }
   autoLab.start();
 
   // The Farmer (brains/farmer.ts): every FARMER_INTERVAL_MIN he looks at all the bunnies, says one line, and may rewrite a

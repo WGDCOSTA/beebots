@@ -176,7 +176,10 @@ export class Jev {
     } catch (err) {
       const latencyMs = this.now() - t0;
       const status = (err as { status?: number }).status;
-      if (status === 429 || status === 529 || (status !== undefined && status >= 500)) {
+      if (status === 401 || status === 402 || status === 403) {
+        // Credentials/billing cannot recover on the next tick. Share one circuit across all bees.
+        this.backoffUntil = this.now() + 15 * 60_000;
+      } else if (status === undefined || status === 429 || status === 529 || status >= 500) {
         this.backoffStep = Math.min(this.backoffStep + 1, 6);
         this.backoffUntil = this.now() + Math.min(60_000, 1000 * 2 ** this.backoffStep);
       }

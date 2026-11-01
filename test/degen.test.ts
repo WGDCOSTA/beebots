@@ -3,7 +3,7 @@ import { degen } from "../src/bees/degen.js";
 import { bee, coin, ctx, NOW, position, testConfig, view } from "./fixtures.js";
 
 describe("Degen", () => {
-  it("scans every gated liquid crypto and limits forced exploration to a small paper-only probe", () => {
+  it("scans every gated liquid crypto without forcing exploration trades", () => {
     const cfg = testConfig();
     const btc = coin("BTC", { ret1hPct: 0.8, macdHistPct: 0.1, volZ: 1, spreadBp: 0.8 });
     const sol = coin("SOL", { ret1hPct: -1.1, macdHistPct: -0.2, volZ: 1.5, spreadBp: 0.7 });
@@ -16,8 +16,8 @@ describe("Degen", () => {
       QUICK_LONG_BTC: { intent: { kind: "open", side: "long", setup: "strict" } },
       WAIT: { intent: { kind: "hold" } },
     });
-    expect(degen.neverForce).toBe(false);
-    expect(degen.forcedEntry?.(c)).toMatchObject({ kind: "open", instId: sol.instId, side: "short", sizeFrac: 0.2, setup: "strict" });
+    expect(degen.neverForce).toBe(true);
+    expect(degen.forcedEntry?.(c)).toBeNull();
     expect(degen.forcedEntry?.({ ...c, cfg: { ...cfg, mode: "live" } })).toBeNull();
   });
 

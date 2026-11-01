@@ -31,6 +31,8 @@ import { contextFor, ingestRanking } from "../graph/hive-mind.js";
 import { consolidate, explain as memoryExplain, hiveReport, path as memoryPath, query as memoryQuery } from "../graph/memory.js";
 import { buildScalpReport, coinOfSet, loadScalpReport, saveScalpReport, scalpGate, scalpReportMarkdown, type CostModel } from "../lab/scalp.js";
 import { CoinBook } from "../lab/coinBook.js";
+import { auditSignal } from "../lab/signalAudit.js";
+import { buildContractEvidence, CONTRACT_EVIDENCE_FILE, saveContractEvidence } from "../lab/contractEvidence.js";
 import { alpacaCacheName, ALPACA_DEFAULT_SYMBOLS, fetchAlpaca } from "../lab/alpaca.js";
 import { BAR_MS, ccxtExchange, datasetSource, fetchHistory, fetchHistoryCcxt, parseCsv, parseFreqtradeJson, readCache, syntheticCandles, writeCache, type Bar, type Dataset } from "../lab/history.js";
 import { skillRegistry, type Skill } from "../lab/skills/index.js";
@@ -141,20 +143,24 @@ async function cmdFetch(f: Record<string, string>) {
   if (f.exchange) return cmdFetchCcxt(f);
   const rest = createOkxPublicRest({ apiBase: (f.base ?? "https://www.okx.com").replace(/\/+$/, ""), timeoutMs: 15_000 });
   const days = defaultDays(f);
+  let failed = 0;
   for (const instId of insts(f) ?? DEFAULT_INSTS) {
     process.stdout.write(`fetching ${instId} ${bar(f)} (${days} days)... `);
     try {
       const c = await fetchHistory(rest, instId, bar(f), days);
       if (!c.length) {
+        failed++;
         console.log("no data");
         continue;
       }
       const file = writeCache(historyDir, instId, bar(f), c);
       console.log(`${c.length} candles -> ${file}`);
     } catch (err) {
+      failed++;
       console.log(`failed: ${(err as Error).message}`);
     }
   }
+  if (f.strict && failed) throw new Error(`History download failed for ${failed} instruments; ranking was not refreshed`);
 }
 
 function cmdCsv(pos: string[], f: Record<string, string>) {
@@ -181,6 +187,39 @@ function loadDatasets(f: Record<string, string>): Dataset[] {
     if (c && c.length > 300) out.push({ id: `${instId} ${b}`, instId, bar: b, candles: c, source: datasetSource(instId) });
   }
   return out;
+}
+
+function cmdAudit(f: Record<string, string>) {
+  if (!insts(f)?.length) throw new Error("audit requires --inst with exact contract identifiers");
+  const datasets = loadDatasets(f);
+  if (!datasets.length) throw new Error("No matching history to audit");
+  const registry = skillRegistry(env.skillsDirs);
+  const ranking: Ranking | null = existsSync(rankingPath) ? JSON.parse(readFileSync(rankingPath, "utf8")) as Ranking : null;
+  const selected = f.skill ? registry.skills.filter((s) => s.id === f.skill) : registry.skills;
+  if (!selected.length) throw new Error("No matching skills");
+  const results = datasets.flatMap((d) => selected.map((s) => ({ dataset: d.id, source: d.source,
+    ...auditSignal(s, d.candles, { ...s.defaults, ...(ranking?.results.find((r) => r.skillId === s.id)?.params ?? {}) }) })));
+  console.log(JSON.stringify({ kind: "sampled_signal_audit", registryErrors: registry.errors, results,
+    limitations: ["Not an ensemble backtest", "No profitability certification", "Sampled prefixes only", "Parameters are current ranking consensus or defaults"] }, null, 2));
+  if (registry.errors.length || results.some((r) => r.status !== "passed_sampled_checks")) process.exitCode = 1;
+}
+
+function cmdContracts(f: Record<string, string>) {
+  const wanted = insts(f);
+  if (!wanted?.length || bar(f) !== "1H" || f.synthetic) throw new Error("contracts requires exact --inst and real 1H history");
+  const datasets = loadDatasets(f);
+  if (datasets.length !== new Set(wanted).size) throw new Error("Missing requested contract history; previous report preserved");
+  const registry = skillRegistry(env.skillsDirs);
+  if (registry.errors.length) throw new Error("Registry import errors; previous report preserved");
+  const report = buildContractEvidence(registry.skills, datasets, { sim: {
+    feeRate: env.takerFeeRate, slippageBps: 2, leverage: 1, stopAtr: 0, fundingPer8hPct: 0.01, startEquity: 1000,
+  } });
+  const path = join(env.dir, CONTRACT_EVIDENCE_FILE);
+  saveContractEvidence(path, report);
+  console.log(JSON.stringify({ file: path, contracts: Object.keys(report.contracts).length,
+    results: Object.values(report.contracts).reduce((n, r) => n + r.results.length, 0),
+    errors: Object.fromEntries(Object.entries(report.contracts).map(([id, r]) => [id, r.errors])),
+    limitation: "Frozen per-contract component validation, not full-policy or forward profitability validation" }));
 }
 
 function cmdScalp(f: Record<string, string>) {
@@ -369,6 +408,11 @@ async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
   const { pos, f } = flags(rest);
   switch (cmd) {
+    case "contracts":
+      return cmdContracts(f);
+    case "audit":
+      cmdAudit(f);
+      break;
     case "fetch":
       return cmdFetch(f);
     case "csv":

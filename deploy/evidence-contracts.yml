@@ -1,0 +1,6 @@
+# Apply after evidence-paper.yml. Keep its previous image tags available for rollback.
+services:
+  engine:
+    image: beebots-engine:exact-contracts-20261031
+  web:
+    image: beebots-web:exact-contracts-20261031

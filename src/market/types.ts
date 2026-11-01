@@ -41,6 +41,8 @@ export interface FundingNow {
 
 /** Everything the snapshot builder and risk layer may know about one coin. Numbers only. */
 export interface CoinStats {
+  /** Last successful indicator refresh for THIS instrument (not the shared refresh timestamp). */
+  updatedAt?: number;
   instId: string;
   coin: string;
   last: number;
