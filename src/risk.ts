@@ -118,6 +118,7 @@ function checkOpen(intent: Intent, input: RiskInput, conviction: number): OpenCh
   const s = view.stats.get(intent.instId);
   const inst = view.instruments.get(intent.instId);
   if (!s || !inst) return { ok: false, why: "no_market_data" };
+  if (s.updatedAt !== undefined && ctx.now - s.updatedAt > input.maxDataAgeMs) return { ok: false, why: "stale_coin_data" };
   if (s.spreadBp > knobs.spreadGateBps) return { ok: false, why: `spread_gate ${s.coin} ${s.spreadBp.toFixed(1)}bp` };
   if (intent.side === "long" && brain.fundingVetoLongZ !== undefined && s.fundingZ !== null && s.fundingZ > brain.fundingVetoLongZ) {
     return { ok: false, why: `funding_veto ${s.coin} z=${s.fundingZ.toFixed(1)}` };

@@ -30,6 +30,8 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       # How often each bunny asks Jev, and the hard daily cap on Jev spend in USD (see docs/COSTS.md).
       TICK_MS: ${TICK_MS:-10000}
+      AUTONOMOUS_PAPER: ${AUTONOMOUS_PAPER:-false}
+      BROAD_MARKET_SCAN: ${BROAD_MARKET_SCAN:-false}
       JEV_DAILY_USD_CAP: ${JEV_DAILY_USD_CAP:-2}
       JEV_SHADOW_ENABLED: ${JEV_SHADOW_ENABLED:-false}
       JEV_SHADOW_DAILY_USD_CAP: ${JEV_SHADOW_DAILY_USD_CAP:-0.25}

@@ -30,6 +30,18 @@ function lab(db: MetaStore, run: (args: LabCommand) => Promise<void>, now: () =>
 }
 
 describe("autonomous lab", () => {
+  it("refreshes exact dynamic contracts on the engine endpoint and scopes the ranking", async () => {
+    const commands: LabCommand[] = [];
+    const db = new MetaStore();
+    const contracts = ["BTC-USD_UM_XPERP-310404"];
+    const auto = lab(db, async (args) => { commands.push(args); }, () => NOW, { instruments: () => contracts, historyBase: "https://eea.okx.com", scalpEnabled: false });
+    expect(await auto.runDue()).toEqual(["ranking"]);
+    expect(commands[0]).toEqual(["fetch", "--inst", contracts[0], "--bar", "1H", "--days", "365", "--base", "https://eea.okx.com", "--strict"]);
+    expect(commands[1]).toEqual(["contracts", "--bar", "1H", "--inst", contracts[0]]);
+    contracts[0] = "ETH-USD_UM_XPERP-310404";
+    await auto.runDue(NOW + 24 * HOUR);
+    expect(commands[2]).toContain(contracts[0]);
+  });
   it("refreshes ranking and scalp evidence, then follows their independent durable schedules", async () => {
     const db = new MetaStore();
     const commands: LabCommand[] = [];

@@ -93,6 +93,9 @@ export interface SystemInfo {
   jevModel: string;
   brains: Array<{ id: string; label?: string; model: string | null; online: boolean }>;
   labSignals: boolean;
+  broadScan?: boolean;
+  autonomousPaper?: boolean;
+  research?: { at: number; ranked: number; registered: number; scanned: number; opportunities: number; rows: Array<{ coin: string; evaluated: number; eligible: number; longs: number; shorts: number; reason: string; betaBtc: number | null; neutral?: number; agreement?: number; evidenceRejections?: Record<string, number> }> } | null;
   watchlist: boolean;
   survival: boolean;
   rewards: boolean;

@@ -156,7 +156,14 @@ export function SystemBar({ snap }: { snap: Snapshot | null }) {
       <span className="sys-group">
         <span className="sys-key">INTEL</span>
         {flag(s.labSignals, "lab votes", "Jev sees each bunny's backtested skill vote per coin")}
-        {flag(s.watchlist, "AI watchlists", "Brains choose each bunny's coins from lab evidence")}
+        {flag(s.watchlist && !s.broadScan, "AI watchlists", s.broadScan ? "Watchlists are advisory; all liquid crypto markets are scanned" : "Brains choose each bunny's coins from lab evidence")}
+        {s.research && <details>
+          <summary>Market scan: {s.research.scanned} coins · {s.research.opportunities} candidates</summary>
+          <p>{s.research.ranked} ranked methods · {s.research.registered} registered. Updated {new Date(s.research.at).toLocaleTimeString()}. Candidates require confirmation by Jev; no validated edge means waiting.</p>
+          <table><thead><tr><th>Coin</th><th>Methods checked</th><th>Eligible</th><th>Long / Short</th><th>Gate</th></tr></thead>
+            <tbody>{s.research.rows.map((r) => <tr key={r.coin}><td>{r.coin}</td><td>{r.evaluated}</td><td>{r.eligible}</td><td>{r.longs} / {r.shorts}<small> · neutral {r.neutral ?? 0} · agreement {Math.round(100 * (r.agreement ?? 0))}%</small></td><td>{r.reason.replaceAll("_", " ")}{Object.entries(r.evidenceRejections ?? {}).map(([reason, count]) => <div key={reason}><small>{reason.replaceAll("_", " ")}: {count}</small></div>)}</td></tr>)}</tbody>
+          </table>
+        </details>}
         {flag(s.survival, "survival", "Health tiers, smaller size in danger, rescue councils")}
         {flag(s.rewards, "rewards", "Points and levels unlock skills, brains, limits")}
         {flag(s.maxPositions > 1 && s.rewards, "multi-orders", "Top performers hold several positions inside one leverage cap", `≤${s.maxPositions}`)}

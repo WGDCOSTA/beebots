@@ -6,6 +6,8 @@ import { DEFAULT_SIM, metrics, score, simulate, type Metrics, type SimOpts } fro
 import { expandGrid, paramKey, type Params, type Skill } from "./skills/types.js";
 
 export interface TournamentOpts {
+  /** Choose once on the initial training prefix; never refit on reserved folds. */
+  selection?: "frozen_initial";
   sim: SimOpts;
   /** Walk-forward folds over the test region. */
   folds: number;
@@ -105,18 +107,25 @@ export function evaluateSkill(skill: Skill, datasets: Dataset[], opts: Tournamen
     const c = ds.candles;
     const windows = walkForwardWindows(c.length, opts);
     if (!windows.length) continue;
-    const sigs = combos.map((p) => ({ p, sig: skill.signal(c, p), stop: stopFor(skill, p, opts.sim) }));
+    const training = opts.selection === "frozen_initial" ? c.slice(0, windows[0]!.train.to) : c;
+    const sigs = combos.map((p) => ({ p, sig: skill.signal(training, p), stop: stopFor(skill, p, opts.sim) }));
+    let frozen: { p: Params; sig: Int8Array; stop: number; score: number } | undefined;
     let compounded = 1;
     windows.forEach((w, f) => {
       let best = sigs[0]!;
       let bestScore = -Infinity;
-      for (const s of sigs) {
+      for (const s of frozen ? [] : sigs) {
         const r = simulate(c, s.sig, { ...opts.sim, stopAtr: s.stop, exits: skill.exits }, w.train.from, w.train.to);
         const sc = score(metrics(r, c, w.train.from, w.train.to, opts.sim.startEquity), opts.minTrades);
         if (sc > bestScore) {
           bestScore = sc;
           best = s;
         }
+      }
+      if (opts.selection === "frozen_initial") {
+        frozen ??= { ...best, sig: skill.signal(c, best.p), score: bestScore };
+        best = frozen;
+        bestScore = frozen.score;
       }
       const r = simulate(c, best.sig, { ...opts.sim, stopAtr: best.stop, exits: skill.exits }, w.test.from, w.test.to);
       const m = metrics(r, c, w.test.from, w.test.to, opts.sim.startEquity);

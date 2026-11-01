@@ -228,6 +228,9 @@ const EnvSchema = z.object({
   SKILLS_DIRS: str("./skills"),
   // Show Jev each bunny's lab vote (its playbook skills on 1h bars). On by default as an evidence-only tiebreaker.
   LAB_SIGNALS: bool(true),
+  // Observe every liquid crypto. Autonomous execution remains opt-in and paper-only.
+  AUTONOMOUS_PAPER: bool(false),
+  BROAD_MARKET_SCAN: bool(false),
   // Let the brains choose each bunny's coins (a watchlist in the playbook). The owner's coins and the style still limit it.
   BRAIN_WATCHLIST: bool(true),
   // Let the brains choose each bunny's specialisation: any style or any backtested lab skill (bees/skill.ts). The bunny
@@ -429,7 +432,7 @@ export interface Config {
   alertWebhookUrl?: string;
   /** LLM brains: keys (never logged, never sent to the dashboard) and which brain each bunny thinks with. */
   brains: { creds: BrainCreds; slots: Record<BeeId, BrainId> };
-  lab: { dir: string; graphPath: string; playbookPath: string; skillsDirs: string[]; signals: boolean; watchlist: boolean; specialization: boolean; specializeMinHours: number; coachIntervalMin: number; coachMaxCallsDay: number; selfResearchIntervalMin: number; selfResearchMaxCallsDay: number; autoLabIntervalHours: number; autoLabStartDelayMin: number; autoScalpLabIntervalHours: number };
+  lab: { autonomousPaper: boolean; broadScan: boolean; dir: string; graphPath: string; playbookPath: string; skillsDirs: string[]; signals: boolean; watchlist: boolean; specialization: boolean; specializeMinHours: number; coachIntervalMin: number; coachMaxCallsDay: number; selfResearchIntervalMin: number; selfResearchMaxCallsDay: number; autoLabIntervalHours: number; autoLabStartDelayMin: number; autoScalpLabIntervalHours: number };
   evolution: {
     survival: boolean;
     dangerPct: number;
@@ -643,6 +646,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, settings: Setti
       slots: brainSlots(allIds, { bee1: e.BEE1_BRAIN, bee2: e.BEE2_BRAIN, bee3: e.BEE3_BRAIN, bee4: e.BEE4_BRAIN }, settings),
     },
     lab: {
+      autonomousPaper: mode === "dry" && e.AUTONOMOUS_PAPER,
+      broadScan: mode === "dry" && e.BROAD_MARKET_SCAN,
       dir: e.LAB_DIR,
       graphPath: e.GRAPH_PATH,
       playbookPath: `${e.LAB_DIR.replace(/\/+$/, "")}/playbook.json`,

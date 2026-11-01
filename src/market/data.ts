@@ -198,13 +198,14 @@ export class MarketFeed {
           const isTrend = trendIds.includes(id);
           const [c15, c1h, c4h, funding, fHist, daily] = await Promise.all([
             this.api.candles(id, "15m", 100),
-            this.api.candles(id, "1H", 200),
+            this.api.candles(id, "1H", 300),
             isTrend ? this.api.candles(id, "4H", 300) : Promise.resolve(null),
             this.api.funding(id).catch(() => null),
             this.fundingHistory(id, now),
             dailyIds.includes(id) ? this.dailyOf(id, now) : Promise.resolve(null),
           ]);
           const s = computeStats(inst, tickers.get(id)!, c15, c1h);
+          s.updatedAt = now;
           if (funding && Number.isFinite(funding.rate)) {
             s.fundingPct = funding.rate * 100;
             s.fundingZ = fHist.length ? zScore(funding.rate, fHist) : null;

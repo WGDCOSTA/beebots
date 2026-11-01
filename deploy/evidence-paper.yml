@@ -1,0 +1,12 @@
+# Apply after the existing production compose files; never changes Arena or its image.
+services:
+  engine:
+    image: beebots-engine:evidence-paper-20261031
+    environment:
+      MODE: dry
+      DRY_RUN: "true"
+      AUTONOMOUS_PAPER: "true"
+      BROAD_MARKET_SCAN: "true"
+      JEV_REASK_MIN: "5"
+  web:
+    image: beebots-web:evidence-paper-20261031

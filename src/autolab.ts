@@ -17,7 +17,9 @@ export interface AutoLabOpts {
   intervalHours: number;
   scalpIntervalHours: number;
   startDelayMin: number;
-  instruments: string[];
+  instruments: string[] | (() => string[]);
+  /** Match the engine's regional market endpoint when selecting exact execution contracts. */
+  historyBase?: string;
   /** A function keeps wildcard universes fresh as volume/risk gates change. */
   scalpCoins: string[] | (() => string[]);
   /** Number of rotating instruments per run. Omit to test the whole fixed list (legacy behaviour). */
@@ -100,12 +102,14 @@ export class AutoLab {
   async runDue(at = this.now()): Promise<AutoLabJob[]> {
     if (this.running) return [];
     const done: AutoLabJob[] = [];
-    if (this.o.intervalHours > 0 && this.due("ranking", this.o.intervalHours, at)) {
+    const instruments = typeof this.o.instruments === "function" ? this.o.instruments() : this.o.instruments;
+    if (instruments.length && this.o.intervalHours > 0 && this.due("ranking", this.o.intervalHours, at)) {
       try {
+        const scoped = typeof this.o.instruments === "function";
         await this.runJob("ranking", [
-          ["fetch", "--inst", this.o.instruments.join(","), "--bar", "1H", "--days", "365"],
-          ["run", "--bar", "1H"],
-        ], at);
+          ["fetch", "--inst", instruments.join(","), "--bar", "1H", "--days", "365", ...(this.o.historyBase ? ["--base", this.o.historyBase] : []), ...(scoped ? ["--strict"] : [])],
+          [scoped ? "contracts" : "run", "--bar", "1H", ...(scoped ? ["--inst", instruments.join(",")] : [])],
+        ], at, instruments);
         done.push("ranking");
       } catch (err) {
         log.warn("autonomous lab job failed", { job: "ranking", err: safeError(err) });
@@ -115,7 +119,7 @@ export class AutoLab {
       const batch = this.scalpBatch();
       try {
         await this.runJob("scalp", [
-          ["fetch", "--inst", batch.coins.join(","), "--bar", "1m", "--days", "14"],
+          ["fetch", "--inst", batch.coins.join(","), "--bar", "1m", "--days", "14", ...(this.o.historyBase ? ["--base", this.o.historyBase, "--strict"] : [])],
           ["scalp", "--inst", batch.coins.join(",")],
         ], at, batch.coins, this.o.onScalpReport);
         const cursor = Number(this.o.db.getMeta(SCALP_CURSOR)) || 0;
@@ -141,7 +145,7 @@ export class AutoLab {
     }
   }
 
-  private async runJob(job: AutoLabJob, commands: LabCommand[], at: number, instruments = this.o.instruments, after?: () => Promise<void> | void): Promise<void> {
+  private async runJob(job: AutoLabJob, commands: LabCommand[], at: number, instruments: string[] = [], after?: () => Promise<void> | void): Promise<void> {
     this.running = job;
     this.o.db.setMeta(meta(job, "attempt"), String(at));
     log.info("autonomous lab started", { job, instruments });

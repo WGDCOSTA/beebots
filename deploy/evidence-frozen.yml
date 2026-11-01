@@ -1,0 +1,4 @@
+# Append after evidence-contracts.yml; keep that image available for rollback.
+services:
+  engine:
+    image: beebots-engine:frozen-contracts-20261101

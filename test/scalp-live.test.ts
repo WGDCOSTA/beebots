@@ -306,7 +306,7 @@ describe("the engine: Jev sets a mandate, code scalps inside it", () => {
     expect(r.engine.snapshot().system!.scalp.reason).toMatch(/no edge/);
   });
 
-  it("keeps Degen out of generic hourly specialisations and paper-trades its quick fallback while the scalp lab searches", async () => {
+  it("keeps Degen flat when the scalp lab has no edge instead of forcing a fallback trade", async () => {
     const closed = { open: false, reason: "the lab found no edge after costs", rules: [], costs: DEFAULT_COSTS, ageDays: 1 } satisfies ScalpGate;
     const r = rig({}, closed, true, "WAIT");
     await r.engine.start();
@@ -316,12 +316,11 @@ describe("the engine: Jev sets a mandate, code scalps inside it", () => {
     await r.engine.tick();
     const brain = (r.engine as unknown as { brain(id: string): { id: string } }).brain("bee4");
     const degen = r.engine.snapshot().bees.find((bee) => bee.bee === "bee4")!;
-    expect(brain.id).toBe("degen");
-    expect(degen.method).toMatchObject({ kind: "own", id: "degen" });
-    expect(degen.scalp).toBeNull();
+    expect(brain.id).toBe("scalp");
+    expect(degen.scalp).not.toBeNull();
     const recorded = r.db.raw.prepare("SELECT choice, action_json AS action, vetoed_by AS vetoed, forced_by AS forced, status FROM decisions WHERE bee = 'bee4' ORDER BY id DESC LIMIT 1").get() as { choice: string; action: string; vetoed: string | null; forced: string | null; status: string };
-    expect(r.engine.bees.bee4.position, JSON.stringify(recorded)).toBeTruthy();
-    expect(recorded.forced).toBe("max_flat");
+    expect(r.engine.bees.bee4.position, JSON.stringify(recorded)).toBeNull();
+    expect(recorded.forced).not.toBe("max_flat");
     expect(JSON.parse(r.db.getMeta("spec_bee4") ?? "null")).toBeNull();
   });
 

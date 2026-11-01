@@ -21,6 +21,18 @@ const answers = { action: { type: "choice", choice: "APE_PENGU", confidence: 0.6
 const base = { apiKey: "k", model: "jev-1.13.0", timeoutMs: 2000, dailyUsdCap: 5, usdPerMTok: 0.042 };
 
 describe("Jev client", () => {
+  it("opens a shared 15-minute billing circuit and recovers on the next successful probe", async () => {
+    let now = 1_000_000;
+    let paid = false;
+    const f = fake(() => paid ? answers : Object.assign(new Error("no credits"), { status: 402 }));
+    const j = new Jev({ ...base, client: f, now: () => now });
+    expect((await j.decide(ask)).ok).toBe(false);
+    for (let i = 0; i < 50; i++) await j.decide(ask);
+    expect(f.calls).toHaveLength(1);
+    paid = true; now += 15 * 60_000;
+    expect((await j.decide(ask)).ok).toBe(true);
+    expect(j.downSince).toBeNull();
+  });
   it("returns choice, probabilities, rounded conviction and exact cost", async () => {
     const j = new Jev({ ...base, client: fake(answers, 500) });
     const r = await j.decide(ask);

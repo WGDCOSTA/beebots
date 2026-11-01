@@ -10,8 +10,6 @@ import type { Skill } from "../lab/skills/types.js";
 import { atrStop, r2 } from "./common.js";
 import type { BeeBrain, BeeContext, Intent, Menu } from "./types.js";
 
-/** Coins a skill brain scans per tick (most liquid first): enough choice, bounded CPU. */
-const SCAN = 12;
 
 export interface SkillSpec {
   skill: Skill;
@@ -55,7 +53,6 @@ export function skillBrain(spec: SkillSpec): BeeBrain {
   const cache = new Map<string, { at: string; sig: number | null }>();
   const scanned = (ctx: BeeContext): CoinStats[] =>
     ctx.view.gated
-      .slice(0, SCAN)
       .map((id) => ctx.view.stats.get(id))
       .filter((s): s is CoinStats => !!s && s.spreadBp <= ctx.knobs.spreadGateBps);
   const signal = (ctx: BeeContext, instId: string) => (ctx.candles ? skillSignal(spec, ctx.candles(instId), cache, `${instId}`) : null);

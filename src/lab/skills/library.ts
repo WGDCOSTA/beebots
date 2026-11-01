@@ -211,8 +211,13 @@ export const BUILTIN_SKILLS: Skill[] = [
         open[i] = dOpen;
         range[i] = prevRange;
       }
-      // The last bar of each UTC day closes the position (bar timestamps are known in advance, prices are not).
-      const lastOfDay = (i: number) => i + 1 >= n || dayOf(i + 1) !== dayOf(i);
+      // Infer the current bar's closing time from the preceding interval, never from a future row
+      // or the end of the input array. Runtime always observes a truncated array.
+      const lastOfDay = (i: number) => {
+        if (i === 0) return false;
+        const step = c[i]!.ts - c[i - 1]!.ts;
+        return step > 0 && step <= DAY && Math.floor((c[i]!.ts + step) / DAY) > dayOf(i);
+      };
       return positions(n, {
         longEntry: (i) => !lastOfDay(i) && c[i]!.c > open[i]! + p.k! * range[i]!,
         longExit: lastOfDay,

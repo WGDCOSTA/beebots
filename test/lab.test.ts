@@ -21,9 +21,8 @@ describe("skills never look ahead", () => {
       const full = s.signal(c, p);
       const cut = 600;
       const part = s.signal(c.slice(0, cut), p);
-      // The last bar of a truncated series may differ only for williams_vol_breakout, whose day-end exit uses the next
-      // bar's timestamp (known in advance); every earlier bar must match exactly.
-      for (let i = 0; i < cut - 1; i++) expect(part[i]).toBe(full[i]);
+      // Runtime trades the last available closed candle: it must match the historical prefix too.
+      for (let i = 0; i < cut; i++) expect(part[i]).toBe(full[i]);
     });
   }
 });
