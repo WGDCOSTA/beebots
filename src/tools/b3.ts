@@ -55,7 +55,7 @@ async function setPassword(dir: string): Promise<void> {
 
 function openStore(dir: string): B3Store {
   const path = join(dir, "b3.sqlite");
-  if (!existsSync(path)) throw new Error("Ainda não há dados gravados. Abra o Beebots B3 com o MT5 ligado primeiro.");
+  if (!existsSync(path)) throw new Error("Ainda não há dados gravados. Abra o Beebots B3 com o leitor ligado primeiro.");
   return new B3Store(path);
 }
 
@@ -80,9 +80,9 @@ function compare(dir: string, file: string, symbol: string): boolean {
     ok &&= pass;
     // Rounded down, so 98.96% never reads as an approved 99.0%.
     const pct = (Math.floor(r.pct * 10) / 10).toFixed(1).replace(".", ",");
-    console.log(`${pass ? "APROVADO " : "REPROVADO"} ${brDate(day)} ${symbol}: ${pct}% de ${r.minutes} minutos iguais (só no Profit: ${r.onlyProfit}; só no MT5: ${r.onlyMt5})`);
+    console.log(`${pass ? "APROVADO " : "REPROVADO"} ${brDate(day)} ${symbol}: ${pct}% de ${r.minutes} minutos iguais (só no Profit: ${r.onlyProfit}; só no Beebots: ${r.onlyMt5})`);
     if (r.shiftMin) console.log(`  Horário do Profit ajustado em ${r.shiftMin} min para comparar.`);
-    for (const e of r.examples) console.log(`  ${time.format(e.ts)} ${{ o: "abertura", h: "máximo", l: "mínimo", c: "fechamento" }[e.field]}: Profit ${e.profit}, MT5 ${e.mt5}`);
+    for (const e of r.examples) console.log(`  ${time.format(e.ts)} ${{ o: "abertura", h: "máximo", l: "mínimo", c: "fechamento" }[e.field]}: Profit ${e.profit}, Beebots ${e.mt5}`);
   }
   return ok;
 }

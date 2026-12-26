@@ -1,4 +1,4 @@
-"""The live loop: once a second, what MT5 knows goes to the engine. Every failure is retried; nothing stops it."""
+"""The live loop: once a second, what the source (MT5 or ProfitDLL) knows goes to the engine. Every failure is retried; nothing stops it."""
 
 from collections.abc import Callable
 from datetime import datetime
@@ -78,7 +78,7 @@ class Reader:
             self._mt5 = self._source.status()
             self._try_mt5_at = now + RETRY_MS
         if self._mt5 != before or now - self._status_at >= STATUS_EVERY_MS:
-            self._client.send("status", {"mt5": self._mt5, "clockSkewMs": self._skew.value(now), "version": __version__})
+            self._client.send("status", {"mt5": self._mt5, "clockSkewMs": self._skew.value(now), "version": __version__, "source": getattr(self._source, "name", "mt5")})
             self._status_at = now
         return self._mt5 == "ok"
 
@@ -107,7 +107,7 @@ class Reader:
             if symbol:
                 chosen[root] = symbol
             else:
-                self._once(root, f"nenhum contrato de {root} encontrado no MT5")
+                self._once(root, f"nenhum contrato de {root} encontrado")
         if chosen:
             self._symbols.update(chosen)
             self._send_instruments(chosen)
@@ -140,7 +140,7 @@ class Reader:
     def _send_bars(self, symbol: str, now: int, minute: int) -> None:
         last = self._confirmed.get(symbol)
         gap = last is None or now - last > GAP_MS
-        first = start = now - FIRST_LOAD_MS if last is None else last - OVERLAP_MS
+        first = start = now - getattr(self._source, "first_load_ms", FIRST_LOAD_MS) if last is None else last - OVERLAP_MS
         if minute % RECHECK_EVERY == 0 and symbol in self._recheck:
             again, left = self._recheck.pop(symbol)
             start = min(start, again)

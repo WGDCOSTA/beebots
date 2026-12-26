@@ -147,6 +147,15 @@ describe("B3Market", () => {
     expect(mk.snapshot().warnings).toEqual(["MT5 sem conexão com a Clear. Confira o login."]);
   });
 
+  it("speaks of Nelogica when the reader uses ProfitDLL", () => {
+    status({ source: "profit", mt5: "not_running" });
+    expect(mk.snapshot().warnings).toEqual(["Sem login na Nelogica. Veja o motivo na janela do leitor."]);
+    status({ source: "profit", mt5: "not_connected" });
+    expect(mk.snapshot().warnings).toEqual(["ProfitDLL sem conexão com a Nelogica. Confira a internet."]);
+    status({ source: "profit" });
+    expect(mk.snapshot().warnings).toEqual(["Contrato de WDO ainda não escolhido. Veja a janela do leitor."]);
+  });
+
   it("distrusts a clock more than 30 s off, or unknown during the session", () => {
     store.setActive("2026-12-28", "WDO", "WDOF27");
     status({ clockSkewMs: 30_000 });

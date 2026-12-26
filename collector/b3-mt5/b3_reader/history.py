@@ -26,7 +26,8 @@ def run_history(source, client, now_ms: Callable[[], int], days: int, log: Calla
     now = now_ms()
     _refuse_session(now)
     if source.status() != "ok":
-        raise HistoryRefused("Abra o MetaTrader 5 e confira o login na Clear antes de baixar o histórico.")
+        raise HistoryRefused("Sem conexão com a fonte dos dados. Confira se o MetaTrader 5 está aberto e conectado, ou o login da Nelogica.")
+    days = min(days, getattr(source, "max_days", days))
     windows = [(a, min(a + WINDOW_MS, now)) for a in range(now - days * DAY_MS, now, WINDOW_MS)]
     out = []
     for symbol in source.history_symbols():
@@ -34,7 +35,7 @@ def run_history(source, client, now_ms: Callable[[], int], days: int, log: Calla
         try:
             instrument = source.instrument(symbol, fill=True)
             if instrument is None:
-                log(f"{symbol}: não existe neste MT5")
+                log(f"{symbol}: não existe nesta fonte")
             else:
                 client.send("instruments", [instrument])
                 pending = windows

@@ -10,6 +10,15 @@ const READER_SILENCE_MS = 10_000;
 const SLOW_CLOCK_MS = 1000;
 const FAST_CLOCK_MS = 5000;
 
+const SAY = {
+  mt5: { off: "MetaTrader 5 fechado. Abra o MT5.", disconnected: "MT5 sem conexão com a Clear. Confira o login.", contract: "Confira se ele aparece no MT5." },
+  profit: {
+    off: "Sem login na Nelogica. Veja o motivo na janela do leitor.",
+    disconnected: "ProfitDLL sem conexão com a Nelogica. Confira a internet.",
+    contract: "Veja a janela do leitor.",
+  },
+};
+
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
 
 export interface AssetView {
@@ -78,14 +87,15 @@ export class B3Market {
     const warnings: string[] = [];
     if (!connected) warnings.push("Leitor parado. Abra o atalho Beebots B3.");
     else {
-      if (mt5 === "not_running") warnings.push("MetaTrader 5 fechado. Abra o MT5.");
-      if (mt5 === "not_connected") warnings.push("MT5 sem conexão com a Clear. Confira o login.");
+      const say = SAY[this.status?.source ?? "mt5"];
+      if (mt5 === "not_running") warnings.push(say.off);
+      if (mt5 === "not_connected") warnings.push(say.disconnected);
       if (skew !== null && !clockOk) warnings.push("Relógio do computador diferente do relógio da bolsa. Ajuste a hora do Windows.");
       else if (skew !== null && (skew < -SLOW_CLOCK_MS || skew > FAST_CLOCK_MS))
         warnings.push("Relógio do computador alguns segundos diferente do relógio da bolsa. Ative a hora automática do Windows.");
       if (mt5 === "ok")
         for (const a of ASSETS)
-          if (a.kind !== "stock" && !active[a.root] && phaseAt(a.kind, now) === "open") warnings.push(`Contrato de ${a.root} ainda não escolhido. Confira se ele aparece no MT5.`);
+          if (a.kind !== "stock" && !active[a.root] && phaseAt(a.kind, now) === "open") warnings.push(`Contrato de ${a.root} ainda não escolhido. ${say.contract}`);
     }
     warnings.push(...calendarWarnings(now));
 

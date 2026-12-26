@@ -1,4 +1,4 @@
-// Door between a data reader and the engine. The reader is replaceable (MT5 today); this message format is the contract.
+// Door between a data reader and the engine. The reader is replaceable (MetaTrader 5 or ProfitDLL); this message format is the contract.
 // Bad data is dropped item by item and logged; a repeated message changes nothing.
 import { z } from "zod";
 import { b3Date } from "./calendar.js";
@@ -28,7 +28,8 @@ const InstrumentMsg = z.object({
 });
 const QuoteMsg = z.object({ symbol, ts, bid: num, ask: num, last: num, volume: num });
 const BarMsg = z.object({ ts, o: num, h: num, l: num, c: num, vol: num, trades: num });
-const StatusMsg = z.object({ mt5: z.enum(["ok", "not_running", "not_connected"]), clockSkewMs: num.nullable(), version: z.string().max(40) });
+/** `mt5` is the state of whatever source the reader uses; the name dates from the first one. */
+const StatusMsg = z.object({ mt5: z.enum(["ok", "not_running", "not_connected"]), clockSkewMs: num.nullable(), version: z.string().max(40), source: z.enum(["mt5", "profit"]).optional() });
 
 const envelope = { v: z.literal(1), reader: z.string().min(1).max(64), seq: z.number().int().positive(), sentAt: ts };
 

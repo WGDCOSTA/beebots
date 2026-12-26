@@ -130,6 +130,11 @@ describe("Ingest", () => {
     expect(store.active("2026-12-28")).toEqual({});
   });
 
+  it("keeps the reader's source", () => {
+    const data = { mt5: "ok", clockSkewMs: 1, version: "1", source: "profit" };
+    expect(ing.accept(env("status", data)).status).toEqual(data);
+  });
+
   it("hands over the reader status", () => {
     const data = { mt5: "not_running", clockSkewMs: null, version: "1" };
     expect(ing.accept(env("status", data)).status).toEqual(data);

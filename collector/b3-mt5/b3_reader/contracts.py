@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from .clock import DEFAULT_TZ
@@ -43,3 +43,31 @@ SPECS = {"WIN": (0.2, 5.0, 1.0), "WDO": (10.0, 0.5, 1.0), **{s: _STOCK_SPEC for 
 
 def spec_of(symbol: str) -> tuple[float, float, float] | None:
     return SPECS.get(symbol) or SPECS.get(symbol[:3])
+
+_MONTHS = "FGHJKMNQUVXZ"
+
+
+def _expiry(root: str, year: int, month: int) -> date:
+    if root == "WIN":  # the Wednesday closest to the 15th
+        return next(d for d in (date(year, month, n) for n in range(12, 19)) if d.weekday() == 2)
+    first = date(year, month, 2 if month == 1 else 1)  # the month's first working day
+    return first + timedelta(days=max(0, 7 - first.weekday()) if first.weekday() > 4 else 0)
+
+
+def listed(root: str, today: date, count: int, back_days: int = 0) -> list[tuple[str, date]]:
+    """The `count` nearest contracts that do not expire today, for sources that cannot list them, plus any that expired
+    in the last `back_days`. Holidays may move the real expiry by a day or so; the volume rule is not affected."""
+    out = []
+    ahead = 0
+    y, m = today.year, today.month - 1
+    if m == 0:
+        y, m = y - 1, 12
+    while ahead < count:
+        if root != "WIN" or m % 2 == 0:
+            end = _expiry(root, y, m)
+            if end > today:
+                ahead += 1
+            if end > today or (back_days and end >= today - timedelta(days=back_days)):
+                out.append((f"{root}{_MONTHS[m - 1]}{y % 100:02d}", end))
+        y, m = (y + 1, 1) if m == 12 else (y, m + 1)
+    return out

@@ -343,3 +343,9 @@ Informações externas vieram de resultados de busca e precisam da conferência 
 - [Feriados da B3 em 2027](https://rankia.com.br/feriados-b3/)
 - [Custos de minicontratos](https://atomeducacional.com.br/atom-noticias/taxa-b3-mini-indice-mini-dolar-emolumentos-quanto-custa-por-contrato-tabela-mes/) e [emolumentos de ações](https://blog.nelogica.com.br/emolumentos/)
 - [Hora do servidor no MT5](https://www.mql5.com/en/forum/517653) e [séries contínuas sem compra e venda](https://www.mql5.com/pt/forum/273884)
+
+## Adendo (26/12/2026): ProfitDLL como fonte alternativa
+O dono pediu o leitor da ProfitDLL além do MT5. É outra fonte para o mesmo leitor e o mesmo formato de mensagens; motor e tela
+não mudam. Usa só o modo Market Data, sem declarar funções de ordem. A senha da Nelogica é digitada na janela do leitor a cada
+abertura e não é gravada; a regra de nunca pedir a senha da Clear continua valendo. O servidor limita o histórico a 30 dias,
+então a DLL não substitui o MT5 para os 12 meses de candles. Guia: [docs/B3_PROFITDLL.md](../../B3_PROFITDLL.md).

@@ -22,8 +22,11 @@ timeout /t 1 /nobreak >nul
 goto espera
 
 :leitor
+rem Com a ProfitDLL a janela fica aberta, porque pede a senha da Nelogica.
+set JANELA=/min
+if /i "%B3_FONTE%"=="profit" set JANELA=
 rem Se o leitor ja estiver aberto, a segunda copia percebe e fecha sozinha.
-start "Beebots B3 - leitor" /min /d "%CD%\collector\b3-mt5" cmd /c ".venv\Scripts\python.exe -m b3_reader || pause"
+start "Beebots B3 - leitor" %JANELA% /d "%CD%\collector\b3-mt5" cmd /c ".venv\Scripts\python.exe -m b3_reader || pause"
 start "" "http://127.0.0.1:%B3_PORT%/#/b3"
 exit /b 0
 
