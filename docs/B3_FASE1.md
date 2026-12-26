@@ -1,6 +1,6 @@
 # Beebots B3, fase 1: dados ao vivo
 
-Para usar a ProfitDLL em vez do MetaTrader 5, leia também [B3_PROFITDLL.md](B3_PROFITDLL.md).
+Para usar a ProfitDLL em vez do MetaTrader 5, leia também [B3_PROFITDLL.md](B3_PROFITDLL.md). O teste de estratégias com dados diários está em [B3_DIARIO.md](B3_DIARIO.md).
 
 Esta etapa traz as cotações de WIN, WDO, PETR4, VALE3, ITUB4, BBDC4 e BBAS3 do MetaTrader 5 para uma tela privada no seu
 computador, e guarda os candles de 1 minuto. **Ainda não há sinais nem agentes. Nada aqui envia ordens.**

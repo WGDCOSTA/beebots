@@ -1,6 +1,8 @@
 // #/b3: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { B3Daily } from "./B3Daily";
+import { Head, Login } from "./B3Shell";
 import "./b3.css";
 
 type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
@@ -56,43 +58,6 @@ function age(ms: number | null): string {
   return `${Math.floor(ms / 3_600_000)} h`;
 }
 
-function Login({ onDone }: { onDone: () => void }) {
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      const r = await fetch("/b3/login", { method: "POST", headers: { "x-owner-password": encodeURIComponent(password) } });
-      if (r.status === 204) return onDone();
-      setError(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "Não foi possível entrar.");
-    } catch {
-      setError("Sem conexão com o Beebots B3.");
-    }
-    setBusy(false);
-  };
-
-  return (
-    <form className="b3-login" onSubmit={submit}>
-      <h1>Beebots B3</h1>
-      <label htmlFor="b3-pw">Senha desta tela</label>
-      <input id="b3-pw" type="password" autoComplete="current-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-      <button type="submit" disabled={busy || !password}>
-        Entrar
-      </button>
-      {error && (
-        <p className="b3-error" role="alert">
-          {error}
-        </p>
-      )}
-      <p className="b3-muted">É a senha criada na instalação, não a da Clear.</p>
-    </form>
-  );
-}
-
 function Row({ a, now }: { a: AssetView; now: number }) {
   const s = STATE[a.state];
   const cells: Array<[string, string]> = [
@@ -118,7 +83,29 @@ function Row({ a, now }: { a: AssetView; now: number }) {
   );
 }
 
+const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
+
+/** #/b3 shows the live data; #/b3/diario and #/b3/diario/<family>, the daily lab. */
 export function B3Page() {
+  const [tab, setTab] = useState(readTab);
+  useEffect(() => {
+    const on = () => setTab(readTab());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  const [name, family] = tab.split("/");
+  return name === "diario" ? <B3Daily family={family ? decode(family) : null} /> : <LiveData />;
+}
+
+function decode(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+function LiveData() {
   const [view, setView] = useState<"starting" | "login" | "data">("starting");
   const [snap, setSnap] = useState<B3Snapshot | null>(null);
   const [offline, setOffline] = useState(false);
@@ -173,11 +160,6 @@ export function B3Page() {
     };
   }, [view, ask, show]);
 
-  const logout = async () => {
-    await fetch("/b3/logout", { method: "POST" }).catch(() => null);
-    void ask();
-  };
-
   if (view === "login") {
     return (
       <main className="b3">
@@ -189,8 +171,7 @@ export function B3Page() {
   const live = snap && !offline ? snap : null;
   return (
     <main className="b3">
-      <header className="b3-head">
-        <h1>Beebots B3 · Dados</h1>
+      <Head tab="dados" onLeft={view === "data" ? () => void ask() : undefined}>
         {live && (
           <p>
             {live.reader.connected ? "● Leitor ligado" : "■ Leitor parado"}
@@ -198,12 +179,7 @@ export function B3Page() {
             {live.rejectsToday > 0 && ` · ${fixed(live.rejectsToday, 0)} dados recusados hoje`}
           </p>
         )}
-        {view === "data" && (
-          <button type="button" onClick={() => void logout()}>
-            Sair
-          </button>
-        )}
-      </header>
+      </Head>
       {offline && (
         <p className="b3-warning" role="alert">
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.

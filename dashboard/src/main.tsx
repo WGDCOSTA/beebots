@@ -13,7 +13,7 @@ import "./styles.css";
 import "./panels.css";
 import { applyProfile, type Profile } from "./types";
 
-/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 Brazilian market data (served by its own engine). */
+/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 Brazilian market data and #/b3/diario its daily strategy lab (served by its own engine). */
 const readRoute = () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
 
 function Routes() {

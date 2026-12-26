@@ -120,6 +120,174 @@ body:has(.b3),
   color: var(--critical-text);
 }
 
+.b3 footer {
+  margin-top: 24px;
+}
+.b3-tabs {
+  display: flex;
+  gap: 4px;
+}
+.b3 a {
+  color: var(--text);
+}
+.b3-tabs a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  color: var(--text-2);
+  text-decoration: none;
+}
+.b3-tabs a[aria-current] {
+  background: var(--card-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.b3 a:focus-visible,
+.b3-plot:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.b3 h2 {
+  margin: 12px 0 0;
+  font-size: 1.25em;
+}
+.b3 h2 .b3-verdict {
+  margin-left: 12px;
+  font-size: 0.8em;
+}
+.b3 h3 {
+  margin: 20px 0 4px;
+  font-size: 1em;
+}
+.b3-lead {
+  max-width: 70ch;
+  margin: 0 0 12px;
+}
+.b3-table caption {
+  padding: 8px 0;
+  color: var(--text-2);
+  font-size: 0.875em;
+  text-align: left;
+}
+.b3-verdict {
+  color: var(--text-2);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.b3-good {
+  color: var(--good-text);
+}
+.b3-ready {
+  color: var(--warning);
+}
+.b3-reasons {
+  margin: 4px 0 16px;
+  padding-left: 1.2em;
+}
+.b3-empty pre {
+  overflow-x: auto;
+  padding: 14px;
+  border-radius: 8px;
+  background: var(--card);
+}
+.b3-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 40px;
+  margin: 16px 0;
+}
+.b3-facts dt {
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-facts dd {
+  margin: 0;
+  font-size: 1.25em;
+}
+
+.b3-s-strategy {
+  --series: #338ced;
+}
+.b3-s-cdi {
+  --series: #e76624;
+}
+.b3-s-hold {
+  --series: #00a888;
+}
+.b3-chart {
+  margin: 24px 0 8px;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--card);
+}
+.b3-chart h3 {
+  margin: 0;
+}
+.b3-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 4px 0 12px;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 0.875em;
+  list-style: none;
+}
+.b3-legend strong,
+.b3-tip strong {
+  color: var(--text);
+}
+.b3-key {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--series);
+  vertical-align: middle;
+}
+.b3-plot {
+  position: relative;
+  height: 280px;
+  touch-action: pan-y;
+}
+.b3-plot svg {
+  display: block;
+}
+.b3-plot text {
+  fill: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.b3-plot polyline {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.b3-plot circle {
+  fill: var(--series);
+  stroke: var(--card);
+  stroke-width: 2;
+}
+.b3-grid {
+  stroke: var(--grid);
+}
+.b3-zero {
+  stroke: var(--axis);
+}
+.b3-tip {
+  position: absolute;
+  top: 8px;
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--card-2);
+  font-size: 0.875em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
 @media (max-width: 860px) {
   .b3 {
     padding: 16px;
@@ -128,7 +296,7 @@ body:has(.b3),
     display: none;
   }
   .b3-table,
-  .b3-table tbody {
+  .b3-table :is(caption, tbody) {
     display: block;
     background: none;
   }
@@ -151,5 +319,8 @@ body:has(.b3),
     display: block;
     color: var(--text-2);
     font-size: 0.8em;
+  }
+  .b3-table .b3-row th {
+    grid-column: 1 / -1;
   }
 }

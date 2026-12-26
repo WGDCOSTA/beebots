@@ -75,7 +75,7 @@
       "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
-      "content_hash": "sha256:6cf26249115bd251",
+      "content_hash": "sha256:b3d1867b99e7739d",
       "headings": [
         "Glitchbunny 🐰",
         "Run your own in one click",
@@ -98,89 +98,89 @@
           "target": "docs/video.jpg",
           "section": null,
           "type": "markdown",
-          "line": 14
+          "line": 5
         },
         {
           "target": "docs/screenshots/dashboard.jpg",
           "section": null,
           "type": "markdown",
-          "line": 24
+          "line": 15
         },
         {
           "target": "LICENSE",
           "section": null,
           "type": "markdown",
-          "line": 28
+          "line": 19
         },
         {
           "target": "docs/screenshots/setup-rules.jpg",
           "section": null,
           "type": "markdown",
-          "line": 57
+          "line": 48
         },
         {
           "target": "docs/screenshots/setup-password.jpg",
           "section": null,
           "type": "markdown",
-          "line": 57
+          "line": 48
         },
         {
           "target": "docs/screenshots/setup-bees.jpg",
           "section": null,
           "type": "markdown",
-          "line": 57
+          "line": 48
         },
         {
           "target": "strategies/",
           "section": null,
           "type": "markdown",
-          "line": 152
+          "line": 143
         },
         {
           "target": "strategies/DRAMA_RULES.md",
           "section": null,
           "type": "markdown",
-          "line": 153
+          "line": 144
         },
         {
           "target": "skills/",
           "section": null,
           "type": "markdown",
-          "line": 177
+          "line": 168
         },
         {
           "target": "docs/MACRO_SQUAD.md",
           "section": null,
           "type": "markdown",
-          "line": 192
+          "line": 183
         },
         {
           "target": "docs/INTELLIGENCE.md",
           "section": null,
           "type": "markdown",
-          "line": 212
+          "line": 203
         },
         {
           "target": ".env.example",
           "section": null,
           "type": "markdown",
-          "line": 218
+          "line": 209
         },
         {
           "target": "docs/COSTS.md",
           "section": null,
           "type": "markdown",
-          "line": 223
+          "line": 214
         },
         {
           "target": "docs/B3_FASE1.md",
           "section": null,
           "type": "markdown",
-          "line": 295
+          "line": 286
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T21:02:05.456315+00:00"
+      "last_indexed": "2026-12-26T21:39:38.535171+00:00"
     },
     "docs/ARENA_AUTONOMY_LIVE.md": {
       "content_hash": "sha256:6e5cf3b19dfb21d3",
@@ -574,7 +574,7 @@
       "last_indexed": "2026-12-26T20:59:57.130436+00:00"
     },
     "docs/superpowers/specs/2026-12-26-b3-laboratorio-diario-design.md": {
-      "content_hash": "sha256:e06f10fc3780a183",
+      "content_hash": "sha256:0f0510fba0e3190b",
       "headings": [
         "Laboratório diário B3: testar estratégias de ações com o COTAHIST",
         "1. Objetivo",
@@ -587,11 +587,38 @@
         "8. Aba \"Diário\"",
         "9. Entregas",
         "10. Riscos",
-        "11. Decisões minhas, para você confirmar"
+        "11. Decisões minhas, para você confirmar",
+        "12. Correções depois de medir os dados reais (26/12/2026)"
       ],
       "outgoing": [],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T20:59:57.130717+00:00"
+      "last_indexed": "2026-12-26T21:39:38.535461+00:00"
+    },
+    "docs/superpowers/plans/2026-12-26-b3-laboratorio-diario.md": {
+      "content_hash": "sha256:8c3d5389f8c93121",
+      "headings": [
+        "Laboratório Diário B3 Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Parte 1: Dados",
+        "Task 1: Ler o COTAHIST",
+        "Task 2: Banco e download",
+        "Task 3: Proventos e trocas de código",
+        "Task 4: Ajuste e pendências",
+        "Parte 2: Provas",
+        "Task 5: Universo e estratégias",
+        "Task 6: Carteira simulada",
+        "Task 7: Julgamento",
+        "Task 8: Tentativas e cofre",
+        "Parte 3: Tela",
+        "Task 9: Regras por blocos",
+        "Task 10: Aba \"Diário\" e guia",
+        "Aceite final (dono)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T21:39:38.536028+00:00"
     }
   }
 }
