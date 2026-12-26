@@ -1,0 +1,196 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { readAuth, writeAuth, type B3Auth } from "../src/b3/auth.js";
+import { loadB3Config } from "../src/b3/config.js";
+import { Ingest } from "../src/b3/ingest.js";
+import { B3Market } from "../src/b3/market.js";
+import { startB3Server } from "../src/b3/server.js";
+import { B3Store } from "../src/b3/store.js";
+import { WarningWatch } from "../src/b3/watch.js";
+
+const PW = "senha bem longa ç";
+const NOON = Date.parse("2026-12-28T12:00:00-03:00");
+
+interface Reply {
+  status: number;
+  body: string;
+  headers: http.IncomingHttpHeaders;
+}
+
+describe("B3 server", () => {
+  let dir: string;
+  let store: B3Store;
+  let server: http.Server;
+  let auth: B3Auth;
+  let port: number;
+  let now: number;
+
+  // node:http sends the path and Host exactly as given; fetch would normalise them.
+  const call = (method: string, path: string, headers: http.OutgoingHttpHeaders = {}, body?: string): Promise<Reply> =>
+    new Promise((resolve, reject) => {
+      const req = http.request({ host: "127.0.0.1", port, method, path, headers: { host: `127.0.0.1:${port}`, ...headers } }, (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (c) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode!, body: text, headers: res.headers }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+  const login = (pw = PW, headers: http.OutgoingHttpHeaders = {}) => call("POST", "/b3/login", { "x-owner-password": encodeURIComponent(pw), ...headers });
+  const cookieOf = (r: Reply) => r.headers["set-cookie"]![0]!;
+  const session = async () => ({ cookie: cookieOf(await login()).split(";")[0]! });
+  const bearer = () => ({ authorization: `Bearer ${auth.ingestToken}` });
+  const status = (seq = 1) => JSON.stringify({ v: 1, reader: "r", seq, sentAt: now, type: "status", data: { mt5: "ok", clockSkewMs: 0, version: "1" } });
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), "b3-"));
+    const webDir = join(dir, "web");
+    mkdirSync(join(webDir, "assets"), { recursive: true });
+    writeFileSync(join(webDir, "index.html"), "<!doctype html>painel");
+    writeFileSync(join(webDir, "assets", "a.js"), "1");
+    auth = writeAuth(dir, PW);
+    store = new B3Store(":memory:");
+    now = NOON;
+    const clock = () => now;
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market: new B3Market(store, clock), now: clock });
+    await new Promise<void>((r) => server.once("listening", r));
+    port = (server.address() as AddressInfo).port;
+  });
+  afterEach(async () => {
+    server.closeAllConnections();
+    await new Promise((r) => server.close(r));
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("needs the token to ingest", async () => {
+    expect((await call("POST", "/b3/ingest", {}, status())).status).toBe(401);
+    expect((await call("POST", "/b3/ingest", { authorization: "Bearer nope" }, status())).status).toBe(401);
+    expect((await call("GET", "/b3/ingest/state")).status).toBe(401);
+    const ok = await call("POST", "/b3/ingest", bearer(), status());
+    expect([ok.status, JSON.parse(ok.body)]).toEqual([200, { ok: true, duplicate: false, rejected: 0 }]);
+    expect(JSON.parse((await call("GET", "/b3/ingest/state", bearer())).body)).toEqual({ active: {}, lastBar: {} });
+  });
+
+  it("needs a session to read", async () => {
+    expect((await call("GET", "/b3/snapshot")).status).toBe(401);
+    expect((await call("GET", "/b3/events")).status).toBe(401);
+    await call("POST", "/b3/ingest", bearer(), status());
+    const r = await call("GET", "/b3/snapshot", await session());
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({ trusted: true });
+    expect(JSON.parse(r.body).assets).toHaveLength(7);
+  });
+
+  it("sets a strict cookie", async () => {
+    const r = await login();
+    expect(r.status).toBe(204);
+    expect(cookieOf(r)).toMatch(/^b3_session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=43200$/);
+  });
+
+  it("expires the session after 12 h", async () => {
+    const s = await session();
+    now += 12 * 3_600_000;
+    expect((await call("GET", "/b3/snapshot", s)).status).toBe(200);
+    now += 1;
+    expect((await call("GET", "/b3/snapshot", s)).status).toBe(401);
+  });
+
+  it("ends the session on logout", async () => {
+    const s = await session();
+    expect((await call("POST", "/b3/logout", s)).status).toBe(204);
+    expect((await call("GET", "/b3/snapshot", s)).status).toBe(401);
+  });
+
+  it("locks after 8 wrong passwords", async () => {
+    for (let i = 0; i < 8; i++) expect((await login("senha errada")).status).toBe(401);
+    expect((await login()).status).toBe(429);
+  });
+
+  it("does not mix the reader token and the owner session", async () => {
+    expect((await call("GET", "/b3/snapshot", bearer())).status).toBe(401);
+    expect((await call("GET", "/b3/snapshot", { cookie: `b3_session=${auth.ingestToken}` })).status).toBe(401);
+    expect((await call("POST", "/b3/ingest", await session(), status())).status).toBe(401);
+  });
+
+  it("refuses a foreign Host and Origin", async () => {
+    expect((await call("GET", "/b3/health", { host: "evil.test" })).status).toBe(403);
+    expect((await login(PW, { origin: "http://evil.test" })).status).toBe(403);
+    expect((await login(PW, { origin: `http://127.0.0.1:${port}` })).status).toBe(204);
+    expect((await call("GET", "/b3/health", { host: `localhost:${port}` })).status).toBe(200);
+  });
+
+  it("serves the page, and never a file outside its folder", async () => {
+    expect((await call("GET", "/")).body).toContain("painel");
+    expect((await call("GET", "/assets/a.js")).headers["content-type"]).toContain("javascript");
+    for (const p of ["/..%2fauth.json", "/../auth.json", "/assets/..%2f..%2fauth.json", "/%00", "/%zz", "/assets", "/nope.js"]) expect((await call("GET", p)).status, p).toBe(404);
+  });
+
+  it("answers 400, not 500, to a malformed message", async () => {
+    expect((await call("POST", "/b3/ingest", bearer(), '{"v":2}')).status).toBe(400);
+    expect((await call("POST", "/b3/ingest", bearer(), "not json")).status).toBe(400);
+  });
+
+  it("streams snapshots", async () => {
+    const s = await session();
+    const first = await new Promise<string>((resolve, reject) => {
+      http.get({ host: "127.0.0.1", port, path: "/b3/events", headers: { host: `127.0.0.1:${port}`, ...s } }, (res) => {
+        expect(res.headers["content-type"]).toBe("text/event-stream");
+        let text = "";
+        res.on("data", (c) => {
+          text += c;
+          const line = /^data: (.+)$/m.exec(text);
+          if (line) {
+            res.destroy();
+            resolve(line[1]!);
+          }
+        });
+      }).on("error", reject);
+    });
+    expect(JSON.parse(first).assets).toHaveLength(7);
+  });
+});
+
+describe("B3 config and password file", () => {
+  it("refuses to listen beyond this computer", () => {
+    expect(() => loadB3Config({ B3_BIND: "0.0.0.0" })).toThrow(/127\.0\.0\.1/);
+    expect(loadB3Config({})).toMatchObject({ port: 8095, bind: "127.0.0.1" });
+    expect(() => loadB3Config({ B3_PORT: "abc" })).toThrow(/B3_PORT/);
+  });
+
+  it("keeps the token when the password changes", () => {
+    const dir = mkdtempSync(join(tmpdir(), "b3-"));
+    try {
+      expect(readAuth(dir)).toBeNull();
+      const a = writeAuth(dir, "primeira senha");
+      const b = writeAuth(dir, "segunda senha");
+      expect(b.ingestToken).toBe(a.ingestToken);
+      expect(b.passwordHash).not.toBe(a.passwordHash);
+      expect(readAuth(dir)).toEqual(b);
+      expect(() => writeAuth(dir, "curta")).toThrow(/8/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("WarningWatch", () => {
+  it("alerts once, after two checks in a row, only during a session", () => {
+    const w = new WarningWatch();
+    expect(w.check(["a"], true)).toEqual([]);
+    expect(w.check(["a", "b"], true)).toEqual(["a"]);
+    expect(w.check(["a"], true)).toEqual([]);
+    expect(w.check([], true)).toEqual([]);
+    expect(w.check(["a"], true)).toEqual([]);
+    expect(w.check(["a"], true)).toEqual(["a"]);
+    expect(new WarningWatch().check(["a"], false)).toEqual([]);
+    const night = new WarningWatch();
+    night.check(["a"], false);
+    expect(night.check(["a"], false)).toEqual([]);
+  });
+});

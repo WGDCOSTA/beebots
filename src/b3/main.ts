@@ -1,0 +1,70 @@
+// The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
+// It cannot trade: there is no order code here or in the reader.
+import { join } from "node:path";
+import { Alerts } from "../alerts.js";
+import { log } from "../log.js";
+import { redactString } from "../redact.js";
+import { readAuth } from "./auth.js";
+import { phaseAt } from "./calendar.js";
+import { loadB3Config } from "./config.js";
+import { Ingest } from "./ingest.js";
+import { B3Market } from "./market.js";
+import { startB3Server } from "./server.js";
+import { B3Store } from "./store.js";
+import { ASSETS } from "./types.js";
+import { WarningWatch } from "./watch.js";
+
+const CHECK_MS = 5000;
+const DAY_MS = 86_400_000;
+
+const errorText = (err: unknown) => redactString(err instanceof Error ? err.message : String(err));
+
+function fail(msg: string): never {
+  process.stderr.write(`${msg}\n`);
+  process.exit(1);
+}
+
+function main(): void {
+  const cfg = loadB3Config(process.env);
+  const auth = readAuth(cfg.dir) ?? fail("Crie a senha: pnpm b3:cli senha");
+  const store = new B3Store(join(cfg.dir, "b3.sqlite"));
+  const market = new B3Market(store);
+  const alerts = new Alerts(cfg.alertWebhookUrl);
+  const watch = new WarningWatch();
+  store.prune(Date.now());
+
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market });
+  server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
+  server.on("error", (err: NodeJS.ErrnoException) => {
+    store.close();
+    fail(err.code === "EADDRINUSE" ? `A porta ${cfg.port} já está em uso. O Beebots B3 já está aberto?` : errorText(err));
+  });
+
+  const check = setInterval(() => {
+    const now = Date.now();
+    const open = ASSETS.some((a) => phaseAt(a.kind, now) === "open");
+    for (const w of watch.check(market.snapshot().warnings, open)) alerts.send(`B3: ${w}`);
+  }, CHECK_MS);
+  const prune = setInterval(() => store.prune(Date.now()), DAY_MS);
+
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    clearInterval(check);
+    clearInterval(prune);
+    server.close(() => {
+      store.close();
+      process.exit(0);
+    });
+    server.closeAllConnections();
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+}
+
+try {
+  main();
+} catch (err) {
+  fail(errorText(err));
+}

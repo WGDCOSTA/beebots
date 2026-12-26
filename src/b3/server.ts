@@ -1,0 +1,171 @@
+// The B3 engine's HTTP door, for this computer only: the reader delivers data with its token, the owner reads with a
+// password session, and the dashboard's static files are public (they hold no data).
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createReadStream, statSync } from "node:fs";
+import http, { type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import { extname, join, sep } from "node:path";
+import { ZodError } from "zod";
+import { PasswordGate, readJson, send } from "../gate.js";
+import { log } from "../log.js";
+import { safeError } from "../redact.js";
+import type { B3Auth } from "./auth.js";
+import { b3Date } from "./calendar.js";
+import type { B3Config } from "./config.js";
+import type { Ingest } from "./ingest.js";
+import type { B3Market } from "./market.js";
+
+const MAX_BODY = 2 * 1024 * 1024;
+const SESSION_MS = 12 * 3_600_000;
+const COOKIE = "b3_session";
+const MAX_STREAMS = 10;
+const MAX_BUFFERED = 256 * 1024;
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+};
+
+const digest = (s: string) => createHash("sha256").update(s).digest();
+const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
+
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; now?: () => number }): http.Server {
+  const now = d.now ?? Date.now;
+  const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
+  const sessions = new Map<string, number>();
+  const streams = new Map<ServerResponse, string>();
+
+  const sessionId = (req: IncomingMessage) => new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? "")?.[1] ?? "";
+  const alive = (id: string) => {
+    const until = sessions.get(id);
+    if (until === undefined) return false;
+    if (now() <= until) return true;
+    sessions.delete(id);
+    return false;
+  };
+  const isReader = (req: IncomingMessage) => sameSecret(req.headers.authorization ?? "", `Bearer ${d.auth.ingestToken}`);
+
+  const server = http.createServer((req, res) => {
+    res.setHeader("x-content-type-options", "nosniff");
+    res.setHeader("x-frame-options", "DENY");
+    handle(req, res).catch((err) => {
+      log.error("b3 request failed", { err: safeError(err) });
+      if (!res.headersSent) send(res, 500, { error: "internal error" });
+      else res.destroy();
+    });
+  });
+
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    // A web page elsewhere can point its own domain at 127.0.0.1; only the real local names are served.
+    const { port } = server.address() as AddressInfo;
+    const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+    if (!hosts.includes(req.headers.host ?? "")) return send(res, 403, { error: "forbidden" });
+    const origin = req.headers.origin;
+    if (req.method !== "GET" && origin !== undefined && !hosts.some((h) => origin === `http://${h}`)) return send(res, 403, { error: "forbidden" });
+
+    const path = (req.url ?? "/").split("?")[0]!;
+    if (!path.startsWith("/b3/")) return req.method === "GET" ? serveFile(path, res) : send(res, 405, { error: "method not allowed" });
+
+    switch (`${req.method} ${path}`) {
+      case "GET /b3/health":
+        return send(res, 200, { ok: true });
+      case "POST /b3/ingest":
+        return isReader(req) ? ingest(req, res) : send(res, 401, { error: "unauthorized" });
+      case "GET /b3/ingest/state":
+        return isReader(req) ? send(res, 200, d.ingest.state(b3Date(now()))) : send(res, 401, { error: "unauthorized" });
+      case "POST /b3/login":
+        return login(req, res);
+      case "POST /b3/logout":
+      case "GET /b3/snapshot":
+      case "GET /b3/events":
+        break;
+      default:
+        return send(res, 404, { error: "not found" });
+    }
+
+    const id = sessionId(req);
+    if (!alive(id)) return send(res, 401, { error: "login needed" });
+    if (path === "/b3/snapshot") return send(res, 200, d.market.snapshot());
+    if (path === "/b3/events") return stream(id, res);
+    sessions.delete(id);
+    res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  async function ingest(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let body: unknown;
+    try {
+      body = await readJson(req, MAX_BODY);
+    } catch {
+      return send(res, 400, { error: "invalid or oversized body" });
+    }
+    try {
+      const receivedAt = now();
+      const r = d.ingest.accept(body);
+      d.market.apply(r, receivedAt);
+      return send(res, 200, { ok: true, duplicate: r.duplicate, rejected: r.rejected });
+    } catch (err) {
+      if (!(err instanceof ZodError)) throw err;
+      const first = err.issues[0];
+      return send(res, 400, { error: `invalid message: ${first?.path.join(".")} ${first?.message}` });
+    }
+  }
+
+  function login(req: IncomingMessage, res: ServerResponse): void {
+    const r = gate.check(req);
+    if (r === "locked") return send(res, 429, { error: "Muitas tentativas. Aguarde 15 minutos." });
+    if (r !== "ok") return send(res, 401, { error: "Senha incorreta." });
+    for (const id of [...sessions.keys()]) alive(id);
+    const id = randomBytes(32).toString("base64url");
+    sessions.set(id, now() + SESSION_MS);
+    res.writeHead(204, { "set-cookie": `${COOKIE}=${id}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${SESSION_MS / 1000}` }).end();
+  }
+
+  function stream(id: string, res: ServerResponse): void {
+    if (streams.size >= MAX_STREAMS) return send(res, 503, { error: "too many live connections" });
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+    res.write(`retry: 2000\n\ndata: ${JSON.stringify(d.market.snapshot())}\n\n`);
+    streams.set(res, id);
+    res.on("close", () => streams.delete(res));
+  }
+
+  const tick = setInterval(() => {
+    if (!streams.size) return;
+    try {
+      const line = `data: ${JSON.stringify(d.market.snapshot())}\n\n`;
+      for (const [res, id] of streams) {
+        if (!alive(id) || res.writableLength > MAX_BUFFERED) res.destroy();
+        else res.write(line);
+      }
+    } catch (err) {
+      log.error("b3 snapshot failed", { err: safeError(err) });
+    }
+  }, 1000);
+
+  function serveFile(path: string, res: ServerResponse): void {
+    const missing = () => send(res, 404, { error: "not found" });
+    let file: string;
+    try {
+      file = join(d.cfg.webDir, decodeURIComponent(path === "/" ? "/index.html" : path));
+      if (!file.startsWith(d.cfg.webDir + sep) || !statSync(file).isFile()) return missing();
+    } catch {
+      return missing();
+    }
+    res.writeHead(200, {
+      "content-type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
+      "cache-control": path.startsWith("/assets/") ? "private, max-age=31536000, immutable" : "no-cache",
+    });
+    createReadStream(file).on("error", () => res.destroy()).pipe(res);
+  }
+
+  server.on("close", () => clearInterval(tick));
+  server.listen(d.cfg.port, d.cfg.bind);
+  return server;
+}
