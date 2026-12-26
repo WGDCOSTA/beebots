@@ -1,6 +1,6 @@
 # Beebots B3: painel de sinais e agentes para mini índice, mini dólar e ações
 
-Data: 26/12/2026. Situação: **aguardando aprovação**. Nada foi programado.
+Data: 26/12/2026. Situação: **aprovado; em planejamento da fase 1**. Nada foi programado.
 O dono já escolheu o MT5 como fonte de dados e o painel de sinais antes dos agentes.
 
 ## 1. O que é e por quê
