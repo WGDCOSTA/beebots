@@ -1,6 +1,20 @@
-// B3 command line: `pnpm b3:cli senha` sets the page's password.
+// B3 command line: the page's password, the comparison with Profit and the data report.
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { parseArgs } from "node:util";
 import { writeAuth } from "../b3/auth.js";
+import { b3Date } from "../b3/calendar.js";
+import { compareBars, onlySession, parseProfitCsv } from "../b3/compare.js";
 import { loadB3Config } from "../b3/config.js";
+import { brDate, coverageReport } from "../b3/report.js";
+import { B3Store } from "../b3/store.js";
+import { assetOf, B3_TZ, rootOf } from "../b3/types.js";
+
+const HELP = `Uso:
+  pnpm b3:cli senha                                      cria ou troca a senha da tela
+  pnpm b3:cli comparar --arquivo x.csv --ativo WING27    compara com um arquivo de 1 minuto exportado do Profit
+  pnpm b3:cli relatorio                                  histórico, atraso, contratos e dados recusados`;
+const PASS_PCT = 99;
 
 /** Reads a line from the terminal without showing it. */
 function askHidden(prompt: string): Promise<string> {
@@ -39,15 +53,58 @@ async function setPassword(dir: string): Promise<void> {
   console.log("Senha gravada. Se o Beebots B3 estiver aberto, feche e abra de novo.");
 }
 
+function openStore(dir: string): B3Store {
+  const path = join(dir, "b3.sqlite");
+  if (!existsSync(path)) throw new Error("Ainda não há dados gravados. Abra o Beebots B3 com o MT5 ligado primeiro.");
+  return new B3Store(path);
+}
+
+/** True when every session in the file matches. */
+function compare(dir: string, file: string, symbol: string): boolean {
+  const root = rootOf(symbol);
+  if (!root) throw new Error(`Não conheço o ativo ${symbol}. Use o código do contrato, como WING27, ou da ação, como PETR4.`);
+  const spec = assetOf(root);
+  if (!existsSync(file)) throw new Error(`Não encontrei o arquivo ${file}.`);
+  const profit = onlySession(spec.kind, parseProfitCsv(readFileSync(file)));
+  if (!profit.length) throw new Error("O arquivo não tem candles dentro de um pregão com calendário cadastrado.");
+  const store = openStore(dir);
+  // Only the stretch the file covers: an export may start in the middle of a session.
+  const mt5 = onlySession(spec.kind, store.bars(symbol, profit[0]!.ts, profit.at(-1)!.ts + 1));
+  store.close();
+  const time = new Intl.DateTimeFormat("pt-BR", { timeZone: B3_TZ, hour: "2-digit", minute: "2-digit" });
+  let ok = true;
+  for (const day of new Set(profit.map((b) => b3Date(b.ts)))) {
+    const at = (b: { ts: number }) => b3Date(b.ts) === day;
+    const r = compareBars(profit.filter(at), mt5.filter(at), spec.tickSize);
+    const pass = r.pct >= PASS_PCT;
+    ok &&= pass;
+    // Rounded down, so 98.96% never reads as an approved 99.0%.
+    const pct = (Math.floor(r.pct * 10) / 10).toFixed(1).replace(".", ",");
+    console.log(`${pass ? "APROVADO " : "REPROVADO"} ${brDate(day)} ${symbol}: ${pct}% de ${r.minutes} minutos iguais (só no Profit: ${r.onlyProfit}; só no MT5: ${r.onlyMt5})`);
+    if (r.shiftMin) console.log(`  Horário do Profit ajustado em ${r.shiftMin} min para comparar.`);
+    for (const e of r.examples) console.log(`  ${time.format(e.ts)} ${{ o: "abertura", h: "máximo", l: "mínimo", c: "fechamento" }[e.field]}: Profit ${e.profit}, MT5 ${e.mt5}`);
+  }
+  return ok;
+}
+
 async function main(): Promise<number> {
   const cfg = loadB3Config(process.env);
-  const [command] = process.argv.slice(2);
-  switch (command) {
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { arquivo: { type: "string" }, ativo: { type: "string" } } });
+  switch (positionals[0]) {
     case "senha":
       await setPassword(cfg.dir);
       return 0;
+    case "comparar":
+      if (!values.arquivo || !values.ativo) throw new Error(HELP);
+      return compare(cfg.dir, values.arquivo, values.ativo.toUpperCase()) ? 0 : 1;
+    case "relatorio": {
+      const store = openStore(cfg.dir);
+      console.log(coverageReport(store));
+      store.close();
+      return 0;
+    }
     default:
-      console.log("Uso: pnpm b3:cli senha");
+      console.log(HELP);
       return 1;
   }
 }
