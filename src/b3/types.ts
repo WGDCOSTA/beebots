@@ -1,0 +1,61 @@
+// B3 (Brazilian exchange) data types. Prices are in the asset's own unit: index points, R$ per US$ 1,000, or R$ per share.
+export const B3_TZ = "America/Sao_Paulo";
+
+export type Kind = "win" | "wdo" | "stock";
+export type Root = "WIN" | "WDO" | "PETR4" | "VALE3" | "ITUB4" | "BBDC4" | "BBAS3";
+
+export interface AssetSpec {
+  root: Root;
+  kind: Kind;
+  /** R$ per 1.0 of price, for one contract or one share. */
+  pointValue: number;
+  tickSize: number;
+  lot: number;
+  /** A quote older than this during the session is not trusted. */
+  staleMs: number;
+}
+
+const stock = (root: Root): AssetSpec => ({ root, kind: "stock", pointValue: 1, tickSize: 0.01, lot: 100, staleMs: 60_000 });
+
+/** In the order the page shows them. */
+export const ASSETS: readonly AssetSpec[] = [
+  { root: "WIN", kind: "win", pointValue: 0.2, tickSize: 5, lot: 1, staleMs: 10_000 },
+  { root: "WDO", kind: "wdo", pointValue: 10, tickSize: 0.5, lot: 1, staleMs: 10_000 },
+  stock("PETR4"),
+  stock("VALE3"),
+  stock("ITUB4"),
+  stock("BBDC4"),
+  stock("BBAS3"),
+];
+
+export const ROOTS = ASSETS.map((a) => a.root);
+export const assetOf = (root: Root): AssetSpec => ASSETS.find((a) => a.root === root)!;
+
+// A dated contract (month letter + year) or one of MT5's continuous series (WIN$, WIN$N, WIN$D).
+const FUTURE = /^(WIN|WDO)(?:[FGHJKMNQUVXZ]\d{2}|\$[A-Z]?)$/;
+
+export function rootOf(symbol: string): Root | null {
+  const m = FUTURE.exec(symbol);
+  if (m) return m[1] as Root;
+  return ASSETS.find((a) => a.kind === "stock" && a.root === symbol)?.root ?? null;
+}
+
+/** One closed minute. `ts` is its start, UTC ms. `vol` is contracts or shares; `trades` is the tick count. */
+export interface Bar {
+  ts: number;
+  o: number;
+  h: number;
+  l: number;
+  c: number;
+  vol: number;
+  trades: number;
+}
+
+export interface Quote {
+  symbol: string;
+  ts: number;
+  bid: number;
+  ask: number;
+  last: number;
+  volume: number;
+}
