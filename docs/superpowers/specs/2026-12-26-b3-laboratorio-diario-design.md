@@ -1,6 +1,6 @@
 # Laboratório diário B3: testar estratégias de ações com o COTAHIST
 
-Data: 26/12/2026 · Status: **aguardando aprovação do dono**
+Data: 26/12/2026 · Status: **aprovado pelo dono em 26/12/2026**; correções da seção 12 aguardam confirmação
 
 ## 1. Objetivo
 Responder, com dados oficiais e sem autoengano: **quais estratégias de ações, no gráfico diário, teriam ganhado dinheiro depois dos
@@ -117,3 +117,23 @@ motivo de cada reprovação. Aprovada não significa recomendada: o passo seguin
 3. As 100 ações mais líquidas de cada época.
 4. Usar o Yahoo para dividendos antigos, sempre cruzado com o COTAHIST.
 5. Cofre de 2023 em diante, com uma única tentativa por estratégia.
+
+## 12. Correções depois de medir os dados reais (26/12/2026)
+Ao preparar o plano, medi os arquivos de 2009 a 2025. Onde esta seção discorda das anteriores, **vale esta**.
+
+| O que o projeto dizia | O que os dados mostraram | O que muda |
+|---|---|---|
+| Nenhuma fonte gratuita tem dividendos antigos de empresas que saíram da bolsa | **Tem: a própria B3**, em outra consulta da mesma página, com valor, tipo e data, inclusive Souza Cruz e Smiles. De 2009 a 2020, casou 3.723 de 4.180 eventos (89%) de primeira, e o preço de véspera bateu com o COTAHIST em 3.722 deles. O Yahoo cobria 52% | Dividendos e JCP vêm da B3. O Yahoo fica só para completar desdobramentos e bonificações |
+| Salto acima de 25% sem evento conhecido tira a ação do teste | Tiraria quedas verdadeiras, como AZUL4 e PRIO3 em março de 2020, e melhoraria os resultados artificialmente | O COTAHIST numera cada evento. Número igual: o salto é real e fica. Número novo sem fator conhecido: pendência |
+| Só "lote padrão" | Empresas em recuperação judicial (OIBR3, PDGR3, OGXP3) mudam de categoria e sumiriam dos dados | Entram todas as categorias do mercado à vista |
+| Quem some da bolsa é vendido com 20% de desconto | Cerca de 30 "sumiços" são só troca de código (KROT3 virou COGN3) | Lista conferida de trocas de código; o desconto vale para os demais |
+| JCP com 15% de imposto | 17,5% desde 01/01/2026, segundo consultorias; não consegui abrir o texto da lei. Dividendos têm 10% apenas acima de R$ 50 mil por mês e por empresa, valor que esta carteira não alcança | 15% até 2025 e 17,5% desde 2026; dividendo sem desconto |
+| Tarifas vigentes | Tabela oficial da B3: 0,0300% por operação | Valor fixado |
+
+**Regras que faltavam**
+- De cada família, só a variação com melhor resultado em 2010–2018 segue adiante. Ela é julgada em 2019–2022, e só abre o cofre
+  se passar em tudo. Assim o cofre é aberto no máximo uma vez por família.
+- A chance de sorte é calculada com todas as variações já testadas, em 2010–2022: embaralhamos blocos de 21 pregões e medimos com que
+  frequência a **melhor** de todas pareceria tão boa por acaso.
+- As ações são compradas em qualquer quantidade inteira (mercado fracionário), para caber em 10% de R$ 100 mil.
+- O arquivo de 2009 também é baixado, só para aquecer as médias.
