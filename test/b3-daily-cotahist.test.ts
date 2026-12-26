@@ -44,6 +44,10 @@ describe("COTAHIST", () => {
     await expect(all(readZip(file(broken)))).rejects.toThrow(/incompleto/);
   });
 
+  it("accepts a trailer that leaves out the header and itself, as in 2025", async () => {
+    expect(await all(readZip(file(zip(text([line(), line()], 2)))))).toHaveLength(2);
+  });
+
   it("refuses a file whose trailer count differs", async () => {
     await expect(all(readZip(file(zip(text([line()], 99)))))).rejects.toThrow(/incompleto/);
     await expect(all(readZip(file(zip(line() + "\r\n"))))).rejects.toThrow(/incompleto/);

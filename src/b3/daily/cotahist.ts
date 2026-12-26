@@ -96,5 +96,6 @@ export async function* readZip(path: string): AsyncGenerator<DailyRow> {
   }
   const row = take(rest.replace(/\r$/, ""));
   if (row) yield row;
-  if (lines !== promised) throw incomplete(`${lines} linhas de ${promised < 0 ? "um total desconhecido" : promised}`);
+  // Until 2024 the total includes the header and the trailer; since 2025 it does not.
+  if (promised < 0 || (promised !== lines && promised !== lines - 2)) throw incomplete(`${lines} linhas de ${promised < 0 ? "um total desconhecido" : promised}`);
 }
