@@ -2,16 +2,20 @@
 // until a strategy has passed everything else, and then only once.
 import { linked, type Linked } from "./adjust.js";
 import { context, type Ctx } from "./context.js";
-import type { SplitEvent } from "./events.js";
+import { dueEvents, type SplitEvent } from "./events.js";
 import { beats, byYear, cdiRun, excess, judgeChoice, judgeVault, luck, stats, type Verdict } from "./judge.js";
 import { buyAndHold, simulate, type Options, type Run, type Trade } from "./sim.js";
 import type { DailyStore } from "./store.js";
 import { ruleId, type Strategy } from "./strategies.js";
-import { linkedVolumes, universe } from "./universe.js";
+import { everLiquid, linkedVolumes, universe } from "./universe.js";
 
 const CREATION = { from: "2010-01-01", to: "2018-12-31" };
 const CHOICE = { from: "2019-01-01", to: "2022-12-31" };
 const VAULT = { from: "2023-01-01", to: "9999" };
+/** B3's longest pause, Carnival, takes 5 days. */
+const MAX_GAP_DAYS = 10;
+/** Above this correlation of daily results, two rules are the same strategy written in two ways. */
+const SAME = 0.95;
 
 export interface LabDeps {
   now: string;
@@ -75,6 +79,30 @@ export interface VaultEntry {
   verdict: (Verdict & { profit: boolean }) | null;
 }
 
+const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+/** Without this, days that were never downloaded would pass for days without trades, or without interest. */
+function checkDates(what: string, dates: Iterable<string>, from: string, to: string): void {
+  let before = from;
+  for (const d of [...[...dates].filter((x) => x >= from && x <= to), to]) {
+    if ((Date.parse(d) - Date.parse(before)) / 86_400_000 > MAX_GAP_DAYS) throw new Error(`${what} de ${br(before)} a ${br(d)}. Rode primeiro: pnpm b3:lab baixar`);
+    before = d;
+  }
+}
+const checkPeriod = (store: DailyStore, from: string, to: string) => {
+  checkDates("Faltam cotações", store.sessions(), from, to);
+  checkDates("Falta o CDI", store.cdi().keys(), from, to);
+};
+
+/** The last session, if everything the vault needs is here: its only chance must not be spent on half of the data. */
+export function vaultData(store: DailyStore, now: string): string {
+  checkPeriod(store, VAULT.from, now.slice(0, 10));
+  const due = dueEvents(store, everLiquid(store), now.slice(0, 10));
+  const n = due.names.length + due.codes.length;
+  if (n) throw new Error(`Faltam ${n} consultas de dividendos e desdobramentos, ou elas têm mais de uma semana. Rode primeiro: pnpm b3:lab proventos`);
+  return store.sessions().at(-1)!;
+}
+
 function load(store: DailyStore, until: string, manual: LabDeps["manual"]): { ctx: Ctx; market: Linked } {
   const sessions = store.sessions().filter((d) => d <= until);
   const keys = new Set([...universe(linkedVolumes(store, sessions), sessions).values()].flat());
@@ -130,6 +158,18 @@ function steadiness(x: Float64Array): number {
   return sd < 1e-9 ? 0 : m / sd;
 }
 
+function correlation(a: Float64Array, b: Float64Array): number {
+  const mean = (x: Float64Array) => x.reduce((s, v) => s + v, 0) / x.length;
+  const [ma, mb] = [mean(a), mean(b)];
+  let [ab, aa, bb] = [0, 0, 0];
+  a.forEach((v, i) => {
+    ab += (v - ma) * (b[i]! - mb);
+    aa += (v - ma) ** 2;
+    bb += (b[i]! - mb) ** 2;
+  });
+  return aa * bb > 0 ? ab / Math.sqrt(aa * bb) : 0;
+}
+
 const missingShare = (trades: Trade[]) => {
   const size = (list: Trade[]) => list.reduce((s, t) => s + Math.abs(t.pnl), 0);
   return size(trades) ? size(trades.filter((t) => t.missingCash)) / size(trades) : 0;
@@ -144,7 +184,8 @@ export function runLab(store: DailyStore, d: LabDeps): Report {
 
 function choose(store: DailyStore, d: LabDeps): { report: Report; chosen: Map<string, Strategy> } {
   const last = store.sessions().at(-1);
-  if (!last || last < CHOICE.to || !store.cdi().size) throw new Error("Faltam cotações até o fim de 2022. Rode primeiro: pnpm b3:lab baixar");
+  if (!last || last < CHOICE.to) throw new Error("Faltam cotações até o fim de 2022. Rode primeiro: pnpm b3:lab baixar");
+  checkPeriod(store, CREATION.from, CHOICE.to);
   d.log("Preparando os preços...");
   const { ctx, market } = load(store, CHOICE.to, d.manual);
   const periods = [CREATION, CHOICE].map((p) => {
@@ -175,6 +216,11 @@ function choose(store: DailyStore, d: LabDeps): { report: Report; chosen: Map<st
     const best = chosen.get(s.family);
     if (candidate && (!best || steadiness(early) > steadiness(done.get(ruleId(best))!.early))) chosen.set(s.family, s);
   }
+  const opened = [...done.values()].filter((x) => store.vault(x.s.family)?.ruleId === ruleId(x.s));
+  for (const { s } of opened) {
+    if (ruleId(chosen.get(s.family)!) !== ruleId(s)) d.log(`"${s.family}" já usou o cofre, com outros números. O ranking mostra a regra que passou por ele.`);
+    chosen.set(s.family, s);
+  }
   d.log("Testando os parâmetros vizinhos...");
   const near = new Map([...chosen].map(([family, s]) => [family, d.neighbours(s)]));
   store.putAttempts([...near.values()].flat(), false, d.now);
@@ -194,6 +240,8 @@ function choose(store: DailyStore, d: LabDeps): { report: Report; chosen: Map<st
       neighbours: near.get(family)!.map((n) => done.get(ruleId(n))!.run),
       luck: luck(all.map((x) => x.excess), all.indexOf(mine)),
     });
+    const twin = store.vault(family) ? undefined : opened.find((x) => correlation(x.excess, mine.excess) > SAME);
+    const reasons = [...verdict.reasons, ...(twin ? [`é quase igual a "${twin.s.family}", que já usou o cofre`] : [])];
     const row: ReportRow = {
       family,
       params: s.params,
@@ -204,8 +252,8 @@ function choose(store: DailyStore, d: LabDeps): { report: Report; chosen: Map<st
       trades: mine.run.trades.length,
       beatsCdi: beats(mine.run, choice.cdi),
       vault: "—",
-      status: verdict.passed ? "Pronta para o cofre" : "Reprovada",
-      reasons: verdict.reasons,
+      status: reasons.length ? "Reprovada" : "Pronta para o cofre",
+      reasons,
       missingCashShare: missingShare(mine.run.trades),
     };
     rows.push(withVault(row, store.vault(family)));
@@ -216,26 +264,27 @@ function choose(store: DailyStore, d: LabDeps): { report: Report; chosen: Map<st
   return { report, chosen };
 }
 
-/** Once opened, the vault has the last word. */
+/** An approved rule passed the vault and, with the data and the number of attempts of today, still passes everything before it. */
 function withVault(row: ReportRow, entry: VaultEntry | null): ReportRow {
   if (!entry) return row;
   if (!entry.verdict) return { ...row, status: "Reprovada", reasons: ["o cofre foi aberto, mas o teste não terminou; esta família não pode ser testada de novo"] };
   const { passed, profit, reasons } = entry.verdict;
-  return { ...row, vault: profit ? "lucro" : "prejuízo", status: passed ? "Aprovada" : "Reprovada", reasons: reasons.map((r) => `no cofre: ${r}`) };
+  return { ...row, vault: profit ? "lucro" : "prejuízo", status: passed && !row.reasons.length ? "Aprovada" : "Reprovada", reasons: [...reasons.map((r) => `no cofre: ${r}`), ...row.reasons] };
 }
 
 export function openVault(store: DailyStore, family: string, d: LabDeps): Verdict {
   const before = store.vault(family);
-  if (before) throw new Error(`O cofre de "${family}" já foi aberto em ${before.opened.slice(0, 10).split("-").reverse().join("/")}. Cada família tem uma única chance.`);
+  if (before) throw new Error(`O cofre de "${family}" já foi aberto em ${br(before.opened)}. Cada família tem uma única chance.`);
+  vaultData(store, d.now);
   const { report, chosen } = choose(store, d);
   const row = report.rows.find((r) => r.family === family);
   if (!row) throw new Error(`A família "${family}" não existe. Famílias: ${report.rows.map((r) => r.family).join(", ")}.`);
   if (row.status !== "Pronta para o cofre") throw new Error(`"${family}" não passou nas provas de 2019 a 2022: ${row.reasons.join("; ")}.`);
 
   const s = chosen.get(family)!;
-  store.openVault(family, ruleId(s), d.now); // before looking: a crash from here on still spends the chance
-  d.log("Cofre aberto. Testando de 2023 até hoje...");
   const { ctx } = load(store, VAULT.to, d.manual);
+  store.openVault(family, ruleId(s), d.now); // before testing: a crash from here on still spends the chance
+  d.log("Cofre aberto. Testando de 2023 até hoje...");
   const o: Options = { ...VAULT, costX: 1 };
   const [run, cdi, hold] = [simulate(s, ctx, o), cdiRun(ctx, o), buyAndHold(ctx, o)];
   const verdict = judgeVault({ run, run2x: simulate(s, ctx, { ...o, costX: 2 }), cdi, hold });

@@ -75,7 +75,7 @@
       "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
-      "content_hash": "sha256:b3d1867b99e7739d",
+      "content_hash": "sha256:8b10e624649cf591",
       "headings": [
         "Glitchbunny 🐰",
         "Run your own in one click",
@@ -98,89 +98,95 @@
           "target": "docs/video.jpg",
           "section": null,
           "type": "markdown",
-          "line": 5
+          "line": 14
         },
         {
           "target": "docs/screenshots/dashboard.jpg",
           "section": null,
           "type": "markdown",
-          "line": 15
+          "line": 24
         },
         {
           "target": "LICENSE",
           "section": null,
           "type": "markdown",
-          "line": 19
+          "line": 28
         },
         {
           "target": "docs/screenshots/setup-rules.jpg",
           "section": null,
           "type": "markdown",
-          "line": 48
+          "line": 57
         },
         {
           "target": "docs/screenshots/setup-password.jpg",
           "section": null,
           "type": "markdown",
-          "line": 48
+          "line": 57
         },
         {
           "target": "docs/screenshots/setup-bees.jpg",
           "section": null,
           "type": "markdown",
-          "line": 48
+          "line": 57
         },
         {
           "target": "strategies/",
           "section": null,
           "type": "markdown",
-          "line": 143
+          "line": 152
         },
         {
           "target": "strategies/DRAMA_RULES.md",
           "section": null,
           "type": "markdown",
-          "line": 144
+          "line": 153
         },
         {
           "target": "skills/",
           "section": null,
           "type": "markdown",
-          "line": 168
+          "line": 177
         },
         {
           "target": "docs/MACRO_SQUAD.md",
           "section": null,
           "type": "markdown",
-          "line": 183
+          "line": 192
         },
         {
           "target": "docs/INTELLIGENCE.md",
           "section": null,
           "type": "markdown",
-          "line": 203
+          "line": 212
         },
         {
           "target": ".env.example",
           "section": null,
           "type": "markdown",
-          "line": 209
+          "line": 218
         },
         {
           "target": "docs/COSTS.md",
           "section": null,
           "type": "markdown",
-          "line": 214
+          "line": 223
         },
         {
           "target": "docs/B3_FASE1.md",
           "section": null,
           "type": "markdown",
-          "line": 286
+          "line": 295
+        },
+        {
+          "target": "docs/B3_DIARIO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T21:39:38.535171+00:00"
+      "last_indexed": "2026-12-26T22:17:17.419621+00:00"
     },
     "docs/ARENA_AUTONOMY_LIVE.md": {
       "content_hash": "sha256:6e5cf3b19dfb21d3",
@@ -522,7 +528,7 @@
       "last_indexed": "2026-12-26T19:57:14.527784+00:00"
     },
     "docs/B3_FASE1.md": {
-      "content_hash": "sha256:6716e745660110c5",
+      "content_hash": "sha256:eef2a8472897e95f",
       "headings": [
         "Beebots B3, fase 1: dados ao vivo",
         "O que você precisa",
@@ -541,10 +547,16 @@
           "section": null,
           "type": "markdown",
           "line": 3
+        },
+        {
+          "target": "docs/B3_DIARIO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 3
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T20:59:57.130124+00:00"
+      "last_indexed": "2026-12-26T22:17:17.419872+00:00"
     },
     "docs/B3_PROFITDLL.md": {
       "content_hash": "sha256:31ebf96628ec6d28",
@@ -619,6 +631,23 @@
       "outgoing": [],
       "frontmatter_deps": [],
       "last_indexed": "2026-12-26T21:39:38.536028+00:00"
+    },
+    "docs/B3_DIARIO.md": {
+      "content_hash": "sha256:2acbcf5ff77d4bec",
+      "headings": [
+        "Laboratório diário de ações",
+        "Primeira vez",
+        "Toda noite",
+        "Conferir os dados (faça uma vez)",
+        "Pendências",
+        "Como ler o ranking",
+        "O cofre",
+        "Criar uma regra sua",
+        "Limites"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T22:17:17.420002+00:00"
     }
   }
 }

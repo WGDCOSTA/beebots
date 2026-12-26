@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { DailyStore } from "../src/b3/daily/store.js";
-import { openVault, runLab, type LabDeps } from "../src/b3/daily/lab.js";
+import { openVault, runLab, vaultData, type LabDeps } from "../src/b3/daily/lab.js";
 import type { Strategy } from "../src/b3/daily/strategies.js";
 import { paper, random } from "./b3-daily-util.js";
 
@@ -20,6 +20,10 @@ function market(after2023: "same" | "crash" = "same"): DailyStore {
     s.upsertDay(paper(`P${10 + k}X3`, dates, closes, { volume: 1e9, name: `P${k}`, isin: `BRP${10 + k}XACNOR1` }));
   }
   s.putCdi(dates.map((date) => ({ date, rate: 0.0001 })));
+  for (let k = 0; k < 14; k++) {
+    s.putCash(`P${k}`, [], "2024-07-01");
+    s.putSplits("b3", `P${10 + k}X`, [], "2024-07-01");
+  }
   return s;
 }
 
@@ -114,6 +118,68 @@ describe("the lab", () => {
     expect(() => openVault(store, "baixa", d)).toThrow("energia");
     expect(() => openVault(store, "baixa", deps())).toThrow(/já foi aberto/);
     expect(runLab(store, deps()).rows.find((r) => r.family === "baixa")).toMatchObject({ status: "Reprovada", reasons: [expect.stringContaining("não terminou")] });
+  });
+
+  it("keeps showing the rule that was in the vault, even if another now leads its family", () => {
+    // The variant that is added later is steadier in 2010–2018.
+    openVault(store, "baixa", deps({ strategies: [buyLow(0)] }));
+    const vault = store.detail("baixa")!.vault;
+    const logs: string[] = [];
+    const r = runLab(store, deps({ strategies: [buyLow(13)], log: (x) => logs.push(x) })).rows.find((x) => x.family === "baixa")!;
+    expect(r).toMatchObject({ params: { wait: 0 }, status: "Aprovada", vault: "lucro" });
+    expect(store.detail("baixa")!.vault).toEqual(vault);
+    expect(logs.join()).toMatch(/baixa.*cofre.*outros números/);
+  });
+
+  it("takes the approval back if the rule no longer passes the choice period", () => {
+    openVault(store, "baixa", deps());
+    store.putCdi(dates.filter((d) => d > "2019" && d < "2023").map((date) => ({ date, rate: 0.02 })));
+    const r = runLab(store, deps()).rows.find((x) => x.family === "baixa")!;
+    expect(r).toMatchObject({ status: "Reprovada", vault: "lucro" });
+    expect(r.reasons).toContain("perde do CDI");
+  });
+
+  it("does not give the same strategy a second chance under other blocks", () => {
+    const twin = (): Strategy => ({ ...watch(buyLow(0)), family: "gemea", label: "gemea" });
+    const plain = deps();
+    const d = deps({ strategies: [...plain.strategies, twin()], build: (f, p, l) => (f === "gemea" ? twin() : plain.build(f, p, l)) });
+    expect(runLab(store, d).rows.map((r) => [r.family, r.status])).toContainEqual(["gemea", "Pronta para o cofre"]);
+    openVault(store, "baixa", d);
+    expect(() => openVault(store, "gemea", d)).toThrow(/quase igual.*baixa/);
+    expect(store.vault("gemea")).toBeNull();
+    expect(store.report()!.rows.find((r) => r.family === "gemea")).toMatchObject({ status: "Reprovada", vault: "—" });
+  });
+
+  describe("does not spend the only chance on incomplete data", () => {
+    const refused = (why: RegExp, now = "2024-07-01T12:00:00Z") => {
+      expect(() => openVault(store, "baixa", deps({ now }))).toThrow(why);
+      expect(store.vault("baixa")).toBeNull();
+    };
+    const sql = (q: string) => (store as unknown as { db: { exec(q: string): void } }).db.exec(q);
+
+    it("quotes that stopped", () => refused(/27\/06\/2024.*baixar/, "2024-08-20T12:00:00Z"));
+    it("a hole in the quotes", () => {
+      sql("DELETE FROM daily WHERE date BETWEEN '2023-05-01' AND '2023-08-01'");
+      refused(/Faltam cotações.*2023.*baixar/);
+    });
+    it("no quotes after 2022", () => {
+      sql("DELETE FROM daily WHERE date >= '2023'");
+      refused(/baixar/);
+    });
+    it("an interbank rate that stopped", () => {
+      sql("DELETE FROM cdi WHERE date > '2024-01-31'");
+      refused(/CDI.*baixar/);
+    });
+    it("dividends or splits never asked about", () => {
+      sql("DELETE FROM asked WHERE key = 'P10X'");
+      refused(/proventos/);
+    });
+    it("says until when the data goes", () => expect(vaultData(store, "2024-07-01T12:00:00Z")).toBe(dates.at(-1)));
+  });
+
+  it("does not take a missing interbank rate for a rate of zero", () => {
+    (store as unknown as { db: { exec(q: string): void } }).db.exec("DELETE FROM cdi WHERE date > '2018-12-31'");
+    expect(() => runLab(store, deps())).toThrow(/CDI.*baixar/);
   });
 
   it("asks for data first", () => expect(() => runLab(new DailyStore(":memory:"), deps())).toThrow(/baixar/));

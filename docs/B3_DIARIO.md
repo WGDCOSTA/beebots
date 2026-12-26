@@ -26,7 +26,8 @@ Depois abra o atalho **Beebots B3** e entre na aba **Diário**.
 
 ## Toda noite
 
-Rode os mesmos três comandos depois das 21h. Eles buscam só o que falta e levam poucos minutos.
+Rode os mesmos três comandos depois das 21h. Eles buscam só o que falta e levam poucos minutos. Se algum terminar com **"tente mais
+tarde"**, repita-o depois.
 
 ## Conferir os dados (faça uma vez)
 
@@ -40,7 +41,8 @@ opção que está diferente.
 ### Pendências
 
 `pnpm b3:lab pendencias` lista eventos que ninguém explicou, como uma bonificação sem o fator publicado. Nesses dias a estratégia sai da
-ação pelo preço da véspera e recomeça depois. Para resolver, crie `data\b3\ajustes.csv`:
+ação pelo preço da véspera e recomeça depois. Para resolver, crie `data\b3\ajustes.csv`. A primeira linha é sempre o cabeçalho, e o
+código vai em maiúsculas:
 
 ```
 codigo;data;fator
@@ -76,11 +78,18 @@ pnpm b3:lab cofre momento
 ```
 
 Só dá para fazer **uma vez por família**, e não há como desfazer. Se você olhasse o resultado, ajustasse e tentasse de novo, o teste
-deixaria de valer. Mudar o nome ou os números de uma regra não reabre o cofre.
+deixaria de valer. Mudar o nome ou os números de uma regra não reabre o cofre, nem escrever a mesma estratégia com outros blocos: o
+programa compara os resultados diários e recusa as quase iguais.
+
+Antes de abrir, ele confere se cotações, CDI e proventos estão em dia. Se faltar algo, avisa o que rodar e a chance continua intacta.
+
+Uma aprovada pode voltar a reprovada se um dado for corrigido, ou se você testar muitas ideias novas: as provas de 2019 a 2022 são
+refeitas a cada `testar`.
 
 ## Criar uma regra sua
 
-Crie um arquivo em `data\b3\regras\`, por exemplo `queda.json`:
+Crie um arquivo em `data\b3\regras\`, por exemplo `queda.json`. No Bloco de Notas, salve com o tipo "Todos os arquivos", senão ele vira
+`queda.json.txt` e não é lido:
 
 ```json
 {

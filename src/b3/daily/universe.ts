@@ -35,3 +35,17 @@ export function linkedVolumes(store: DailyStore, sessions: string[]): Map<string
   }
   return out;
 }
+
+/** The shares that were ever among the most liquid, under their newest codes. */
+export function liquidKeys(store: DailyStore): Set<string> {
+  const sessions = store.sessions();
+  const keys = new Set([...universe(linkedVolumes(store, sessions), sessions).values()].flat());
+  if (!keys.size) throw new Error("Ainda não há cotações suficientes. Rode primeiro: pnpm b3:lab baixar");
+  return keys;
+}
+
+/** Every code, old ones included, of those shares. */
+export function everLiquid(store: DailyStore): string[] {
+  const parts = segments(store.tickers());
+  return [...new Set([...liquidKeys(store)].flatMap((k) => parts.get(k)!.map((p) => p.ticker)))].sort();
+}

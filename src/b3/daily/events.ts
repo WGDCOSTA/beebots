@@ -56,6 +56,23 @@ interface Supplement {
   stockDividends?: Array<{ label: string; factor: string; lastDatePrior: string; isinCode: string }>;
 }
 
+/** `last` is the newest session of what is being asked about. */
+const isDue = (last: string, when: string | null, today: string) =>
+  when === null || (daysBetween(last, today) <= TRADING_DAYS && daysBetween(when, today) >= REFRESH_DAYS);
+
+/** What was never asked, or was asked over a week ago about a share that still trades. */
+export function dueEvents(store: DailyStore, tickers: string[], today: string): { names: string[]; codes: string[] } {
+  const names = new Map<string, string>();
+  const codes = new Map<string, string>();
+  const newest = (m: Map<string, string>, key: string, last: string) => void ((m.get(key) ?? "") < last && m.set(key, last));
+  for (const n of store.names(tickers)) {
+    newest(names, tradingName(n.name), n.last);
+    newest(codes, n.ticker.slice(0, 4), n.last);
+  }
+  const due = (kind: string, m: Map<string, string>) => [...m].filter(([k, last]) => isDue(last, store.askedAt(kind, k), today)).map(([k]) => k);
+  return { names: due("cash", names), codes: due("splits", codes) };
+}
+
 /** Asks about these codes only what is missing or a week old. Safe to interrupt: each answer is kept as it arrives. */
 export async function updateEvents(store: DailyStore, tickers: string[], d: Net & { today: string }): Promise<{ asked: number; left: number }> {
   let asked = 0;
@@ -82,24 +99,7 @@ export async function updateEvents(store: DailyStore, tickers: string[], d: Net 
   }
   const b3 = <T>(method: string, params: object) => ask<T>(`${B3}/${method}/${encodeURIComponent(Buffer.from(JSON.stringify(params)).toString("base64"))}`);
 
-  /** `last` is the newest session of what is being asked about. */
-  const due = (kind: string, key: string, last: string) => {
-    const when = store.askedAt(kind, key);
-    return when === null || (daysBetween(last, d.today) <= TRADING_DAYS && daysBetween(when, d.today) >= REFRESH_DAYS);
-  };
-
-  const names = new Map<string, string>();
-  for (const n of store.names(tickers)) {
-    const key = tradingName(n.name);
-    if (!names.has(key) || names.get(key)! < n.last) names.set(key, n.last);
-  }
-  const codes = new Map<string, string>();
-  for (const n of store.names(tickers)) {
-    const key = n.ticker.slice(0, 4);
-    if (!codes.has(key) || codes.get(key)! < n.last) codes.set(key, n.last);
-  }
-
-  const dueNames = [...names].filter(([k, last]) => due("cash", k, last)).map(([k]) => k);
+  const { names: dueNames, codes: dueCodes } = dueEvents(store, tickers, d.today);
   for (const [i, name] of dueNames.entries()) {
     if (i % 20 === 0) d.log(`Dividendos: ${i} de ${dueNames.length} empresas.`);
     const rows: CashEvent[] = [];
@@ -121,7 +121,6 @@ export async function updateEvents(store: DailyStore, tickers: string[], d: Net 
     store.putCash(name, rows, d.today);
   }
 
-  const dueCodes = [...codes].filter(([k, last]) => due("splits", k, last)).map(([k]) => k);
   for (const [i, code] of dueCodes.entries()) {
     if (i % 20 === 0) d.log(`Desdobramentos: ${i} de ${dueCodes.length} empresas.`);
     const r = await b3<Supplement[] | Supplement>("GetListedSupplementCompany", { issuingCompany: code, language: "pt-br" });
@@ -141,7 +140,7 @@ export async function updateEvents(store: DailyStore, tickers: string[], d: Net 
   for (const ticker of tickers) {
     const known = new Set(store.splits(ticker).map((s) => s.day));
     const unexplained = store.marks(ticker).filter((m) => /[BG]/.test(m.mark) && !known.has(m.previous));
-    if (!unexplained.length || !due("yahoo", ticker, unexplained.at(-1)!.date)) continue;
+    if (!unexplained.length || !isDue(unexplained.at(-1)!.date, store.askedAt("yahoo", ticker), d.today)) continue;
     asked++;
     const splits = await d
       .fetch(`${YAHOO}/${ticker}.SA?period1=1230768000&period2=${Math.floor(Date.parse(d.today) / 1000) + 86_400}&interval=3mo&events=split`, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(20_000) })

@@ -7,11 +7,10 @@ import { loadB3Config } from "../b3/config.js";
 import { checklist, linked, parseManual } from "../b3/daily/adjust.js";
 import { update } from "../b3/daily/download.js";
 import { updateEvents, type SplitEvent } from "../b3/daily/events.js";
-import { segments } from "../b3/daily/renames.js";
-import { openVault, runLab, type LabDeps, type Report } from "../b3/daily/lab.js";
+import { openVault, runLab, vaultData, type LabDeps, type Report } from "../b3/daily/lab.js";
 import { build, loadRules, neighbours } from "../b3/daily/rules.js";
 import { FAMILIES } from "../b3/daily/strategies.js";
-import { linkedVolumes, universe } from "../b3/daily/universe.js";
+import { everLiquid, liquidKeys } from "../b3/daily/universe.js";
 import { DailyStore } from "../b3/daily/store.js";
 
 const HELP = `Uso:
@@ -29,20 +28,6 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 function manual(dir: string): Map<string, SplitEvent[]> {
   const path = join(dir, "ajustes.csv");
   return existsSync(path) ? parseManual(readFileSync(path, "utf8")) : new Map();
-}
-
-/** The shares that were ever among the most liquid, under their newest codes. */
-function liquidKeys(store: DailyStore): Set<string> {
-  const sessions = store.sessions();
-  const keys = new Set([...universe(linkedVolumes(store, sessions), sessions).values()].flat());
-  if (!keys.size) throw new Error("Ainda não há cotações suficientes. Rode primeiro: pnpm b3:lab baixar");
-  return keys;
-}
-
-/** Every code, old ones included, of the shares that were ever among the most liquid. */
-function everLiquid(store: DailyStore): string[] {
-  const parts = segments(store.tickers());
-  return [...new Set([...liquidKeys(store)].flatMap((k) => parts.get(k)!.map((p) => p.ticker)))].sort();
 }
 
 function labDeps(dir: string): LabDeps {
@@ -99,6 +84,7 @@ async function main(): Promise<number> {
       case "cofre": {
         if (!family) throw new Error("Diga a família. Exemplo: pnpm b3:lab cofre momento");
         const deps = labDeps(dir);
+        log(`Dados até ${br(vaultData(store, deps.now))}.`);
         log(`O cofre de "${family}" só pode ser aberto UMA vez, e o resultado é definitivo.`);
         const rl = createInterface({ input: process.stdin, output: process.stdout });
         const typed = await rl.question(`Para continuar, digite ${family}: `);
