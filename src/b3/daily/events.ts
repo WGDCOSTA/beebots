@@ -65,7 +65,11 @@ export async function updateEvents(store: DailyStore, tickers: string[], d: Net 
       asked++;
       const body = await d
         .fetch(url, { headers: { "user-agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(20_000) })
-        .then((r) => (r.ok ? (r.json() as Promise<T>) : null))
+        .then(async (r) => {
+          const text = await r.text();
+          // An empty reply means that B3 has nothing under that name. A refusal is a web page.
+          return r.ok ? (JSON.parse(text || "{}") as T) : null;
+        })
         .catch(() => null);
       if (body !== null) {
         await d.sleep(PAUSE_MS);

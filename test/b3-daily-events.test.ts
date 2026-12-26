@@ -94,6 +94,12 @@ describe("updateEvents", () => {
     expect(asked.filter((a) => a.key === "GONE").map((a) => a.page)).toEqual([1, 2, 3]);
   });
 
+  it("takes an empty reply as a company B3 does not know, not as a refusal", async () => {
+    await run((m, p) => (p.issuingCompany === "AAAA" ? new Response("") : b3(m, p)));
+    expect(asked.filter((a) => a.method === "GetListedSupplementCompany").map((a) => a.key)).toEqual(["AAAA", "BBBB"]);
+    expect(store.askedAt("splits", "AAAA")).toBe("2024-05-01");
+  });
+
   it("asks again after a week, but only for companies still trading", async () => {
     await run();
     asked = [];
