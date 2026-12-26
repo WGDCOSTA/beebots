@@ -54,6 +54,7 @@ async function main(): Promise<number> {
     switch (command) {
       case "baixar":
         await update(store, { ...net, dir, today: b3Date(Date.now()) });
+        log(`Pronto: cotações até ${br(store.sessions().at(-1)!)}.`);
         return 0;
       case "proventos": {
         const tickers = everLiquid(store);
