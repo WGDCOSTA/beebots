@@ -96,7 +96,7 @@ it("random signals fail at least 95% of the time", { timeout: 30_000 }, () => {
   const ctx = context(new Map(papers.map((p) => [p[0]!.ticker, adjust(p, [], []).days])), dates, new Map(dates.map((d) => [d, 0.0003])));
   const o: Options = { from: dates[130]!, to: dates.at(-1)!, costX: 1 };
   const strategy = (seed: number): Strategy => ({
-    family: "acaso", params: { seed },
+    family: "acaso", label: "x", params: { seed },
     prepare: () => {
       const r = random(seed);
       return { score: () => (r() < 0.05 ? r() : null), exit: () => r() < 0.05 };

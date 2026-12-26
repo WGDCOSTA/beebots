@@ -1,4 +1,5 @@
 // The 12 families of the first batch. Each decides at the close of a session, with adjusted prices up to that session.
+import { createHash } from "node:crypto";
 import type { Ctx, Paper } from "./context.js";
 import { above, deviation, highest, lowest, mean, median, rsi, type Series } from "./indicators.js";
 
@@ -10,6 +11,8 @@ export interface Signals {
 
 export interface Strategy {
   family: string;
+  /** For the owner. Not part of the rule. */
+  label: string;
   params: Record<string, number>;
   /** Sells after this many sessions, whatever the signal. */
   maxDays?: number;
@@ -75,7 +78,7 @@ export function perShare(ctx: Ctx, rule: Rule): Signals {
 type P = Record<string, number>;
 const family = (name: string, label: string, grid: P[], rule: (p: P) => Rule, maxDays?: number): [string, Family] => [
   name,
-  { label, grid, make: (params) => ({ family: name, params, maxDays, prepare: (ctx) => perShare(ctx, rule(params)) }) },
+  { label, grid, make: (params) => ({ family: name, label, params, maxDays, prepare: (ctx) => perShare(ctx, rule(params)) }) },
 ];
 const each = (key: string, values: number[]): P[] => values.map((v) => ({ [key]: v }));
 
@@ -138,7 +141,7 @@ export const FAMILIES: Record<string, Family> = Object.fromEntries([
     {
       label: "Momento entre ações",
       grid: each("n", [126, 189, 252]),
-      make: (params) => ({ family: "momentoRelativo", params, prepare: (ctx) => relativeMomentum(ctx, params.n!) }),
+      make: (params) => ({ family: "momentoRelativo", label: "Momento entre ações", params, prepare: (ctx) => relativeMomentum(ctx, params.n!) }),
     },
   ] as [string, Family],
   family("ifr2", "IFR 2 em tendência de alta", each("x", [5, 10, 15]), (p) => ({ close }, score, exit) => {
@@ -199,10 +202,8 @@ export const FAMILIES: Record<string, Family> = Object.fromEntries([
   }),
 ]);
 
-/** The same strategy with each parameter moved 20% down and up, one at a time. */
-export function neighbours(s: Strategy): Strategy[] {
-  const make = FAMILIES[s.family]!.make;
-  return Object.entries(s.params).flatMap(([key, v]) =>
-    [0.8, 1.2].map((f) => make({ ...s.params, [key]: key === "x" || key === "k" ? Number((v * f).toFixed(4)) : Math.round(v * f) })),
-  );
+/** Identifies a rule by what it does: the same family and numbers, under any name, are the same attempt. */
+export function ruleId(s: { family: string; params: Record<string, number> }): string {
+  const params = Object.entries(s.params).sort(([a], [b]) => (a < b ? -1 : 1));
+  return createHash("sha256").update(JSON.stringify([s.family, params])).digest("hex");
 }

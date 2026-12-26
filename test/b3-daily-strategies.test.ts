@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { adjust } from "../src/b3/daily/adjust.js";
 import type { DailyRow } from "../src/b3/daily/cotahist.js";
 import { context, type Ctx } from "../src/b3/daily/context.js";
-import { FAMILIES, neighbours } from "../src/b3/daily/strategies.js";
+import { neighbours } from "../src/b3/daily/rules.js";
+import { FAMILIES } from "../src/b3/daily/strategies.js";
 import { paper, random, weekdays } from "./b3-daily-util.js";
 
 const ctxOf = (papers: DailyRow[][], dates: string[], rate = 0): Ctx =>

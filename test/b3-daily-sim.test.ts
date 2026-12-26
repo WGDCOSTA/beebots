@@ -19,7 +19,7 @@ const all: Options = { from: dates[T - 5]!, to: dates[N - 1]!, costX: 1 };
 
 /** Buys and sells at the given sessions. */
 const plan = (buys: Record<string, number>, sells: Record<string, number> = {}, maxDays?: number): Strategy => ({
-  family: "x", params: {}, maxDays,
+  family: "x", label: "x", params: {}, maxDays,
   prepare: () => ({ score: (t, i) => (buys[t] === i ? 1 : null), exit: (t, i) => sells[t] !== undefined && i >= sells[t]! }),
 });
 
@@ -126,7 +126,7 @@ describe("money", () => {
 
   it("never exceeds 10 positions, 10% each or 1% of the day's volume", () => {
     const list = Array.from({ length: 15 }, (_, k) => days(rows(`P${10 + k}X3`, flat(), { volume: k === 14 ? 300_000 : BIG })));
-    const s: Strategy = { family: "x", params: {}, prepare: () => ({ score: (t) => Number(t.slice(1, 3)), exit: () => false }) };
+    const s: Strategy = { family: "x", label: "x", params: {}, prepare: () => ({ score: (t) => Number(t.slice(1, 3)), exit: () => false }) };
     const run = simulate(s, ctxOf(list), all);
     expect(run.trades).toHaveLength(10);
     expect(run.trades.map((t) => t.ticker)).toContain("P24X3"); // the highest score, but little volume
