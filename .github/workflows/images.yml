@@ -23,6 +23,8 @@ jobs:
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck && pnpm lint && pnpm test
+      - run: python3 -m unittest discover -s tests -t .
+        working-directory: collector/b3-mt5
 
   build:
     needs: test

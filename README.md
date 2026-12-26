@@ -281,6 +281,10 @@ checks it returns the same data as the CLI. Signed calls (orders, positions, fil
 CLI. Keys never touch disk inside the container except in the Setup file (`/data/settings.json`, owner-only). The
 logger and the event stream redact anything that looks like a key, an IP address or an email.
 
+## Brazilian market (B3)
+
+A separate, read-only module that brings live quotes of mini index, mini dollar and five stocks from MetaTrader 5 to a private local page. It does not trade. Guide in Portuguese: [docs/B3_FASE1.md](docs/B3_FASE1.md).
+
 ## Credits
 
 Built by Mike on the Creator Magic YouTube channel, in the video "I gave three AI bunnies $1,000".

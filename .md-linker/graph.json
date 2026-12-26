@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "docs/superpowers/specs/2026-12-26-b3-agentes-design.md": {
-      "content_hash": "sha256:2aee7b6516387612",
+      "content_hash": "sha256:e3999eaf9a02d2b6",
       "headings": [
         "Beebots B3: painel de sinais e agentes para mini índice, mini dólar e ações",
         "1. O que é e por quê",
@@ -38,10 +38,10 @@
       ],
       "outgoing": [],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T19:57:14.517539+00:00"
+      "last_indexed": "2026-12-26T20:07:17.258995+00:00"
     },
     "docs/superpowers/plans/2026-12-26-b3-fase-1-dados.md": {
-      "content_hash": "sha256:c9103e846373dbcc",
+      "content_hash": "sha256:930239f939469658",
       "headings": [
         "Beebots B3, Fase 1 (Dados) Implementation Plan",
         "Global Constraints",
@@ -64,7 +64,7 @@
       ],
       "outgoing": [],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T19:57:13.069173+00:00"
+      "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
       "content_hash": "sha256:3ab7afb80a95e992",
