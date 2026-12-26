@@ -81,7 +81,8 @@ Iguais para os três, com parâmetros próprios por ativo:
 | Recuo na tendência | Preço acima da VWAP, média de 9 acima da de 21, recuo até a média de 21 e fechamento de volta acima da de 9 | 1,5 ATR | 2 vezes o risco |
 | Volta à média | Tendência fraca (ADX abaixo de 20), preço a mais de 2 desvios abaixo da VWAP e RSI abaixo de 30 | 1 ATR | A VWAP |
 
-VWAP, abertura e ADX usam só o pregão do dia; ATR, ADX, RSI e desvio usam 14 períodos, 14, 14 e 20, respectivamente.
+VWAP e faixa de abertura recomeçam a cada pregão. ATR, ADX e RSI usam 14 candles de 5 min, e o desvio, 20; esses podem
+incluir candles do pregão anterior do mesmo contrato.
 São pontos de partida conhecidos, **não estratégias comprovadas**.
 
 ### Aprovada ou em teste
