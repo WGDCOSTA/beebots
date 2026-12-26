@@ -36,12 +36,27 @@ describe("B3Market", () => {
   it.each([["WIN", "WING27", 10_000], ["PETR4", "PETR4", 60_000]] as const)("goes stale after its own limit: %s", (root, sym, limit) => {
     quote(sym, NOON);
     now = NOON + limit;
+    status();
     expect(asset(root)).toMatchObject({ state: "live", ageMs: limit });
     now++;
     expect(asset(root).state).toBe("stale");
   });
 
+  it("calls nothing live once the reader or MT5 stops", () => {
+    status();
+    quote("PETR4", NOON);
+    expect(asset("PETR4").state).toBe("live");
+    status({ mt5: "not_connected" });
+    expect(asset("PETR4").state).toBe("stale");
+    status();
+    now += 5001;
+    expect(asset("PETR4").state).toBe("stale");
+    now = at("2026-12-28T20:00:00");
+    expect(asset("PETR4").state).toBe("closed");
+  });
+
   it("shows an auction instead of an error", () => {
+    status();
     quote("WING27", NOON, { bid: 0, ask: 0 });
     expect(asset("WIN").state).toBe("auction");
     quote("WING27", NOON + 1, { bid: 101, ask: 101 });

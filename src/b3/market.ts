@@ -80,7 +80,7 @@ export class B3Market {
     return {
       now,
       reader: { connected, lastSeenAt: this.lastSeenAt, mt5, clockSkewMs: skew, clockOk },
-      assets: ASSETS.map((a) => this.asset(a, a.kind === "stock" ? a.root : (active[a.root] ?? null), now, today)),
+      assets: ASSETS.map((a) => this.asset(a, a.kind === "stock" ? a.root : (active[a.root] ?? null), now, today, connected && mt5 === "ok")),
       latency: this.store.latency(today),
       rejectsToday: this.store.rejects(b3Time(today, "00:00")).reduce((s, r) => s + r.n, 0),
       trusted: connected && mt5 === "ok" && clockOk,
@@ -88,14 +88,14 @@ export class B3Market {
     };
   }
 
-  private asset(a: AssetSpec, symbol: string | null, now: number, today: string): AssetView {
+  private asset(a: AssetSpec, symbol: string | null, now: number, today: string, feeding: boolean): AssetView {
     const q = symbol ? this.quotes.get(symbol) : undefined;
     const ageMs = q ? Math.max(0, now - q.ts) : null;
     const day = sessionOn(a.kind, today);
     return {
       root: a.root,
       symbol,
-      state: this.state(a, q, ageMs, now, today),
+      state: this.state(a, q, ageMs, now, today, feeding),
       last: q?.last ?? null,
       bid: q?.bid ?? null,
       ask: q?.ask ?? null,
@@ -106,12 +106,13 @@ export class B3Market {
     };
   }
 
-  private state(a: AssetSpec, q: Quote | undefined, ageMs: number | null, now: number, today: string): AssetState {
+  private state(a: AssetSpec, q: Quote | undefined, ageMs: number | null, now: number, today: string, feeding: boolean): AssetState {
     const phase = phaseAt(a.kind, now);
     if (phase === "unknown") return "no_rule";
     if (phase !== "open") return "closed";
     if (!q || ageMs === null || b3Date(q.ts) !== today) return "waiting";
-    if (ageMs > a.staleMs) return "stale";
+    // With the source down, even a fresh-looking quote is no longer current.
+    if (!feeding || ageMs > a.staleMs) return "stale";
     return q.bid <= 0 || q.ask <= 0 || q.bid >= q.ask ? "auction" : "live";
   }
 }
