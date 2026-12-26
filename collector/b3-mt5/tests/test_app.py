@@ -1,0 +1,180 @@
+import io
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+
+from b3_reader.app import Reader
+from b3_reader.client import EngineClient, EngineDown
+
+from .fakes import MINUTE, STOCKS, Clock, FakeEngine, FakeSource
+from .util import ms
+
+NOON = ms("2026-12-28T12:00:30-03:00")
+
+
+class ReaderTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = Clock(NOON)
+        self.source = FakeSource(self.clock)
+        self.engine = FakeEngine()
+        self.logs: list[str] = []
+        self.reader = self.new_reader()
+
+    def new_reader(self):
+        return Reader(self.source, self.engine, self.clock, self.clock.sleep, self.logs.append)
+
+    def run_for(self, seconds):
+        end = self.clock.now + seconds * 1000
+        while self.clock.now < end:
+            self.reader.step()
+            self.clock.now += 1000
+
+    def assertNoGap(self, symbol, start, end):
+        have = self.engine.bars[symbol]
+        self.assertEqual([t for t in range(start // MINUTE * MINUTE, end, MINUTE) if t not in have], [])
+
+    def test_first_steps(self):
+        self.run_for(3)
+        self.assertEqual(self.engine.active, {"WIN": "WING27", "WDO": "WDOF27"})
+        self.assertEqual([q["symbol"] for q in self.engine.of("quotes")[-1]], ["WING27", "WDOF27", *STOCKS])
+        self.assertEqual(self.engine.of("status")[0]["mt5"], "ok")
+        self.assertNoGap("WING27", self.source.first_bar + MINUTE, self.clock.now - 2 * MINUTE)
+
+    def test_sends_quotes_every_second_and_bars_every_minute(self):
+        self.run_for(3)
+        self.engine.sent.clear()
+        self.run_for(60)
+        self.assertEqual(len(self.engine.of("quotes")), 60)
+        self.assertEqual(len(self.engine.of("bars_m1")), 7)
+        self.assertGreaterEqual(len(self.engine.of("status")), 29)
+
+    def test_restart_keeps_todays_contract(self):
+        self.engine.active = {"WIN": "WING27"}
+        self.source.volume = {"WING27": 5, "WINJ27": 100, "WDOF27": 1}
+        self.run_for(3)
+        self.assertEqual(self.engine.active["WIN"], "WING27")
+        self.assertEqual(self.engine.of("quotes")[-1][0]["symbol"], "WING27")
+
+    def test_new_day_chooses_again(self):
+        self.run_for(3)
+        self.source.volume = {"WING27": 5, "WINJ27": 100, "WDOF27": 1}
+        self.run_for(3)
+        self.assertEqual(self.engine.of("quotes")[-1][0]["symbol"], "WING27")
+        self.clock.now = ms("2026-12-29T00:00:05-03:00")
+        self.engine.active = {}
+        self.run_for(3)
+        self.assertEqual(self.engine.of("quotes")[-1][0]["symbol"], "WINJ27")
+
+    def test_waits_for_volumes_before_guessing_the_contract(self):
+        # Right after MT5 opens, its daily candles may still be loading and every volume reads zero.
+        self.source.volume = {"WING27": 0, "WINJ27": 0, "WDOF27": 9}
+        self.run_for(10)
+        self.assertNotIn("WIN", self.engine.active)
+        self.assertEqual(self.engine.of("quotes")[-1][0]["symbol"], "WDOF27")
+        self.source.volume["WINJ27"] = 50
+        self.run_for(10)
+        self.assertEqual(self.engine.active["WIN"], "WINJ27")
+
+    def test_settles_for_the_nearest_when_volumes_never_come(self):
+        self.source.volume = {"WING27": 0, "WINJ27": 0, "WDOF27": 9}
+        self.run_for(60)
+        self.assertEqual(self.engine.active["WIN"], "WING27")
+
+    def test_backfills_after_sleep(self):
+        self.run_for(3)
+        self.clock.now += 47 * MINUTE
+        self.run_for(3)
+        for s in ("WING27", "PETR4"):
+            self.assertNoGap(s, NOON - 10 * MINUTE, self.clock.now - 2 * MINUTE)
+
+    def test_repairs_minutes_mt5_delivers_late(self):
+        self.run_for(3)
+        self.source.hidden["WING27"] = (NOON + 5 * MINUTE, NOON + 40 * MINUTE)
+        self.clock.now += 47 * MINUTE
+        self.run_for(3)
+        self.source.hidden.clear()
+        self.run_for(11 * 60)
+        self.assertNoGap("WING27", NOON - 10 * MINUTE, self.clock.now - 2 * MINUTE)
+
+    def test_does_not_download_the_past_over_and_over_after_the_close(self):
+        self.run_for(3)
+        closed = {s: (self.clock.now - MINUTE, self.clock.now + 10**9) for s in ["WING27", "WDOF27", *STOCKS]}
+        self.source.hidden = closed
+        self.run_for(40 * 60)
+        asked = []
+        real = self.source.bars_from
+        self.source.bars_from = lambda s, a, b: asked.append(b - a) or real(s, a, b)
+        self.run_for(30 * 60)
+        self.assertLess(max(asked), 80 * MINUTE)
+
+    def test_does_not_advance_when_the_engine_is_down(self):
+        self.run_for(3)
+        self.engine.down = True
+        self.run_for(10 * 60)
+        self.engine.down = False
+        self.run_for(35)
+        self.assertNoGap("WING27", NOON - 10 * MINUTE, self.clock.now - 2 * MINUTE)
+        self.assertLess(len(self.logs), 30)
+        self.assertEqual(max(self.clock.slept), 30)
+
+    def test_introduces_itself_again_to_a_restarted_engine(self):
+        self.run_for(3)
+        self.engine.down = True
+        self.run_for(3)
+        self.engine.down = False
+        self.engine.sent.clear()
+        self.run_for(10)
+        self.assertTrue(self.engine.of("instruments"))
+
+    def test_keeps_running_with_mt5_closed(self):
+        self.source.mt5 = "not_running"
+        self.run_for(60)
+        self.assertEqual({s["mt5"] for s in self.engine.of("status")}, {"not_running"})
+        self.assertGreaterEqual(len(self.engine.of("status")), 29)
+        self.assertEqual(self.engine.of("quotes"), [])
+        self.source.mt5 = "ok"
+        self.run_for(8)
+        self.assertTrue(self.engine.of("quotes"))
+
+    def test_one_bad_symbol_does_not_stop_the_others(self):
+        self.source.broken = {"VALE3"}
+        self.run_for(5)
+        self.assertEqual(len(self.engine.of("quotes")[-1]), 6)
+        self.assertIn("BBAS3", self.engine.bars)
+        self.assertLess(len([x for x in self.logs if "VALE3" in x]), 5)
+
+    def test_measures_the_clock_only_on_new_ticks(self):
+        self.source.late_ms = 5 * 3_600_000  # started at night: the last tick is hours old and does not move
+        frozen = self.clock.now - self.source.late_ms
+        self.source.quote = lambda s: {"symbol": s, "ts": frozen}
+        self.run_for(5)
+        self.assertIsNone(self.engine.of("status")[-1]["clockSkewMs"])
+        del self.source.quote
+        self.source.late_ms = 300
+        self.run_for(5)
+        self.assertEqual(self.engine.of("status")[-1]["clockSkewMs"], 300)
+
+    def test_refreshes_the_daily_price_limits(self):
+        self.run_for(3)
+        self.engine.sent.clear()
+        self.run_for(120)
+        self.assertGreaterEqual(len(self.engine.of("instruments")), 2)
+
+
+class ClientTest(unittest.TestCase):
+    def test_talks_only_to_this_computer(self):
+        for base in ("http://example.com:8095", "https://127.0.0.1:8095", "http://127.0.0.1.evil.test:80", "http://127.0.0.1:8095/x"):
+            with self.assertRaises(ValueError):
+                EngineClient(base, "t")
+
+    def test_token_is_never_logged(self):
+        token = "segredo-do-leitor"
+        clock = Clock(NOON)
+        logs: list[str] = []
+        client = EngineClient("http://127.0.0.1:9", token, clock)
+        out = io.StringIO()
+        with redirect_stdout(out), redirect_stderr(out):
+            Reader(FakeSource(clock), client, clock, clock.sleep, logs.append).step()
+            with self.assertRaises(EngineDown) as e:
+                client.state()
+        self.assertTrue(logs)
+        self.assertNotIn(token, " ".join(logs) + out.getvalue() + str(e.exception) + repr(client))
