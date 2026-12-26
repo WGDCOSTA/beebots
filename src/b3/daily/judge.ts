@@ -15,6 +15,8 @@ const MAX_LUCK = 0.05;
 
 const profit = (r: Run) => r.equity.at(-1)! - r.equity[0]!;
 const growth = (r: Run) => r.equity.at(-1)! / r.equity[0]! - 1;
+/** Idle money compounds to the interbank rate only up to rounding noise. */
+export const beats = (a: Run, b: Run) => growth(a) > growth(b) + 1e-9;
 const pct = (x: number, digits = 0) => `${(100 * x).toFixed(digits).replace(".", ",")}%`;
 
 export function drawdown(r: Run): number {
@@ -120,8 +122,8 @@ function common({ run, run2x, cdi, hold }: Common, trades: number): string[] {
   const why: string[] = [];
   if (profit(run) <= 0) why.push("não deu lucro depois dos custos");
   if (profit(run2x) <= 0) why.push("não dá lucro com o dobro dos custos");
-  if (growth(run) <= growth(cdi)) why.push("perde do CDI");
-  if (growth(run) <= growth(hold)) why.push("perde de comprar e segurar as mesmas ações");
+  if (!beats(run, cdi)) why.push("perde do CDI");
+  if (!beats(run, hold)) why.push("perde de comprar e segurar as mesmas ações");
   const [mine, theirs] = [drawdown(run), drawdown(hold)];
   if (mine > theirs + 1e-9) why.push(`queda máxima de ${pct(mine, 1)}, maior que a de comprar e segurar (${pct(theirs, 1)})`);
   if (run.trades.length < trades) why.push(`só ${run.trades.length} operações (mínimo: ${trades})`);

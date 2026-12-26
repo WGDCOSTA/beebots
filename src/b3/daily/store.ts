@@ -3,6 +3,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import type { DailyRow } from "./cotahist.js";
+import type { Detail, Report, VaultEntry } from "./lab.js";
+import type { Verdict } from "./judge.js";
+import { ruleId, type Strategy } from "./strategies.js";
 import { tradingName, type CashEvent, type SplitEvent } from "./events.js";
 
 const SCHEMA = `
@@ -18,6 +21,10 @@ CREATE INDEX IF NOT EXISTS cash_name ON cash(name);
 CREATE TABLE IF NOT EXISTS splits (source TEXT NOT NULL, code TEXT NOT NULL, isin TEXT NOT NULL, day TEXT NOT NULL, factor REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS splits_code ON splits(code);
 CREATE TABLE IF NOT EXISTS asked (kind TEXT NOT NULL, key TEXT NOT NULL, day TEXT NOT NULL, PRIMARY KEY (kind, key));
+CREATE TABLE IF NOT EXISTS attempts (rule_id TEXT PRIMARY KEY, family TEXT NOT NULL, params TEXT NOT NULL, label TEXT NOT NULL, candidate INTEGER NOT NULL, created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vault (family TEXT PRIMARY KEY, rule_id TEXT NOT NULL UNIQUE, opened TEXT NOT NULL, verdict TEXT);
+CREATE TABLE IF NOT EXISTS report (id INTEGER PRIMARY KEY CHECK (id = 1), json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS details (family TEXT PRIMARY KEY, json TEXT NOT NULL);
 `;
 
 const PUT = "INSERT OR REPLACE INTO daily (ticker, date, name, cls, mark, isin, dist, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
@@ -172,6 +179,54 @@ export class DailyStore {
   /** Fraction earned from that day to the next session. */
   cdi(): Map<string, number> {
     return new Map((this.q("SELECT date, rate FROM cdi ORDER BY date").all() as Array<{ date: string; rate: number }>).map((r) => [r.date, r.rate]));
+  }
+
+  /** Records what is about to be tested. A neighbour that the owner later writes as a rule becomes a candidate. */
+  putAttempts(list: Strategy[], candidate: boolean, now: string): void {
+    this.transaction(() => {
+      for (const s of list)
+        this.q(
+          `INSERT INTO attempts VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT (rule_id) DO UPDATE SET candidate = MAX(candidate, excluded.candidate), label = CASE WHEN excluded.candidate THEN excluded.label ELSE label END`,
+        ).run(ruleId(s), s.family, JSON.stringify(s.params), s.label, candidate ? 1 : 0, now);
+    });
+  }
+
+  attempts(): Array<{ family: string; params: Record<string, number>; label: string; candidate: boolean }> {
+    const rows = this.q("SELECT family, params, label, candidate FROM attempts ORDER BY rowid").all() as Array<{ family: string; params: string; label: string; candidate: number }>;
+    return rows.map((r) => ({ family: r.family, label: r.label, params: JSON.parse(r.params) as Record<string, number>, candidate: r.candidate === 1 }));
+  }
+
+  vault(family: string): VaultEntry | null {
+    const r = this.q("SELECT rule_id AS ruleId, opened, verdict FROM vault WHERE family = ?").get(family) as { ruleId: string; opened: string; verdict: string | null } | undefined;
+    return r ? { ruleId: r.ruleId, opened: r.opened, verdict: r.verdict === null ? null : (JSON.parse(r.verdict) as VaultEntry["verdict"]) } : null;
+  }
+
+  /** There is no way back: nothing in the program deletes this row. */
+  openVault(family: string, id: string, now: string): void {
+    this.q("INSERT INTO vault (family, rule_id, opened) VALUES (?, ?, ?)").run(family, id, now);
+  }
+
+  closeVault(family: string, verdict: Verdict & { profit: boolean }): void {
+    this.q("UPDATE vault SET verdict = ? WHERE family = ?").run(JSON.stringify(verdict), family);
+  }
+
+  putReport(report: Report, details: Map<string, Detail>): void {
+    this.transaction(() => {
+      this.q("INSERT OR REPLACE INTO report VALUES (1, ?)").run(JSON.stringify(report));
+      this.q("DELETE FROM details").run();
+      for (const [family, d] of details) this.q("INSERT INTO details VALUES (?, ?)").run(family, JSON.stringify(d));
+    });
+  }
+
+  report(): Report | null {
+    const r = this.q("SELECT json FROM report").get() as { json: string } | undefined;
+    return r ? (JSON.parse(r.json) as Report) : null;
+  }
+
+  detail(family: string): Detail | null {
+    const r = this.q("SELECT json FROM details WHERE family = ?").get(family) as { json: string } | undefined;
+    return r ? (JSON.parse(r.json) as Detail) : null;
   }
 
   close(): void {
