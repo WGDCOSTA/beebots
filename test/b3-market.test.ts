@@ -49,7 +49,7 @@ describe("B3Market", () => {
     status({ mt5: "not_connected" });
     expect(asset("PETR4").state).toBe("stale");
     status();
-    now += 5001;
+    now += 10_001;
     expect(asset("PETR4").state).toBe("stale");
     now = at("2026-12-28T20:00:00");
     expect(asset("PETR4").state).toBe("closed");
@@ -61,6 +61,15 @@ describe("B3Market", () => {
     expect(asset("WIN").state).toBe("auction");
     quote("WING27", NOON + 1, { bid: 101, ask: 101 });
     expect(asset("WIN").state).toBe("auction");
+  });
+
+  it("keeps showing a quiet auction as an auction, with its age", () => {
+    quote("PETR4", NOON, { bid: 0, ask: 0, last: 0 });
+    now = NOON + 5 * 60_000;
+    status();
+    expect(asset("PETR4")).toMatchObject({ state: "auction", ageMs: 300_000, last: null });
+    status({ mt5: "not_connected" });
+    expect(asset("PETR4").state).toBe("stale");
   });
 
   it("is closed, not stale, on a holiday and after hours", () => {
@@ -88,14 +97,39 @@ describe("B3Market", () => {
     expect(asset("WIN").last).toBe(105);
   });
 
+  it("explains a missing contract during the session", () => {
+    status();
+    expect(mk.snapshot().warnings).toEqual(["Contrato de WDO ainda não escolhido. Confira se ele aparece no MT5."]);
+    status({ mt5: "not_running" });
+    expect(mk.snapshot().warnings).toHaveLength(1);
+    now = at("2026-12-28T20:00:00");
+    status();
+    expect(mk.snapshot().warnings).toEqual([]);
+  });
+
+  it("warns about a clock a few seconds off", () => {
+    store.setActive("2026-12-28", "WDO", "WDOF27");
+    for (const [skew, n] of [[-1000, 0], [-1001, 1], [5000, 0], [5001, 1]] as const) {
+      status({ clockSkewMs: skew });
+      expect(mk.snapshot()).toMatchObject({ trusted: true, warnings: n ? [expect.stringMatching(/alguns segundos/)] : [] });
+    }
+  });
+
+  it("does not let a slow clock hide the delay", () => {
+    status({ clockSkewMs: -10_000 });
+    quote("WING27", NOON, {}, NOON - 7000);
+    expect(mk.snapshot().latency).toMatchObject({ n: 1, p50: 3100 });
+  });
+
   it("trusts a healthy feed", () => {
+    store.setActive("2026-12-28", "WDO", "WDOF27");
     status();
     expect(mk.snapshot()).toMatchObject({ trusted: true, warnings: [], reader: { connected: true, mt5: "ok", clockOk: true } });
   });
 
   it("says only that the reader stopped", () => {
     status({ mt5: "not_running", clockSkewMs: 99_000 });
-    now += 5000;
+    now += 10_000; // MT5 may take a few seconds to answer while it starts
     expect(mk.snapshot().reader.connected).toBe(true);
     now += 1;
     expect(mk.snapshot()).toMatchObject({ trusted: false, warnings: ["Leitor parado. Abra o atalho Beebots B3."] });
@@ -114,6 +148,7 @@ describe("B3Market", () => {
   });
 
   it("distrusts a clock more than 30 s off, or unknown during the session", () => {
+    store.setActive("2026-12-28", "WDO", "WDOF27");
     status({ clockSkewMs: 30_000 });
     expect(mk.snapshot()).toMatchObject({ trusted: true, reader: { clockOk: true } });
     status({ clockSkewMs: -30_001 });

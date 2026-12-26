@@ -41,8 +41,8 @@ Se algo parar, abra o atalho de novo: ele só religa o que não estiver funciona
 | Situação do ativo | Significado |
 |---|---|
 | ● Ao vivo | Cotação recente |
-| ▲ Leilão | Sem compra e venda normais no momento |
-| ■ Parado | Mais de 10 s (WIN e WDO) ou 60 s (ações) sem novidade, ou leitor/MT5 parado. **Não confie no preço** |
+| ▲ Leilão | Sem compra e venda normais no momento. O preço pode ficar minutos sem mudar |
+| ■ Parado | Negociação normal, mas mais de 10 s (WIN e WDO) ou 60 s (ações) sem novidade, ou leitor/MT5 parado. **Não confie no preço** |
 | … Aguardando | Ainda não chegou cotação hoje, ou o contrato do dia ainda não foi escolhido |
 | ○ Fechado | Fora do pregão |
 | ? Sem calendário | O programa não conhece os horários dessa data |
@@ -52,7 +52,8 @@ Se algo parar, abra o atalho de novo: ele só religa o que não estiver funciona
 | Leitor parado | Abra o atalho Beebots B3 |
 | MetaTrader 5 fechado | Abra o MT5 |
 | MT5 sem conexão com a Clear | Confira a internet e o login no MT5 |
-| Relógio do computador diferente do relógio da bolsa | Ative a hora automática no Windows |
+| Contrato de WIN ou WDO ainda não escolhido | Na abertura, espere até 5 minutos. Se continuar, confira se o contrato aparece no MT5 |
+| Relógio do computador (alguns segundos) diferente do relógio da bolsa | Ative a hora automática no Windows |
 | Os horários da B3 cadastrados valem só até... | Peça a atualização do calendário |
 | Sem conexão com o Beebots B3 | Abra o atalho Beebots B3 |
 

@@ -3,9 +3,12 @@
 import { z } from "zod";
 import { b3Date } from "./calendar.js";
 import type { B3Store } from "./store.js";
-import { ASSETS, assetOf, rootOf, ROOTS, type Bar, type Quote, type Root } from "./types.js";
+import { ASSETS, assetOf, inAuction, rootOf, ROOTS, type Bar, type Quote, type Root } from "./types.js";
 
 const FUTURE_SLACK_MS = 5000;
+/** The most a PC clock may be off before the page stops trusting it; up to then its quotes must still get through. */
+export const MAX_SKEW_MS = 30_000;
+const REJECT_LOG_EVERY_MS = 60_000;
 const MINUTE = 60_000;
 const EPS = 1e-9;
 
@@ -58,6 +61,8 @@ export interface ReaderState {
 const same = (a: number, b: number) => Math.abs(a - b) <= EPS;
 
 export class Ingest {
+  private loggedAt = new Map<string, number>();
+
   constructor(
     private store: B3Store,
     private now: () => number = Date.now,
@@ -78,7 +83,7 @@ export class Ingest {
       else if (m.type === "quotes") {
         for (const q of m.data) {
           const why = this.badQuote(q, now);
-          if (why) reject("quote", q.symbol, why);
+          if (why) this.rejectQuote(out, q.symbol, why, now);
           else out.quotes.push(q);
         }
       } else if (m.type === "bars_m1") {
@@ -107,6 +112,16 @@ export class Ingest {
     return { active, lastBar };
   }
 
+  /** The reader resends the last quote every second, so a bad one is logged at most once a minute. */
+  private rejectQuote(out: Accepted, sym: string, reason: string, now: number) {
+    out.rejected++;
+    const key = `${sym} ${reason}`;
+    const at = this.loggedAt.get(key);
+    if (at !== undefined && now >= at && now - at < REJECT_LOG_EVERY_MS) return;
+    this.loggedAt.set(key, now);
+    this.store.reject({ ts: now, kind: "quote", symbol: sym, reason });
+  }
+
   private instruments(m: Extract<Message, { type: "instruments" }>, now: number, reject: (kind: string, sym: string, reason: string) => void) {
     for (const i of m.data) {
       const root = rootOf(i.symbol);
@@ -130,8 +145,10 @@ export class Ingest {
   private badQuote(q: Quote, now: number): string | null {
     const i = this.store.instrument(q.symbol);
     if (!i) return "unknown_symbol";
-    if (q.last <= 0) return "bad_price";
-    if (q.ts > now + FUTURE_SLACK_MS) return "future";
+    // A contract may be in auction before its first trade of the day: no last price yet, and no normal book.
+    if (q.last < 0 || (q.last === 0 && !inAuction(q))) return "bad_price";
+    if (q.ts > now + MAX_SKEW_MS) return "future";
+    if (q.last === 0) return null;
     return this.outside(i, q.last, q.last) ? "out_of_limits" : null;
   }
 

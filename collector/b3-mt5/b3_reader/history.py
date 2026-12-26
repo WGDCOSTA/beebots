@@ -16,11 +16,15 @@ class HistoryRefused(Exception):
     pass
 
 
-def run_history(source, client, now_ms: Callable[[], int], days: int, log: Callable[[str], None] = print) -> list[tuple[str, int]]:
-    now = now_ms()
+def _refuse_session(now: int) -> None:
     local = datetime.fromtimestamp(now / 1000, ZoneInfo(DEFAULT_TZ))
     if local.weekday() < 5 and BUSY[0] <= local.hour * 60 + local.minute < BUSY[1]:
-        raise HistoryRefused("Baixe o histórico fora do pregão (antes das 8h45 ou depois das 18h45).")
+        raise HistoryRefused("Baixe o histórico fora do pregão (antes das 8h45 ou depois das 18h45). O que já foi baixado está guardado.")
+
+
+def run_history(source, client, now_ms: Callable[[], int], days: int, log: Callable[[str], None] = print) -> list[tuple[str, int]]:
+    now = now_ms()
+    _refuse_session(now)
     if source.status() != "ok":
         raise HistoryRefused("Abra o MetaTrader 5 e confira o login na Clear antes de baixar o histórico.")
     windows = [(a, min(a + WINDOW_MS, now)) for a in range(now - days * DAY_MS, now, WINDOW_MS)]
@@ -38,6 +42,7 @@ def run_history(source, client, now_ms: Callable[[], int], days: int, log: Calla
                 for _ in range(2):
                     empty = []
                     for a, b in pending:
+                        _refuse_session(now_ms())
                         bars = source.bars_from(symbol, a, b)
                         if bars:
                             client.send("bars_m1", {"symbol": symbol, "bars": bars})
@@ -46,7 +51,7 @@ def run_history(source, client, now_ms: Callable[[], int], days: int, log: Calla
                             empty.append((a, b))
                     pending = empty
                 log(f"{symbol}: {total} candles de 1 minuto")
-        except EngineDown:
+        except (EngineDown, HistoryRefused):
             raise
         except Exception as e:  # noqa: BLE001 - one broken contract must not lose the others
             log(f"{symbol}: {e}")

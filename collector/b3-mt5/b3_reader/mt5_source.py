@@ -1,6 +1,8 @@
 """The only module that touches MetaTrader 5, and only to look. It uses no order, position or account function, and it
 never logs in: the owner signs in inside MT5. tests/test_readonly.py fails if any of that changes."""
 
+import subprocess
+from collections.abc import Callable
 from datetime import date, datetime, timezone
 
 import MetaTrader5 as mt5
@@ -23,15 +25,25 @@ def _server_day(epoch_s: int) -> date:
     return datetime.fromtimestamp(int(epoch_s), timezone.utc).date()
 
 
+def terminal_running() -> bool:
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq terminal64.exe"], capture_output=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        return True  # cannot tell: better to try
+    return b"terminal64.exe" in out.stdout.lower()
+
+
 class Mt5Source:
-    def __init__(self, tz: str = DEFAULT_TZ, path: str | None = None) -> None:
+    def __init__(self, tz: str = DEFAULT_TZ, path: str | None = None, running: Callable[[], bool] = terminal_running) -> None:
+        self._running = running
         self._tz = tz
         self._path = [path] if path else []
         self._up = False
 
     def status(self) -> str:
         if not self._up:
-            self._up = bool(mt5.initialize(*self._path, timeout=CONNECT_TIMEOUT_MS))
+            # initialize() would open MT5 by itself, maybe the wrong one, and against the owner's wish to keep it closed.
+            self._up = self._running() and bool(mt5.initialize(*self._path, timeout=CONNECT_TIMEOUT_MS))
         info = mt5.terminal_info() if self._up else None
         if info is None:
             if self._up:
@@ -77,14 +89,22 @@ class Mt5Source:
             if expires and _server_day(expires) <= today:
                 continue
             found.append((expires or float("inf"), info.name))
-        out = []
+        rows = []
         for expires, name in sorted(found)[:NEAREST]:
             mt5.symbol_select(name, True)
             daily = mt5.copy_rates_from_pos(name, mt5.TIMEFRAME_D1, 0, 5)
             before = [r for r in (daily if daily is not None else []) if _server_day(r["time"]) < today]
-            volume = float(before[-1]["real_volume"]) if before else 0.0
-            out.append(Candidate(name, None if expires == float("inf") else server_to_utc_ms(expires * 1000, self._tz), volume))
-        return out
+            rows.append((name, expires, before[-1] if before else None))
+        latest = max((_server_day(r["time"]) for _, _, r in rows if r is not None), default=None)
+        return [
+            Candidate(
+                name,
+                None if expires == float("inf") else server_to_utc_ms(expires * 1000, self._tz),
+                float(r["real_volume"]) if r is not None else 0.0,
+                r is not None and _server_day(r["time"]) == latest,
+            )
+            for name, expires, r in rows
+        ]
 
     def quote(self, symbol: str) -> dict | None:
         t = mt5.symbol_info_tick(symbol)

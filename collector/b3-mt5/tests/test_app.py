@@ -74,6 +74,27 @@ class ReaderTest(unittest.TestCase):
         self.run_for(10)
         self.assertEqual(self.engine.active["WIN"], "WINJ27")
 
+    def test_waits_until_every_contract_has_loaded(self):
+        self.source.volume = {"WING27": 0, "WINJ27": 900, "WDOF27": 9}
+        self.source.not_loaded = {"WING27"}
+        self.run_for(200)
+        self.assertNotIn("WIN", self.engine.active)
+        self.source.volume["WING27"] = 9_000_000
+        self.source.not_loaded = set()
+        self.run_for(10)
+        self.assertEqual(self.engine.active["WIN"], "WING27")
+
+    def test_a_far_contract_that_never_loads_costs_only_a_short_wait(self):
+        self.source.not_loaded = {"WINJ27"}
+        self.run_for(60)
+        self.assertEqual(self.engine.active["WIN"], "WING27")
+
+    def test_settles_in_the_end_when_the_nearest_never_loads(self):
+        self.source.not_loaded = {"WING27"}
+        self.source.volume = {"WING27": 0, "WINJ27": 900, "WDOF27": 9}
+        self.run_for(400)
+        self.assertEqual(self.engine.active["WIN"], "WINJ27")
+
     def test_settles_for_the_nearest_when_volumes_never_come(self):
         self.source.volume = {"WING27": 0, "WINJ27": 0, "WDOF27": 9}
         self.run_for(60)

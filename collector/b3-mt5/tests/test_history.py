@@ -58,6 +58,19 @@ class HistoryTest(unittest.TestCase):
                 with self.assertRaises(HistoryRefused):
                     self.run_it(1)
 
+    def test_stops_when_the_session_is_about_to_open(self):
+        self.clock.now = ms("2026-12-28T08:40:00-03:00")
+        real = self.source.bars_from
+
+        def slow(symbol, a, b):
+            self.clock.now += 2 * MINUTE
+            return real(symbol, a, b)
+
+        self.source.bars_from = slow
+        with self.assertRaises(HistoryRefused):
+            self.run_it()
+        self.assertLess(self.clock.now, ms("2026-12-28T08:50:00-03:00"))
+
     def test_needs_mt5(self):
         self.source.mt5 = "not_connected"
         with self.assertRaises(HistoryRefused):
@@ -68,7 +81,8 @@ class Mt5SourceTest(unittest.TestCase):
     def setUp(self):
         mt5.infos, mt5.daily, mt5.up, mt5.connected, mt5.tick, mt5.minutes = {}, {}, True, True, None, None
         mt5.asked.clear()
-        self.source = Mt5Source()
+        self.open = True
+        self.source = Mt5Source(running=lambda: self.open)
 
     def test_reads_the_contract_spec(self):
         mt5.infos["WING27"] = symbol_info(expiration_time=ms("2027-02-17T18:00:00Z") // 1000, session_price_limit_min=150000.0, session_price_limit_max=170000.0)
@@ -106,6 +120,21 @@ class Mt5SourceTest(unittest.TestCase):
         mt5.daily["WING27"] = [day("2026-12-23", 70), day("2026-12-28", 3)]
         got = self.source.candidates("WIN", date(2026, 12, 28))
         self.assertEqual([(c.symbol, c.prev_volume) for c in got], [("WING27", 70.0)])
+
+    def test_candidates_say_which_ones_have_not_loaded(self):
+        day = lambda iso, vol: {"time": ms(iso + "T00:00:00Z") // 1000, "real_volume": vol}  # noqa: E731
+        exp = lambda iso: ms(iso + "T18:00:00Z") // 1000  # noqa: E731
+        mt5.infos = {n: symbol_info(n, expiration_time=exp(d)) for n, d in (("WING27", "2027-02-17"), ("WINJ27", "2027-04-14"), ("WINM27", "2027-06-16"))}
+        mt5.daily = {"WING27": [day("2026-12-22", 70)], "WINJ27": [day("2026-12-23", 9)]}
+        got = self.source.candidates("WIN", date(2026, 12, 28))
+        self.assertEqual([(c.symbol, c.prev_volume, c.loaded) for c in got], [("WING27", 70.0, False), ("WINJ27", 9.0, True), ("WINM27", 0.0, False)])
+
+    def test_never_opens_mt5_by_itself(self):
+        self.open = False
+        self.assertEqual(self.source.status(), "not_running")
+        self.assertEqual(mt5.asked, [])
+        self.open = True
+        self.assertEqual(self.source.status(), "ok")
 
     def test_quote_time_is_converted(self):
         self.assertIsNone(self.source.quote("PETR4"))

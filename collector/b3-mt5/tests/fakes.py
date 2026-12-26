@@ -31,6 +31,7 @@ class FakeSource:
         self.clock = clock
         self.mt5 = "ok"
         self.volume = {"WING27": 100, "WINJ27": 5, "WDOF27": 100}
+        self.not_loaded: set[str] = set()
         self.broken: set[str] = set()
         self.hidden: dict[str, tuple[int, int]] = {}
         self.late_ms = 300
@@ -40,7 +41,7 @@ class FakeSource:
         return self.mt5
 
     def candidates(self, root, today):
-        return [Candidate(s, None, v) for s, v in self.volume.items() if s.startswith(root)]
+        return [Candidate(s, None, v, s not in self.not_loaded) for s, v in self.volume.items() if s.startswith(root)]
 
     def instrument(self, symbol, fill=False):
         if symbol in self.broken:

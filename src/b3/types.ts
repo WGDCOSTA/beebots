@@ -59,3 +59,6 @@ export interface Quote {
   last: number;
   volume: number;
 }
+
+/** Without a normal book (an empty side, or bid at or above ask) nobody can trade at the quoted prices. */
+export const inAuction = (q: Pick<Quote, "bid" | "ask">) => q.bid <= 0 || q.ask <= 0 || q.bid >= q.ask;

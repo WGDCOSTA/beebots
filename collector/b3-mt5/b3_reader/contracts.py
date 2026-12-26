@@ -13,6 +13,8 @@ class Candidate:
     symbol: str
     expires_utc_ms: int | None
     prev_volume: float
+    # False while the source is still downloading this contract's previous session.
+    loaded: bool = True
 
 
 def is_contract(root: str, symbol: str) -> bool:

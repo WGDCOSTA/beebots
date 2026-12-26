@@ -14,6 +14,7 @@ DAY_MS = 86_400_000
 STATUS_EVERY_MS = 2000
 RETRY_MS = 5000
 VOLUME_TRIES = 6
+NEAREST_TRIES = 60  # the nearest contract is usually the one in force: a wrong guess would last all day
 FIRST_LOAD_MS = 30 * DAY_MS
 WINDOW_MS = 3 * DAY_MS  # 4,320 minutes at most: always fits one message of 5,000
 GAP_MS = 5 * MINUTE_MS
@@ -90,7 +91,7 @@ class Reader:
         self._day = day
 
     def _choose(self, day, now: int) -> None:
-        """Contracts still missing for the day. Zero volumes usually mean MT5 is still loading: wait a little."""
+        """Contracts still missing for the day (candidates come nearest first). Missing volumes usually mean MT5 is still loading: wait a little."""
         self._choose_at = now + RETRY_MS
         self._choose_tries += 1
         chosen = {}
@@ -98,7 +99,9 @@ class Reader:
             if root in self._symbols:
                 continue
             cands = self._guard(root, lambda r=root: self._source.candidates(r, day)) or []
-            if not any(c.prev_volume > 0 for c in cands) and self._choose_tries < VOLUME_TRIES:
+            ready = all(c.loaded for c in cands) and any(c.prev_volume > 0 for c in cands)
+            patience = VOLUME_TRIES if not cands or cands[0].loaded else NEAREST_TRIES
+            if not ready and self._choose_tries < patience:
                 continue
             symbol = pick_active(cands, day)
             if symbol:

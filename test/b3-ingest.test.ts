@@ -54,9 +54,26 @@ describe("Ingest", () => {
     expect(ing.accept(quote({ bid: 160010, ask: 160000 })).quotes).toHaveLength(1);
   });
 
+  it("accepts a contract in auction that has not traded yet", () => {
+    expect(ing.accept(quote({ last: 0, bid: 0, ask: 0 })).quotes).toHaveLength(1);
+    expect(ing.accept(quote({ last: 0, bid: 160010, ask: 160000 })).quotes).toHaveLength(1);
+  });
+
+  it("accepts quotes from a PC clock up to 30 s slow", () => {
+    expect(ing.accept(quote({ ts: NOW + 30_000 })).quotes).toHaveLength(1);
+  });
+
+  it("logs a repeated bad quote once a minute, not once a second", () => {
+    let now = NOW;
+    ing = new Ingest(store, () => now);
+    for (let i = 0; i < 120; i++, now += 1000) expect(ing.accept(quote({ last: 999999, ts: NOW + i })).rejected).toBe(1);
+    ing.accept(quote({ last: -1, ts: NOW }));
+    expect(store.rejects(0)).toEqual([{ kind: "quote", reason: "bad_price", n: 1 }, { kind: "quote", reason: "out_of_limits", n: 2 }]);
+  });
+
   it.each([
     [{ last: 0 }, "bad_price"],
-    [{ ts: NOW + 5001 }, "future"],
+    [{ ts: NOW + 30_001 }, "future"],
     [{ last: 999999 }, "out_of_limits"],
     [{ last: 149995 }, "out_of_limits"],
     [{ symbol: "WINJ27" }, "unknown_symbol"],
