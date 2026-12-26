@@ -1,7 +1,7 @@
 // The B3 engine's HTTP door, for this computer only: the reader delivers data with its token, the owner reads with a
 // password session, and the dashboard's static files are public (they hold no data).
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import http, { type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { extname, join, sep } from "node:path";
@@ -12,6 +12,7 @@ import { safeError } from "../redact.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date } from "./calendar.js";
 import type { B3Config } from "./config.js";
+import { DailyStore } from "./daily/store.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
 
@@ -74,7 +75,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const path = (req.url ?? "/").split("?")[0]!;
     if (!path.startsWith("/b3/")) return req.method === "GET" ? serveFile(path, res) : send(res, 405, { error: "method not allowed" });
 
-    switch (`${req.method} ${path}`) {
+    const daily = req.method === "GET" && (path === "/b3/daily" || path.startsWith("/b3/daily/"));
+    if (!daily) switch (`${req.method} ${path}`) {
       case "GET /b3/health":
         return send(res, 200, { ok: true });
       case "POST /b3/ingest":
@@ -95,8 +97,28 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, d.market.snapshot());
     if (path === "/b3/events") return stream(id, res);
+    if (daily) return dailyLab(path.slice("/b3/daily/".length), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  /** The lab runs in its own process; here its last finished result is only read. */
+  function dailyLab(encoded: string, res: ServerResponse): void {
+    const file = join(d.cfg.dir, "diario.sqlite");
+    const store = existsSync(file) ? new DailyStore(file, true) : null;
+    try {
+      if (!encoded) return send(res, 200, store?.report() ?? { empty: true });
+      let family = "";
+      try {
+        family = decodeURIComponent(encoded);
+      } catch {
+        // malformed: no such family
+      }
+      const detail = store?.detail(family);
+      return detail ? send(res, 200, detail) : send(res, 404, { error: "not found" });
+    } finally {
+      store?.close();
+    }
   }
 
   async function ingest(req: IncomingMessage, res: ServerResponse): Promise<void> {

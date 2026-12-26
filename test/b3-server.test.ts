@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { readAuth, writeAuth, type B3Auth } from "../src/b3/auth.js";
 import { loadB3Config } from "../src/b3/config.js";
+import { DailyStore } from "../src/b3/daily/store.js";
+import type { Curve, Report } from "../src/b3/daily/lab.js";
 import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { startB3Server } from "../src/b3/server.js";
@@ -153,6 +155,49 @@ describe("B3 server", () => {
       }).on("error", reject);
     });
     expect(JSON.parse(first).assets).toHaveLength(7);
+  });
+
+  describe("daily lab", () => {
+    const curve: Curve = { dates: ["2019-01-31"], strategy: [1], cdi: [1], hold: [1], years: [], falls: [], trades: [] };
+    const report = (attempts: number): Report => ({ created: "2026-12-26T00:00:00Z", dataUntil: "2026-12-23", attempts, pending: 0, rows: [] });
+    const RULE = "regra:gatilho.rompeMaxima+saida.aposPregoes";
+    const daily = () => new DailyStore(join(dir, "diario.sqlite"));
+
+    it("daily needs a session", async () => {
+      expect((await call("GET", "/b3/daily")).status).toBe(401);
+      expect((await call("GET", "/b3/daily/momento")).status).toBe(401);
+      expect((await call("POST", "/b3/daily", await session())).status).toBe(404);
+    });
+
+    it("daily answers empty before the first run", async () => {
+      const cookie = await session();
+      expect(JSON.parse((await call("GET", "/b3/daily", cookie)).body)).toEqual({ empty: true });
+      expect((await call("GET", "/b3/daily/momento", cookie)).status).toBe(404);
+      daily().close(); // downloaded, but never tested
+      expect(JSON.parse((await call("GET", "/b3/daily", cookie)).body)).toEqual({ empty: true });
+    });
+
+    it("daily serves the last report while the lab is writing", async () => {
+      const cookie = await session();
+      const s = daily();
+      s.putReport(report(59), new Map([[RULE, { choice: curve, vault: null }]]));
+      const lab = s as unknown as { db: { exec(q: string): void } };
+      lab.db.exec("BEGIN IMMEDIATE; DELETE FROM report");
+      const seen = await call("GET", "/b3/daily", cookie);
+      lab.db.exec("ROLLBACK");
+      expect(JSON.parse(seen.body)).toEqual(report(59));
+      expect(JSON.parse((await call("GET", `/b3/daily/${encodeURIComponent(RULE)}`, cookie)).body)).toEqual({ choice: curve, vault: null });
+      s.close();
+    });
+
+    it("unknown family is 404", async () => {
+      const cookie = await session();
+      const s = daily();
+      s.putReport(report(1), new Map());
+      s.close();
+      expect((await call("GET", "/b3/daily/nada", cookie)).status).toBe(404);
+      expect((await call("GET", "/b3/daily/%E0%A4%A", cookie)).status).toBe(404);
+    });
   });
 });
 
