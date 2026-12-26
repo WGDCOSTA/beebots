@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "files": {
+    "docs/superpowers/specs/2026-12-26-b3-agentes-design.md": {
+      "content_hash": "sha256:c13cc8bd5e9217bb",
+      "headings": [
+        "Beebots B3: agentes para mini índice, mini dólar e ações",
+        "1. O que é e por quê",
+        "2. Como fica para quem usa",
+        "3. Os agentes",
+        "Como decidem",
+        "Estratégias iniciais",
+        "Aprovada ou em teste",
+        "Textos",
+        "4. Regras de risco",
+        "5. Simulação das operações",
+        "6. Dados e arquitetura",
+        "Leitor (`collector/b3-mt5/`)",
+        "Contrato entre leitor e motor",
+        "Motor (`src/b3/`)",
+        "Painel",
+        "Calendário",
+        "7. Teste no histórico",
+        "8. Quando algo dá errado",
+        "9. Etapas",
+        "10. Caminhos considerados",
+        "11. A confirmar pelo dono",
+        "12. Decisões deixadas para quem programar",
+        "Fontes"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:31:14.854584+00:00"
+    }
+  }
+}
