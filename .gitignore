@@ -8,3 +8,5 @@ data/
 *.sqlite-*
 .DS_Store
 .gstack/
+__pycache__/
+.venv/
