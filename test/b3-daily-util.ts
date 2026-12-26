@@ -90,3 +90,24 @@ export const row = (p: Partial<DailyRow> = {}): DailyRow => {
   const close = p.close ?? 10;
   return { date: "2024-01-02", ticker: "AAAA3", name: "AAAA", cls: "ON", mark: "", isin: "BRAAAAACNOR1", dist: 100, open: close, high: close, low: close, close, volume: 1e8, ...p };
 };
+
+/** Weekdays from 2009-01-01 on. */
+export const weekdays = (n: number): string[] => {
+  const out: string[] = [];
+  for (let t = Date.UTC(2009, 0, 1); out.length < n; t += 86_400_000) if (new Date(t).getUTCDay() % 6) out.push(new Date(t).toISOString().slice(0, 10));
+  return out;
+};
+
+export const random = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+/** A paper that opens where it closed the day before. */
+export const paper = (ticker: string, dates: string[], closes: number[], o: Partial<DailyRow> = {}): DailyRow[] =>
+  closes.map((close, i) => {
+    const open = closes[i - 1] ?? close;
+    return row({ ticker, date: dates[i]!, open, close, high: Math.max(open, close), low: Math.min(open, close), ...o });
+  });

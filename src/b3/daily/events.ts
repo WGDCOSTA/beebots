@@ -25,8 +25,9 @@ export interface SplitEvent {
 
 const B3 = "https://sistemaswebb3-listados.b3.com.br/listedCompaniesProxy/CompanyCall";
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart";
-const PAUSE_MS = 700;
-const WAITS_MS = [10_000, 30_000];
+/** At 0.7 s B3 started refusing after about a hundred questions. */
+const PAUSE_MS = 2_000;
+const WAITS_MS = [30_000, 120_000];
 const REFRESH_DAYS = 7;
 const TRADING_DAYS = 30;
 
