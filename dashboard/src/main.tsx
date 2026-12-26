@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { AdminPage } from "./AdminPage";
 import { ArenaPage } from "./ArenaPage";
+import { B3Page } from "./B3Page";
 import { BunnyPage } from "./BunnyPage";
 import { CrewPage } from "./Crew";
 import { FarmerPage } from "./Farmer";
@@ -12,18 +13,20 @@ import "./styles.css";
 import "./panels.css";
 import { applyProfile, type Profile } from "./types";
 
-/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account. */
+/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 Brazilian market data (served by its own engine). */
+const readRoute = () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
+
 function Routes() {
-  const read = () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
-  const [route, setRoute] = useState(read);
+  const [route, setRoute] = useState(readRoute);
   useEffect(() => {
-    const on = () => setRoute(read());
+    const on = () => setRoute(readRoute());
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (route === "lab") return <LabPage />;
   if (route === "admin") return <AdminPage />;
   if (route === "arena") return <ArenaPage />;
+  if (route === "b3") return <B3Page />;
   if (route === "bunny") return <BunnyPage />;
   if (route === "farmer") return <FarmerPage />;
   if (route === "crew") return <CrewPage />;
@@ -32,11 +35,14 @@ function Routes() {
 
 async function boot() {
   let profile: Profile | null = null;
-  try {
-    const r = await fetch("/profile", { cache: "no-store" });
-    if (r.ok) profile = (await r.json()) as Profile;
-  } catch {
-    /* engine not up yet: show the defaults, the feed reconnects on its own */
+  // The B3 engine has no crypto profile to load.
+  if (readRoute() !== "b3") {
+    try {
+      const r = await fetch("/profile", { cache: "no-store" });
+      if (r.ok) profile = (await r.json()) as Profile;
+    } catch {
+      /* engine not up yet: show the defaults, the feed reconnects on its own */
+    }
   }
   if (profile && !profile.setup) applyProfile(profile);
   createRoot(document.getElementById("root")!).render(<StrictMode>{profile?.setup ? <Setup /> : <Routes />}</StrictMode>);

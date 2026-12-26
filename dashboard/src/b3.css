@@ -1,0 +1,155 @@
+/* #/b3. Sized in px-based em, not the dashboard's viewport-scaled rem, so the table reads the same on any screen. */
+html:has(.b3),
+body:has(.b3),
+#root:has(.b3) {
+  height: auto;
+  overflow-y: auto;
+}
+.b3 {
+  box-sizing: border-box;
+  max-width: 1100px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.b3 h1 {
+  margin: 0;
+  font-size: 1.25em;
+}
+.b3-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin-bottom: 16px;
+}
+.b3-head p {
+  margin: 0;
+  color: var(--text-2);
+}
+.b3-head button {
+  margin-left: auto;
+}
+.b3 button {
+  padding: 8px 16px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.b3 button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.b3 :is(button, input):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.b3-muted {
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-warnings {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.b3-warning {
+  margin: 0 0 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--critical);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--critical) 18%, var(--card));
+}
+.b3-table {
+  width: 100%;
+  margin: 8px 0 24px;
+  border-collapse: collapse;
+  background: var(--card);
+}
+.b3-table :is(th, td) {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.b3-table thead th {
+  color: var(--text-2);
+  font-size: 0.875em;
+  font-weight: 500;
+}
+.b3-table .b3-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.b3-live .b3-state {
+  color: var(--good-text);
+}
+.b3-auction .b3-state {
+  color: var(--warning);
+}
+.b3-stale .b3-state {
+  color: var(--critical-text);
+}
+.b3-row:is(.b3-stale, .b3-waiting, .b3-closed, .b3-no_rule) .b3-num {
+  color: var(--muted);
+}
+
+.b3-login {
+  display: grid;
+  gap: 12px;
+  max-width: 340px;
+  margin: 12vh auto 0;
+}
+.b3-login input {
+  padding: 10px 12px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+.b3-login p {
+  margin: 0;
+}
+.b3-error {
+  color: var(--critical-text);
+}
+
+@media (max-width: 860px) {
+  .b3 {
+    padding: 16px;
+  }
+  .b3-table thead {
+    display: none;
+  }
+  .b3-table,
+  .b3-table tbody {
+    display: block;
+    background: none;
+  }
+  .b3-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 16px;
+    margin-bottom: 12px;
+    padding: 14px;
+    border-radius: 8px;
+    background: var(--card);
+  }
+  .b3-table .b3-row :is(th, td) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .b3-row td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-2);
+    font-size: 0.8em;
+  }
+}
