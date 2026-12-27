@@ -16,12 +16,13 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
   for (let t = Date.parse("2019-02-04"); out.length < sessions; t += 86_400_000) {
     if ([0, 6].includes(new Date(t).getUTCDay())) continue;
     const date = new Date(t).toISOString().slice(0, 10);
-    // Each day opens away from the last close, and leans to one side.
+    // Each day opens away from the last close, leans to one side, and is calm or busy.
     p += Math.round((random() - 0.5) * 200);
     const drift = (random() - 0.5) * 0.6;
+    const size = 4 + 14 * random();
     const bars = Array.from({ length: 540 }, (_, i) => {
       const o = p;
-      const steps = Array.from({ length: 4 }, () => (p += Math.round((random() - 0.5) * 12 + drift)));
+      const steps = Array.from({ length: 4 }, () => (p += Math.round((random() - 0.5) * size + drift)));
       return { ts: b3Time(date, "09:00") + i * 60_000, o: o * tick, h: Math.max(o, ...steps) * tick, l: Math.min(o, ...steps) * tick, c: p * tick, vol: 1 + Math.floor(random() * 500), trades: 1 };
     });
     out.push(fromBars(`${asset}J19`, date, bars, asset, 5));
@@ -29,7 +30,7 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
   return out;
 }
 
-const HASH = "d20547a4b6847e4b1f9fca668467140db8a081193406ade4515b254e9d0020a6";
+const HASH = "639aa6ceadd0e5e7f3f7e50f56955f557932ecef17f664aeb4e686cec05b944e";
 
 describe("the six rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
