@@ -51,12 +51,15 @@ compra, a entrada aparece 10 pontos acima no mini índice e 1 ponto acima no min
 
 ## Aprovação e cofre
 
-Um mês serve para reprovar. Para aprovar são necessários 12 meses de candles de 1 minuto, que o leitor do MetaTrader 5 ou da ProfitDLL
-grava enquanto o programa funciona. Com eles guardados:
+Um mês serve para reprovar. Para aprovar são necessários 12 meses de candles de 1 minuto. Com eles guardados:
 
 ```
 pnpm b3:scalp aprovar
 ```
+
+São usados os 12 meses anteriores ao primeiro dia da triagem. Por isso é preciso baixar também o histórico antigo, como explica
+[B3_FASE1.md](B3_FASE1.md#baixe-o-histórico): só deixar o programa ligado não basta. Ainda não sabemos se a Clear fornece candles tão
+antigos; se faltar, o comando avisa quais. Quando um contrato vencido não vier, é usada a série contínua do MT5 (`WIN$N`, `WDO$N`).
 
 Três meses ficam escondidos e não entram em nenhum resultado: é o **cofre**. Quem passar em tudo pode fazer a prova final, por exemplo:
 
@@ -95,5 +98,6 @@ curso dele. As fontes, e o que foi decisão nossa, estão no [projeto](superpowe
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
-- Os números das regras são fixos. Mudar um número até dar lucro no passado não prova nada; por isso cada tentativa fica registrada.
+- Os números das regras são fixos. Mudar um número até dar lucro no passado não prova nada; por isso
+  cada combinação de método, tempo e alvo testada fica registrada. Se alguém mudar a regra de um método no código, isso não é contado.
 - Em um [estudo com mini índice no Brasil](https://econpapers.repec.org/paper/spawpaper/2019wpecon47.htm), 97% de quem persistiu no day trade perdeu dinheiro.

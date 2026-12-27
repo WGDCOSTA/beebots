@@ -168,7 +168,7 @@ function Ranking({ report, asset }: { report: Report; asset: Asset }) {
   return (
     <>
       <p className="b3-lead">{lead(report, rows)}</p>
-      <Table head={["Método", "Operações", "Acerto", "Empata em", "Por operação", "Total", "Situação"]} caption="1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.">
+      <Table head={["Método", "Operações", "Acerto", "Empata em", "Por operação", "Total", "Situação"]} caption={`1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.${asset === "WDO" ? " A taxa do mini dólar, R$ 1,20 na entrada e na saída, é uma estimativa." : ""}`}>
         {rows.map((r) => (
           <tr key={r.id} className="b3-row">
             <th scope="row">

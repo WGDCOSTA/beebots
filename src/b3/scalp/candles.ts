@@ -1,5 +1,5 @@
 // A session as the simulator needs it: candles to decide on, and the prices inside them to trade on.
-import { sessionOn } from "../calendar.js";
+import { b3Time, sessionOn } from "../calendar.js";
 import type { Bar } from "../types.js";
 import type { Asset } from "./download.js";
 import type { Ticks } from "./trades.js";
@@ -33,10 +33,11 @@ export interface Day {
   bars: Bar[] | null;
 }
 
-/** Without a rule in the calendar (years past), the close is the end of the last minute traded. */
+/** Without a rule in the calendar (years past), the close is the end of the last minute traded. The opening is 9:00: B3's
+ * files also hold a few trades of the small hours, which are not the start of the session. */
 function hours(asset: Asset, date: string, last: number): { open: number; close: number } {
   const s = sessionOn(asset === "WIN" ? "win" : "wdo", date);
-  return s.status === "open" ? { open: s.openMs, close: s.closeMs } : { open: 0, close: (Math.floor(last / MINUTE) + 1) * MINUTE };
+  return s.status === "open" ? { open: s.openMs, close: s.closeMs } : { open: b3Time(date, "09:00"), close: (Math.floor(last / MINUTE) + 1) * MINUTE };
 }
 
 class Builder {

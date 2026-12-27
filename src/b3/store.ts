@@ -136,6 +136,18 @@ export class B3Store {
     return (this.q("SELECT MAX(ts) AS ts FROM bars_m1 WHERE symbol = ?").get(symbol) as { ts: number | null }).ts;
   }
 
+  /** Minutes stored per day, for each contract or series of a root. */
+  minutesPerDay(root: Root): Map<string, Map<string, number>> {
+    const rows = this.q("SELECT symbol, ts / 3600000 AS hour, COUNT(*) AS n FROM bars_m1 WHERE symbol >= ? AND symbol < ? GROUP BY symbol, hour").all(root, `${root}~`) as Array<{ symbol: string; hour: number; n: number }>;
+    const out = new Map<string, Map<string, number>>();
+    for (const { symbol, hour, n } of rows) {
+      const days = out.get(symbol) ?? new Map<string, number>();
+      const date = b3Date(hour * 3_600_000);
+      out.set(symbol, days.set(date, (days.get(date) ?? 0) + n));
+    }
+    return out;
+  }
+
   coverage(): Coverage[] {
     const rows = this.q("SELECT symbol, MIN(ts) AS first, MAX(ts) AS last, COUNT(*) AS bars FROM bars_m1 GROUP BY symbol ORDER BY symbol").all() as unknown as Array<Omit<Coverage, "days">>;
     // Hours are enough to tell days apart, and are far fewer than the minutes.

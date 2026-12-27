@@ -57,4 +57,12 @@ describe("scalp candles", () => {
     const d = fromBars("WINM26", day, [{ ts: b3Time(day, "09:00"), o: 1, h: 1, l: 1, c: 1, vol: 1, trades: 1 }, { ts: b3Time(day, "17:54"), o: 1, h: 1, l: 1, c: 1, vol: 1, trades: 1 }], "WIN", 1);
     expect(d.closeMs).toBe(b3Time(day, "17:55"));
   });
+
+  it("ignores trades of the small hours when the calendar has no rule", () => {
+    const day = "2027-04-30";
+    const rows: Array<[number, number, number]> = [[b3Time(day, "01:48"), 90, 1], [b3Time(day, "09:00"), 100, 1], [b3Time(day, "09:01"), 101, 1]];
+    expect([...fromTicks(ticks(rows, day), "WIN", 5).price]).toEqual([100, 101]);
+    const bar = (ts: number) => ({ ts, o: 1, h: 1, l: 1, c: 1, vol: 1, trades: 1 });
+    expect(fromBars("WINM27", day, rows.map((r) => bar(r[0])), "WIN", 1).candles.map((c) => c.ts)).toEqual([rows[1]![0], rows[2]![0]]);
+  });
 });

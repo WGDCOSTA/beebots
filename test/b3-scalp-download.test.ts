@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { b3Time } from "../src/b3/calendar.js";
 import { collect, contractOn, days } from "../src/b3/scalp/download.js";
 import { unpack } from "../src/b3/scalp/trades.js";
 import { trade, tradesZip } from "./b3-scalp-util.js";
@@ -12,11 +13,11 @@ const none: Reply = { status: 404 };
 const refused: Reply = { status: 403, body: Buffer.from("<html>") };
 
 /** `reply` sees the contract, the date and how many times this one was asked. */
-function setup(reply: (symbol: string, date: string, time: number) => Reply, today = "2026-12-22") {
+function setup(reply: (symbol: string, date: string, time: number) => Reply, today = "2026-12-22", time = "22:00") {
   const asked: string[] = [];
   const slept: number[] = [];
   const d = {
-    dir: mkdtempSync(join(tmpdir(), "scalp-")), today, log: () => {},
+    dir: mkdtempSync(join(tmpdir(), "scalp-")), now: b3Time(today, time), log: () => {},
     sleep: async (ms: number) => void slept.push(ms),
     fetch: (async (url: string) => {
       const [symbol, date] = url.split("/").slice(-2) as [string, string];
@@ -102,5 +103,18 @@ describe("collecting trades", () => {
     const { d } = setup((s, day) => (day < "2026-12-22" ? none : good(s, day)));
     await collect(d);
     expect(readdirSync(join(d.dir, "negocios")).sort()).toEqual(["WDOF27_2026-12-22.gz", "WING27_2026-12-22.gz"]);
+  });
+
+  it("leaves today for the night: a file read during the session could be half a day", async () => {
+    const { d, asked } = setup((s, day) => (day < "2026-12-21" ? none : good(s, day)), "2026-12-22", "20:59");
+    await collect(d);
+    expect(asked[0]).toBe("WING27 2026-12-21");
+    expect(days(d.dir, "WIN").map((x) => x.date)).toEqual(["2026-12-21"]);
+  });
+
+  it("goes past a file it cannot read, so that older days are not lost", async () => {
+    const broken = (s: string, day: string): Reply => ({ status: 200, body: tradesZip([trade("090000000", "abc", 1, 1, { symbol: s, date: day })]) });
+    const { d } = setup((s, day) => (day < "2026-12-21" ? none : day === "2026-12-22" && s === "WING27" ? broken(s, day) : good(s, day)));
+    expect(await collect(d)).toEqual({ saved: 3, pending: ["WING27 2026-12-22"] });
   });
 });

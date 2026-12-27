@@ -127,6 +127,22 @@ describe("screening with real trades", () => {
     expect(() => checklist(new ScalpStore(":memory:"), 5)).toThrow(/b3:scalp testar/);
   });
 
+  it("hides from the screening what the vault holds, even when it arrives late", () => {
+    const part = mkdtempSync(join(tmpdir(), "scalp-part-"));
+    mkdirSync(join(part, "negocios"));
+    const bring = (date: string) => ["WING27", "WDOF27"].forEach((s) => copyFileSync(join(dir, "negocios", `${s}_${date}.gz`), join(part, "negocios", `${s}_${date}.gz`)));
+    const store = new ScalpStore(":memory:");
+    const screenPart = () => screenAll({ dir: part, store, log: quiet, now: NOW, methods: METHODS });
+    bring("2026-12-23");
+    screenPart();
+    bring("2026-12-22"); // an older day, before any approval: the vault only moves back
+    expect(screenPart().from).toBe("2026-12-22");
+    approveAll(deps(store, candles(FROM, "2026-12-21")));
+    expect(store.vaultPeriod()!.to).toBe("2026-12-21");
+    bring("2026-12-21");
+    expect(screenPart()).toMatchObject({ from: "2026-12-22", sessions: 2 });
+  });
+
   it("asks for data first", () => {
     expect(() => screenAll({ dir: mkdtempSync(join(tmpdir(), "x-")), store: new ScalpStore(":memory:"), log: quiet, now: NOW })).toThrow(/b3:scalp baixar/);
   });
@@ -140,8 +156,34 @@ describe("approval with a year of candles", () => {
     b3.setActive("2026-12-22", "WDO", "WDOF27");
     b3.upsertBars("WING27", [bar!, { ...bar!, ts: bar!.ts + 86_400_000 }]);
     const c = fromStore(b3);
-    expect(c.dates("WIN")).toEqual([{ date: "2026-12-22", symbol: "WING27" }]);
+    expect(c.dates("WIN")).toEqual([{ date: "2026-12-22", symbol: "WING27" }, { date: "2026-12-23", symbol: "WING27" }]);
     expect(c.bars("WING27", "2026-12-22")).toEqual([bar]);
+  });
+
+  it("finds the contract of the days it did not see live, and uses the continuous series for expired ones", () => {
+    const b3 = new B3Store(":memory:");
+    b3.upsertBars("WIN$N", [...waveBars("2026-10-13"), ...waveBars("2026-10-14"), ...waveBars("2026-12-22")]);
+    b3.upsertBars("WING27", waveBars("2026-12-22"));
+    b3.upsertBars("WINJ27", waveBars("2026-12-22").slice(0, 5));
+    const c = fromStore(b3);
+    const found = c.dates("WIN");
+    expect(found.map((x) => [x.date, x.symbol])).toEqual([["2026-10-13", "WINV26"], ["2026-10-14", "WINZ26"], ["2026-12-22", "WING27"]]);
+    expect(found.map((x) => x.series ?? x.symbol)).toEqual(["WIN$N", "WIN$N", "WING27"]);
+    expect(c.bars("WIN$N", "2026-10-13")).toEqual(waveBars("2026-10-13"));
+    expect(c.dates("WDO")).toEqual([]);
+  });
+
+  it("approves with only the downloaded history, as the real program has it", () => {
+    const b3 = new B3Store(":memory:");
+    for (const root of ["WIN", "WDO"]) b3.upsertBars(`${root}$N`, weekdays(FROM, TO).flatMap(waveBars));
+    const r = approveAll({ ...deps(ready(), fromStore(b3)), methods: [winner] });
+    expect(r.rows.some((x) => x.asset === "WIN" && x.status === "Pronto para o cofre")).toBe(true);
+  }, 30_000);
+
+  it("fixes the vault only when there is enough history to approve", () => {
+    const store = ready();
+    expect(() => approveAll(deps(store, candles("2026-06-01", TO)))).toThrow(/12 meses/);
+    expect(store.vaultPeriod()).toBeNull();
   });
 
   it("refuses less than 12 months, and before a screening", () => {

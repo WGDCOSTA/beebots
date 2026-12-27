@@ -2,7 +2,6 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
-import { b3Date } from "../b3/calendar.js";
 import { loadB3Config } from "../b3/config.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
 import { approveAll, checklist, fromStore, openVault, screenAll, type ScalpReport } from "../b3/scalp/lab.js";
@@ -44,8 +43,8 @@ async function main(): Promise<number> {
   try {
     switch (command) {
       case "baixar": {
-        const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, today: b3Date(Date.now()) });
-        log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Ainda não publicados: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
+        const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, now: Date.now() });
+        log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Faltam: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
         return 0;
       }
       case "testar":

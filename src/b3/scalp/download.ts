@@ -2,6 +2,7 @@
 // brought in time is lost. Its site often refuses requests: one at a time, slowly, and waiting longer after each refusal.
 import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { b3Date, b3Time } from "../calendar.js";
 import { CLOSED } from "../calendar-data.js";
 import type { Net } from "../daily/download.js";
 import { HeaderOnly, pack, readTrades } from "./trades.js";
@@ -15,6 +16,10 @@ const WAITS_MS = [30_000, 60_000, 120_000];
 const TIMEOUT_MS = 180_000;
 /** Sessions in a row without a file, in both assets, that mark the end of what B3 keeps. */
 const END = 3;
+/** ...and never look further back than this. */
+const MAX_DAYS = 45;
+/** Before this time the file of the day could still be growing, and a saved day is never asked again. */
+const READY = "21:00";
 const MONTHS = "FGHJKMNQUVXZ";
 
 const move = (date: string, n: number) => new Date(Date.parse(date) + n * 86_400_000).toISOString().slice(0, 10);
@@ -62,9 +67,9 @@ export function days(dir: string, asset: Asset): Array<{ date: string; symbol: s
     .sort((a, b) => (a.date < b.date ? -1 : 1));
 }
 
-type Answer = "saved" | "none" | "unpublished";
+type Answer = "saved" | "none" | "pending";
 
-export async function collect(d: Net & { dir: string; today: string }): Promise<{ saved: number; pending: string[] }> {
+export async function collect(d: Net & { dir: string; now: number }): Promise<{ saved: number; pending: string[] }> {
   mkdirSync(folder(d.dir), { recursive: true });
   let asked = false;
 
@@ -73,21 +78,28 @@ export async function collect(d: Net & { dir: string; today: string }): Promise<
       if (asked && !n) await d.sleep(PAUSE_MS);
       asked = true;
       let why: string;
+      let zip = false;
       try {
         const r = await d.fetch(`${URL}/${symbol}/${date}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
         const body = Buffer.from(await r.arrayBuffer());
         if (r.status === 404 || (r.ok && !body.length)) return "none";
         if (!r.ok) throw new Error(`resposta ${r.status}`);
+        zip = body.subarray(0, 2).toString("latin1") === "PK";
         const path = join(folder(d.dir), `${symbol}_${date}.gz`);
         const packed = pack(await readTrades(body, symbol, date));
         writeFileSync(`${path}.tmp`, packed);
         renameSync(`${path}.tmp`, path);
         return "saved";
       } catch (err) {
-        if (err instanceof HeaderOnly) return "unpublished";
+        if (err instanceof HeaderOnly) return "pending";
         why = err instanceof Error ? err.message : String(err);
       }
       const wait = WAITS_MS[n];
+      if (!wait && zip) {
+        // B3 did answer: stopping here every night would let the older days expire.
+        d.log(`${symbol} ${date}: ${why} Deixei para depois.`);
+        return "pending";
+      }
       if (!wait) throw new Error(`A B3 recusou ${symbol} de ${date} (${why}); tente mais tarde. O que já veio está guardado.`);
       d.log(`${symbol} ${date}: ${why}. Nova tentativa em ${wait / 1000} s.`);
       await d.sleep(wait);
@@ -98,14 +110,17 @@ export async function collect(d: Net & { dir: string; today: string }): Promise<
   const pending: string[] = [];
   let saved = 0;
   let empty = 0;
-  for (let date = session(d.today, -1); empty < END; date = session(move(date, -1), -1)) {
+  const today = b3Date(d.now);
+  const ready = d.now >= b3Time(today, READY);
+  if (!ready && isSession(today)) d.log("Os negócios de hoje só ficam completos à noite. Rode de novo depois das 21h.");
+  for (let date = session(ready ? today : move(today, -1), -1); empty < END && date > move(today, -MAX_DAYS); date = session(move(date, -1), -1)) {
     let found = false;
     for (const asset of ASSETS) {
       const symbol = contractOn(asset, date);
       const key = `${symbol} ${date}`;
       const answer = have.has(key) ? "saved" : await ask(symbol, date);
       if (answer !== "none") found = true;
-      if (answer === "unpublished") pending.push(key);
+      if (answer === "pending") pending.push(key);
       if (answer === "saved" && !have.has(key)) {
         saved++;
         d.log(`${key}: guardado`);

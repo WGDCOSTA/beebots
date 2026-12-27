@@ -6,7 +6,7 @@ import { b3Time } from "../calendar.js";
 import type { B3Store } from "../store.js";
 import type { Bar } from "../types.js";
 import { fromBars, fromTicks, type Day, type Minutes } from "./candles.js";
-import { ASSETS, days as savedDays, type Asset } from "./download.js";
+import { ASSETS, contractOn, days as savedDays, type Asset } from "./download.js";
 import { approve, approveVault, beatsControl, screen, stats, type Stats, type Verdict } from "./judge.js";
 import { METHODS } from "./setups.js";
 import { simulate, type Method, type Run, type Target, type Trade } from "./sim.js";
@@ -53,7 +53,8 @@ export interface ScalpDetail {
 
 /** One-minute bars by session, oldest first. */
 export interface Candles {
-  dates(asset: Asset): Array<{ date: string; symbol: string }>;
+  /** `series` is where the bars are, when not under the contract itself. */
+  dates(asset: Asset): Array<{ date: string; symbol: string; series?: string }>;
   bars(symbol: string, date: string): Bar[];
 }
 
@@ -114,10 +115,11 @@ const unique = (all: string[][]) => [...new Set(all.flat())].sort();
 
 export function screenAll(d: Common & { dir: string }): ScalpReport {
   const methods = d.methods ?? METHODS;
-  const files = new Map(ASSETS.map((a) => [a, savedDays(d.dir, a)]));
+  // Once the vault is fixed, a day inside it that arrives late must not be seen here.
+  const hidden = d.store.vaultPeriod()?.to;
+  const files = new Map(ASSETS.map((a) => [a, savedDays(d.dir, a).filter((x) => !hidden || x.date > hidden)]));
   const dates = unique([...files.values()].map((f) => f.map((x) => x.date)));
   if (!dates.length) throw new Error("Ainda não há negócios guardados. Rode primeiro: pnpm b3:scalp baixar");
-  d.store.setVaultPeriod({ from: months(dates[0]!, VAULT_MONTHS), to: move(dates[0]!, -1) });
   const rows: ScalpRow[] = [];
   const details = new Map<string, ScalpDetail>();
   for (const asset of ASSETS) {
@@ -164,7 +166,7 @@ type Session = { date: string; symbol: string; bars: Bar[] };
 
 /** The sessions of a period, or an error that says what is missing. */
 function sessions(c: Candles, asset: Asset, p: Period): Session[] {
-  const all = c.dates(asset).filter((x) => x.date >= p.from && x.date <= p.to).map((x) => ({ ...x, bars: c.bars(x.symbol, x.date) }));
+  const all = c.dates(asset).filter((x) => x.date >= p.from && x.date <= p.to).map((x) => ({ ...x, bars: c.bars(x.series ?? x.symbol, x.date) }));
   let before = p.from;
   for (const x of [...all.filter((s) => s.bars.length >= MIN_BARS).map((s) => s.date), p.to]) {
     if (Date.parse(x) - Date.parse(before) > MAX_GAP_DAYS * DAY_MS) throw new Error(`Faltam candles de ${asset} de ${br(before)} a ${br(x)}. Baixe o histórico com o leitor e tente de novo.`);
@@ -177,10 +179,13 @@ function sessions(c: Candles, asset: Asset, p: Period): Session[] {
 
 const toDays = (s: Session[], asset: Asset, minutes: Minutes) => s.map((x) => fromBars(x.symbol, x.date, x.bars, asset, minutes));
 
+/** The months just before the first day screened. The first approval fixes them for good. */
 function vaultPeriod(store: ScalpStore): Period {
-  const p = store.vaultPeriod();
-  if (!p) throw new Error("Faça primeiro a triagem: pnpm b3:scalp testar");
-  return p;
+  const fixed = store.vaultPeriod();
+  if (fixed) return fixed;
+  const screened = store.report("negocios")?.from;
+  if (!screened) throw new Error("Faça primeiro a triagem: pnpm b3:scalp testar");
+  return { from: months(screened, VAULT_MONTHS), to: move(screened, -1) };
 }
 
 export function approveAll(d: ApproveDeps): ScalpReport {
@@ -195,6 +200,7 @@ export function approveAll(d: ApproveDeps): ScalpReport {
       throw new Error(`Para aprovar são precisos 12 meses de candles de ${asset}, desde ${br(train.from)}. ${first ? `Os que temos começam em ${br(first)}` : "Ainda não há nenhum"}. Baixe o histórico com o leitor.`);
     return { asset, period: sessions(d.candles, asset, train) };
   });
+  d.store.setVaultPeriod(vault);
   const runs: Array<{ c: Combination; run: Run; days: Day[]; dates: string[] }> = [];
   for (const { asset, period } of data) {
     const all = combinations(d.methods ?? METHODS, asset);
@@ -259,11 +265,22 @@ export function openVault(method: string, asset: Asset, d: ApproveDeps): Verdict
   return verdict;
 }
 
-/** The candles that the live program keeps, under the contract that was in force in each session. */
+/** The candles that the program keeps: from the live reader, and from the history it downloads, where expired contracts may
+ * exist only inside MT5's continuous series without adjustment. */
 export function fromStore(store: B3Store): Candles {
-  const history = store.activeHistory();
+  const live = new Map(store.activeHistory().map((x) => [`${x.root} ${x.date}`, x.symbol]));
   return {
-    dates: (asset) => history.filter((x) => x.root === asset).map(({ date, symbol }) => ({ date, symbol })),
+    dates: (asset) => {
+      const minutes = store.minutesPerDay(asset);
+      const series = `${asset}$N`;
+      const dates = unique([...minutes.values()].map((x) => [...x.keys()])).filter((x) => ![0, 6].includes(new Date(x).getUTCDay()));
+      return dates.flatMap((date) => {
+        const symbol = live.get(`${asset} ${date}`) ?? contractOn(asset, date);
+        const [own, joined] = [minutes.get(symbol)?.get(date) ?? 0, minutes.get(series)?.get(date) ?? 0];
+        if (!own && !joined) return [];
+        return [own >= MIN_BARS || own >= joined ? { date, symbol } : { date, symbol, series }];
+      });
+    },
     bars: (symbol, date) => store.bars(symbol, b3Time(date, "00:00"), b3Time(move(date, 1), "00:00")),
   };
 }
