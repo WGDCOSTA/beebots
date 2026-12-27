@@ -6,40 +6,18 @@ import { b3Time } from "../src/b3/calendar.js";
 import { fromTicks } from "../src/b3/scalp/candles.js";
 import { DiaryStore, type DiaryDay, type Entry } from "../src/b3/scalp/diary-store.js";
 import { diaryReport, diarySummary, updateDiary } from "../src/b3/scalp/diary.js";
-import { contractOn, nextSession, type Asset } from "../src/b3/scalp/download.js";
+import { contractOn, type Asset } from "../src/b3/scalp/download.js";
 import { packFlow, type Step } from "../src/b3/scalp/flow.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import type { Candles, ScalpReport } from "../src/b3/scalp/lab.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { COST, simulate } from "../src/b3/scalp/sim.js";
-import { pack, type Ticks } from "../src/b3/scalp/trades.js";
+import { pack } from "../src/b3/scalp/trades.js";
 import type { Bar } from "../src/b3/types.js";
+import { AROUND, BEFORE, sessions, ticks, walk } from "./b3-scalp-walk.js";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
-/** A long random walk, one price every ten seconds, the same in every run. `level` moves it to another contract's prices. */
-const cache = new Map<string, number[]>();
-function walk(asset: Asset, date: string): number[] {
-  const key = `${asset} ${date}`;
-  let out = cache.get(key);
-  if (!out) {
-    // Each day starts where the last one ended, moved by its opening gap.
-    let x = (Date.parse(date) / 86_400_000) * (asset === "WIN" ? 7919 : 104729) % 2147483647;
-    const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
-    for (let i = 0; i < 5; i++) random();
-    let p = (asset === "WIN" ? 34000 : 11200) + Math.round((random() - 0.5) * 150);
-    const lean = (random() - 0.5) * 0.12;
-    cache.set(key, (out = Array.from({ length: 3240 }, () => (p += Math.round((random() - 0.5) * 6 + lean)))));
-  }
-  return out;
-}
-const ticks = (asset: Asset, date: string, symbol = contractOn(asset, date), level = 0): Ticks => ({
-  symbol, date, ts: Float64Array.from({ length: 3240 }, (_, i) => b3Time(date, "09:00") + i * 10_000 + 1), price: Float64Array.from(walk(asset, date), (p) => (p + level) * COST[asset].tick), vol: new Float64Array(3240).fill(3),
-});
-const sessions = (from: string, n: number): string[] => { const out = [from]; while (out.length < n) out.push(nextSession(out.at(-1)!)); return out; };
-/** Ends before 16/12, when WIN changes contract. */
-const BEFORE = sessions("2026-12-01", 11);
-const AROUND = sessions("2026-12-07", 13); // until 23/12
 const night = (date: string) => b3Time(date, "22:00");
 
 const put = (dir: string, folder: string, symbol: string, date: string, body: Buffer) => {

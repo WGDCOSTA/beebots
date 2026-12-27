@@ -317,6 +317,51 @@ body:has(.b3),
   white-space: nowrap;
 }
 
+.b3-live-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.b3-feed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 32px;
+  margin: 8px 0 16px;
+  padding: 0;
+  color: var(--text-2);
+  list-style: none;
+}
+.b3-signal {
+  margin: 0 0 12px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+.b3-signal.b3-new {
+  border: 2px solid var(--text);
+}
+.b3-signal h3 {
+  margin: 0;
+  font-size: 1.15em;
+}
+.b3-signal p {
+  max-width: 80ch;
+  margin: 4px 0 0;
+}
+.b3-badge {
+  font-weight: 600;
+}
+.b3 summary {
+  margin: 8px 0;
+  cursor: pointer;
+}
+.b3 details {
+  margin-bottom: 16px;
+}
+
 @media (max-width: 1100px) {
   .b3 {
     padding: 16px;
@@ -349,7 +394,7 @@ body:has(.b3),
     color: var(--text-2);
     font-size: 0.8em;
   }
-  .b3-table .b3-row th {
+  .b3-table .b3-row :is(th, .b3-name) {
     grid-column: 1 / -1;
   }
 }

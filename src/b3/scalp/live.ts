@@ -1,0 +1,428 @@
+// The signals, live. At each five-minute close the frozen rules are played with the lab's own simulator over the minutes
+// received, so that a restart, or the night, finds the same ones. What it adds is when: a signal is confirmed only if its
+// candle has just closed and the quote can be trusted; found later, it is written down as late. It cannot send an order.
+import { b3Date, sessionOn } from "../calendar.js";
+import type { AssetView, B3Market, B3Snapshot } from "../market.js";
+import type { B3Store } from "../store.js";
+import type { Bar } from "../types.js";
+import { fromBars, type C } from "./candles.js";
+import type { DiaryDay } from "./diary-store.js";
+import { BEFORE, Days, methodOf, MINUTES, SIGNAL_MS } from "./diary.js";
+import { ASSETS, contractOn, lastSession, type Asset } from "./download.js";
+import { Follow, reaisAt, type Exit } from "./follow.js";
+import { FROZEN } from "./frozen.js";
+import { fromStore } from "./lab.js";
+import type { LiveSignal, LiveStore, Result } from "./live-store.js";
+import { reasonOf } from "./reasons.js";
+import { carry, COST, distanceTo, ENTRY_TICKS, EXIT_TICKS, flatAt, lastEntry, onTick, simulateDay } from "./sim.js";
+
+const MINUTE = 60_000;
+/** The reader sends a minute one to three seconds after it ends. Later than this nobody should act on it. */
+const ON_TIME_MS = 10_000;
+/** Without a look at the quote for this long, a stop may have been missed: the minutes will tell. */
+const BLIND_MS = 5_000;
+/** For who enters by hand. A warning, not a tested rule. */
+const INVITE_MS = 60_000;
+const INVITE_MOVE = 0.25;
+/** More minutes missing than this, and today's averages would be of another market. */
+const MAX_MISSING = 5;
+/** Earlier sessions of the same prices that the rules need. */
+const NEED = 5;
+const RETRY_MS = 5 * MINUTE;
+/** After the close, for the last minutes to arrive. */
+const SETTLED_MS = 2 * MINUTE;
+
+const br = (iso: string) => iso.split("-").reverse().join("/");
+const kindOf = (a: Asset) => (a === "WIN" ? "win" : "wdo");
+const keyOf = (s: Pick<LiveSignal, "method" | "signalAt">) => `${s.method} ${s.signalAt}`;
+const pause = () => new Promise<void>((done) => setImmediate(done));
+
+type History = { past: C[] } | { problem: string };
+
+/** The candles that `date` starts from, joined as the diary joins them. A session at a time: prices keep arriving. */
+async function history(days: Days, asset: Asset, date: string): Promise<History> {
+  const dates: string[] = [];
+  for (let d = lastSession(date); dates.length < BEFORE; d = lastSession(d)) dates.unshift(d);
+  let past: C[] = [];
+  let symbol = "";
+  let sessions = 0;
+  let last = "";
+  const join = (day: { symbol: string; date: string }) => {
+    if (!symbol || day.symbol === symbol) return;
+    const gap = days.gap(asset, day.date);
+    if (gap === undefined) sessions = 0;
+    past = carry(past, symbol, { symbol: day.symbol, gap } as Parameters<typeof carry>[2]);
+  };
+  for (const d of dates) {
+    await pause();
+    const day = days.candles(asset, d);
+    if (!day) continue;
+    join(day);
+    past = past.concat(day.candles);
+    [symbol, last] = [day.symbol, d];
+    sessions++;
+  }
+  const eve = dates.at(-1)!;
+  if (last !== eve) return { problem: `Falta o pregão de ${br(eve)}. Rode pnpm b3:scalp diario.` };
+  join({ symbol: contractOn(asset, date), date });
+  return sessions < NEED ? { problem: `As regras precisam de ${NEED} pregões seguidos do contrato, e há ${sessions}. Rode pnpm b3:scalp diario.` } : { past };
+}
+
+/** A signal being followed. */
+interface Held {
+  signal: LiveSignal;
+  entry: number;
+  /** By the quotes, each second. */
+  quotes: Follow;
+  /** By the minutes, once closed: a touch between two quotes, or while nobody was watching. */
+  minutes: Follow;
+  /** The next minute to look at. */
+  next: number;
+}
+
+interface Side {
+  asset: Asset;
+  history: History | null;
+  /** Why the rules are quiet today. */
+  note: string | null;
+  /** The minutes last judged. */
+  seen: string;
+  signals: LiveSignal[];
+  results: Map<string, Result>;
+  held: Map<string, Held>;
+  /** Signals that stopped inviting. */
+  passed: Set<string>;
+  /** Since when, and until when, the quotes were seen without a break. */
+  since: number;
+  until: number;
+}
+
+export interface SignalView {
+  side: 1 | -1;
+  signalAt: number;
+  shownAt: number;
+  late: boolean;
+  entry: number | null;
+  stop: number;
+  target: number | null;
+  /** Reais, fees paid. The stop also slips a tick. */
+  atStop: number | null;
+  atTarget: number | null;
+  /** Points from the entry, positive in favour. */
+  moved: number | null;
+  now: number | null;
+  /** Fresh, near and with a live quote: it can still be followed by hand. */
+  invite: boolean;
+  why: string;
+  result: Result | null;
+}
+export interface LiveView {
+  assets: Array<{ asset: Asset; symbol: string | null; gray: string | null; note: string | null; closesAt: number | null }>;
+  rules: Array<{ method: string; name: string; asset: Asset; watch: boolean; waiting: string; signal: SignalView | null }>;
+  error: string | null;
+}
+
+interface Deps {
+  dir: string;
+  store: B3Store;
+  market: B3Market;
+  live: LiveStore;
+  now?: () => number;
+  log(s: string): void;
+}
+
+export class LiveSignals {
+  private date = "";
+  private sides: Side[] = [];
+  private days!: Days;
+  private loading: Promise<void> = Promise.resolve();
+  private retryAt = 0;
+  private error: string | null = null;
+  private now: () => number;
+
+  constructor(private d: Deps) {
+    this.now = d.now ?? Date.now;
+    this.open(b3Date(this.now()));
+  }
+
+  /** Resolves when the earlier sessions were read. */
+  ready(): Promise<void> {
+    return this.loading;
+  }
+
+  private open(date: string): void {
+    this.date = date;
+    this.days = new Days({ dir: this.d.dir, candles: fromStore(this.d.store) });
+    this.sides = ASSETS.map((asset): Side => ({ asset, history: null, note: null, seen: "", signals: [], results: new Map(), held: new Map(), passed: new Set(), since: Infinity, until: -Infinity }));
+    for (const s of this.d.live.signals(date)) {
+      const side = this.sides.find((x) => x.asset === s.asset)!;
+      side.signals.push(s);
+      const r = this.d.live.result(s);
+      if (r) side.results.set(keyOf(s), r);
+    }
+    this.load();
+  }
+
+  private load(): void {
+    const { date, days } = this;
+    days.lookAgain();
+    this.retryAt = this.now() + RETRY_MS;
+    const work = async () => {
+      for (const side of this.sides) {
+        if ((side.history && "past" in side.history) || sessionOn(kindOf(side.asset), date).status !== "open") continue;
+        const h = await history(days, side.asset, date);
+        if (this.date !== date) return;
+        side.history = h;
+      }
+    };
+    this.loading = work().catch((err: unknown) => {
+      this.d.log(`sinais ao vivo: ${err instanceof Error ? err.message : String(err)}`);
+      if (this.date === date) for (const side of this.sides) side.history ??= { problem: "Não foi possível ler os pregões anteriores. Veja a janela do programa." };
+    });
+  }
+
+  /** After any news, and every second. True when a signal appeared or ended. Never throws: the prices must keep coming. */
+  tick(): boolean {
+    let changed = false;
+    try {
+      const now = this.now();
+      const date = b3Date(now);
+      if (date !== this.date) this.open(date);
+      this.settle(now);
+      const snap = this.d.market.snapshot();
+      for (const side of this.sides) changed = this.step(side, snap, now) || changed;
+      if (now >= this.retryAt && this.sides.some((x) => x.history && "problem" in x.history)) this.load();
+      this.error = null;
+    } catch (err) {
+      if (!this.error) this.d.log(`sinais ao vivo: ${err instanceof Error ? err.message : String(err)}`);
+      this.error = "Não foi possível gravar o sinal. Nada é confirmado enquanto isso.";
+    }
+    return changed;
+  }
+
+  private step(side: Side, snap: B3Snapshot, now: number): boolean {
+    const session = sessionOn(kindOf(side.asset), this.date);
+    if (session.status !== "open") return false;
+    const quote = snap.assets.find((a) => a.root === side.asset)!;
+    const live = grayOf(quote, snap) === null;
+    // In an auction nobody trades at the bid or ask, but nothing is missed either.
+    if (live || (snap.trusted && quote.state === "auction")) {
+      if (now < side.until || now - side.until > BLIND_MS) side.since = now;
+      side.until = now;
+    }
+
+    const symbol = contractOn(side.asset, this.date);
+    side.note = side.history && "problem" in side.history ? side.history.problem : quote.symbol && quote.symbol !== symbol ? `O leitor acompanha ${quote.symbol}, e as regras usam ${symbol}. Hoje não há sinais deste ativo.` : null;
+    if (!side.history || side.note || !quote.symbol) return false;
+
+    const bars = this.d.store.bars(symbol, session.openMs, Math.min(now, session.closeMs));
+    const known = side.signals.length;
+    const ended = side.results.size;
+    this.judge(side, bars, (side.history as { past: C[] }).past, session, live ? quote : null, now);
+    for (const h of [...side.held.values()]) this.follow(side, h, bars, live ? quote : null, now);
+    return side.signals.length > known || side.results.size > ended;
+  }
+
+  /** Every rule over the candles closed so far. */
+  private judge(side: Side, bars: Bar[], past: C[], session: { openMs: number; closeMs: number }, quote: AssetView | null, now: number): void {
+    const last = bars.at(-1);
+    if (!last) return;
+    const end = Math.floor((last.ts + MINUTE) / SIGNAL_MS) * SIGNAL_MS;
+    const missing = (end - session.openMs) / MINUTE - bars.filter((b) => b.ts < end).length;
+    if (missing > MAX_MISSING) {
+      side.note = `Faltam ${missing} minutos de hoje. Sem eles, as contas das regras sairiam erradas.`;
+      return;
+    }
+    const seen = `${bars.length} ${bars.reduce((x, b) => (x * 31 + b.o + 2 * b.h + 3 * b.l + 5 * b.c + 7 * b.vol) % 1e12, 0)}`;
+    if (seen === side.seen) return;
+
+    // A rule may only decide on closed candles, but a stop is known as soon as its minute is.
+    const day = { ...fromBars(contractOn(side.asset, this.date), this.date, bars.filter((b) => b.ts < end), side.asset, MINUTES), bars };
+    for (const rule of FROZEN.rules.filter((r) => r.asset === side.asset))
+      for (const { at, order } of simulateDay(methodOf(rule.method), day, past, rule.target).orders) {
+        const signalAt = Math.floor(at / SIGNAL_MS) * SIGNAL_MS;
+        if (side.signals.some((s) => s.method === rule.method && s.signalAt === signalAt)) continue;
+        const entry = signalAt === end && now - end <= ON_TIME_MS ? ((order.side > 0 ? quote?.ask : quote?.bid) ?? null) : null;
+        const far = distanceTo(rule.target, order, side.asset);
+        const signal: LiveSignal = {
+          asset: side.asset, date: this.date, symbol: day.symbol, method: rule.method, signalAt, side: order.side, shownAt: now, late: entry === null, entry,
+          stop: onTick(order.stop, COST[side.asset].tick), far: Number.isFinite(far) ? far : null, breakeven: rule.target === "longo" && Number.isFinite(order.breakeven) ? order.breakeven : null,
+        };
+        // Written first: a signal that could not be kept is not shown.
+        this.d.live.add(signal);
+        side.signals.push(signal);
+      }
+    if (quote && now - end <= ON_TIME_MS) this.d.live.close(side.asset, this.date, end, now - end);
+    for (const s of side.signals)
+      if (!side.results.has(keyOf(s)) && !side.held.has(keyOf(s))) {
+        const h = this.hold(s, bars, session.closeMs);
+        if (h) side.held.set(keyOf(s), h);
+      }
+    side.seen = seen;
+  }
+
+  /** Null while a late signal has no minute to enter at. */
+  private hold(s: LiveSignal, bars: Bar[], closeMs: number): Held | null {
+    const { tick } = COST[s.asset];
+    const first = bars.find((b) => b.ts >= s.signalAt);
+    if (s.entry === null && !first) return null;
+    const entry = s.entry ?? first!.o + s.side * ENTRY_TICKS * tick;
+    const away = (d: number | null) => (d === null ? null : onTick(entry + s.side * d, tick));
+    const follow = () => new Follow({ asset: s.asset, side: s.side, entry, stop: s.stop, target: away(s.far), breakeven: away(s.breakeven), flatAt: flatAt(closeMs) });
+    return { signal: s, entry, quotes: follow(), minutes: follow(), next: s.signalAt };
+  }
+
+  private follow(side: Side, h: Held, bars: Bar[], quote: AssetView | null, now: number): void {
+    const { signal } = h;
+    const seen = !signal.late && side.since <= signal.shownAt;
+    let exit = this.replay(h, bars);
+    // After a time without quotes, the minutes of that time speak first.
+    if (!exit && quote && (seen || h.next >= side.since)) exit = h.quotes.quote(quote.bid!, quote.ask!, now);
+    if (exit) this.finish(signal, { ...exit, estimated: !seen }, side);
+  }
+
+  private replay(h: Held, bars: Bar[]): Exit | null {
+    for (const b of bars) {
+      if (b.ts < h.next) continue;
+      h.next = b.ts + MINUTE;
+      const exit = h.minutes.bar(b);
+      if (exit) return exit;
+    }
+    h.quotes.learn(h.minutes);
+    return null;
+  }
+
+  private finish(s: LiveSignal, r: Result, side: Side | undefined): void {
+    this.d.live.finish(s, r);
+    side?.results.set(keyOf(s), r);
+    side?.held.delete(keyOf(s));
+  }
+
+  /** Signals left open by a session that is over: from its minutes, up to the last one there is. */
+  private settle(now: number): void {
+    for (const s of this.settled === this.date ? this.today() : this.d.live.open()) {
+      const session = sessionOn(kindOf(s.asset), s.date);
+      const closeMs = session.status === "open" ? session.closeMs : 0;
+      if (now < closeMs + SETTLED_MS) continue;
+      const side = s.date === this.date ? this.sides.find((x) => x.asset === s.asset) : undefined;
+      const bars = this.d.store.bars(s.symbol, s.signalAt, closeMs);
+      const h = this.hold(s, bars, closeMs);
+      const exit = h && (this.replay(h, bars) ?? (bars.length ? h.minutes.last(bars.at(-1)!) : null));
+      this.finish(s, exit ? { ...exit, estimated: true } : { at: closeMs, price: 0, reais: 0, why: "sem dados", estimated: true }, side);
+    }
+    this.settled = this.date;
+  }
+  /** Earlier days are looked at once a day. */
+  private settled = "";
+  private today = () => this.sides.flatMap((x) => x.signals.filter((s) => !x.results.has(keyOf(s))));
+
+  view(): LiveView {
+    const now = this.now();
+    const snap = this.d.market.snapshot();
+    const assets = this.sides.map((side) => {
+      const quote = snap.assets.find((a) => a.root === side.asset)!;
+      const open = quote.closesAt !== null && quote.state !== "closed";
+      return { asset: side.asset, symbol: quote.symbol, gray: grayOf(quote, snap), note: side.note ?? (side.history && "problem" in side.history ? side.history.problem : open && !side.history ? "Lendo os pregões anteriores." : null), closesAt: quote.closesAt };
+    });
+    return {
+      assets, error: this.error,
+      rules: FROZEN.rules.map((r) => {
+        const side = this.sides.find((x) => x.asset === r.asset)!;
+        const quote = snap.assets.find((a) => a.root === r.asset)!;
+        const last = side.signals.findLast((s) => s.method === r.method);
+        return { method: r.method, name: methodOf(r.method).name, asset: r.asset, watch: r.watch, waiting: this.waiting(r.method, r.asset, now), signal: last ? this.show(side, last, grayOf(quote, snap) === null ? quote : null, now) : null };
+      }),
+    };
+  }
+
+  private waiting(method: string, asset: Asset, now: number): string {
+    const session = sessionOn(kindOf(asset), this.date);
+    if (session.status !== "open" || now >= session.closeMs) return "pregão fechado";
+    const { from, until } = reasonOf(method);
+    const hour = (now - Date.parse(`${this.date}T00:00:00-03:00`)) / (60 * MINUTE);
+    if (now >= lastEntry(session) || (until && hour >= until)) return "sem novas entradas hoje";
+    if (from && hour < from) return `esperando · entra das ${from}h às ${until}h`;
+    return until ? `esperando · só entra até ${until}h` : "esperando";
+  }
+
+  private show(side: Side, s: LiveSignal, quote: AssetView | null, now: number): SignalView {
+    const key = keyOf(s);
+    const h = side.held.get(key);
+    const result = side.results.get(key) ?? null;
+    const { asset, entry } = s;
+    const { tick, point } = COST[asset];
+    const price = quote && (s.side > 0 ? quote.bid : quote.ask);
+    const base = entry ?? h?.entry ?? null;
+    const [stop, target] = [h?.quotes.stop ?? s.stop, base === null || s.far === null ? null : onTick(base + s.side * s.far, tick)];
+    // How far who enters now would be from the signal's own entry, whichever the side.
+    const entering = quote && (s.side > 0 ? quote.ask : quote.bid);
+    if (!s.late && !this.fresh(s, entering, now)) side.passed.add(key);
+    return {
+      side: s.side, signalAt: s.signalAt, shownAt: s.shownAt, late: s.late, entry: base, stop, target,
+      atStop: base === null ? null : reaisAt(asset, s.side, base, stop) - EXIT_TICKS * tick * point, atTarget: base === null || target === null ? null : reaisAt(asset, s.side, base, target),
+      moved: base === null || price === null ? null : (price - base) * s.side, now: result || base === null || price === null ? null : reaisAt(asset, s.side, base, price),
+      invite: !s.late && !result && !!quote && !side.passed.has(key), why: reasonOf(s.method)[s.side > 0 ? "buy" : "sell"], result,
+    };
+  }
+
+  private fresh = (s: LiveSignal, price: number | null, now: number) => now - s.signalAt <= INVITE_MS && (price === null || Math.abs(price - s.entry!) <= INVITE_MOVE * Math.abs(s.entry! - s.stop));
+}
+
+/** Why no direction may be shown, or null. */
+function grayOf(a: AssetView, snap: B3Snapshot): string | null {
+  if (a.state === "closed") return "Pregão fechado";
+  if (a.state === "no_rule") return "Sem calendário da B3 para hoje";
+  if (!snap.reader.connected) return "Leitor parado";
+  if (snap.reader.mt5 !== "ok") return "Leitor sem conexão com o mercado";
+  if (!snap.reader.clockOk) return "Relógio do computador errado";
+  if (a.state === "auction") return "Em leilão";
+  if (a.state === "stale") return "Cotação parada";
+  if (a.state === "waiting") return "Aguardando a primeira cotação";
+  return null;
+}
+
+export interface LiveCheck {
+  sessions: number;
+  /** Five-minute candles judged on time, and how long after their close: the middle one and the worst. */
+  candles: { onTime: number; middleMs: number; worstMs: number };
+  same: number;
+  /** Mean of what the live prices gave less what the simulator gave, in the signals watched from start to end. */
+  slip: { n: number; reais: number } | null;
+  differences: Array<{ asset: Asset; date: string; name: string; signalAt: number; side: 1 | -1; where: "só ao vivo" | "só à noite" | "atrasado"; reason: string }>;
+}
+
+/** What the screen showed against what the night found, in the days that have both. */
+export function checkLive(days: DiaryDay[], live: LiveStore): LiveCheck | null {
+  const [signals, closes] = [live.signals(), live.closes()];
+  const of = (d: { asset: Asset; date: string }) => `${d.asset} ${d.date}`;
+  const on = new Set([...signals, ...closes].map(of));
+  const both = days.filter((d) => d.state === "ok" && on.has(of(d)));
+  if (!both.length) return null;
+  const heard = new Set(closes.map((c) => `${of(c)} ${c.end}`));
+  const differences: LiveCheck["differences"] = [];
+  const slips: number[] = [];
+  let same = 0;
+  for (const d of both) {
+    const mine = signals.filter((s) => of(s) === of(d));
+    const key = (x: { method: string; signalAt: number }, side: 1 | -1) => `${x.method} ${x.signalAt} ${side}`;
+    const night = new Map(d.entries.map((e) => [key(e, e.trade.side), e]));
+    const say = (x: { method: string; signalAt: number }, side: 1 | -1, where: LiveCheck["differences"][number]["where"], reason: string) => differences.push({ asset: d.asset, date: d.date, name: methodOf(x.method).name, signalAt: x.signalAt, side, where, reason });
+    for (const s of mine) {
+      const e = night.get(key(s, s.side));
+      night.delete(key(s, s.side));
+      if (!e) say(s, s.side, "só ao vivo", s.late ? "Só apareceu quando os candles foram recebidos de novo." : "Os candles ao vivo e os negócios da B3 deram contas diferentes.");
+      else if (s.late) say(s, s.side, "atrasado", "O programa estava desligado, ou a cotação, parada.");
+      else {
+        same++;
+        const r = live.result(s);
+        if (r && !r.estimated) slips.push(r.reais - e.trade.reais);
+      }
+    }
+    for (const e of night.values()) say(e, e.trade.side, "só à noite", heard.has(`${of(d)} ${e.signalAt}`) ? "Os candles ao vivo e os negócios da B3 deram contas diferentes." : "O programa estava desligado, ou a cotação, parada.");
+  }
+  const delays = closes.filter((c) => both.some((d) => of(d) === of(c))).map((c) => c.delayMs).sort((a, b) => a - b);
+  return {
+    sessions: new Set(both.map((d) => d.date)).size, candles: { onTime: delays.length, middleMs: delays[delays.length >> 1] ?? 0, worstMs: delays.at(-1) ?? 0 }, same,
+    slip: slips.length ? { n: slips.length, reais: slips.reduce((a, x) => a + x, 0) / slips.length } : null, differences: differences.sort((a, b) => b.signalAt - a.signalAt),
+  };
+}

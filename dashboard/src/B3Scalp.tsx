@@ -1,6 +1,7 @@
 // #/b3/scalper: how the short-term methods did, after costs. The lab runs on the command line; this shows its results.
 import { useEffect, useState } from "react";
 import { B3Diary } from "./B3Diary";
+import { B3Live } from "./B3Live";
 import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
 
 type Way = "metodo" | "lucro" | "zero" | "surf";
@@ -120,7 +121,12 @@ export function B3Scalp({ id }: { id: string | null }) {
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3. <button onClick={again}>Tentar de novo</button>
         </p>
       )}
-      {answer.kind === "ok" && id === null && <B3Diary />}
+      {answer.kind === "ok" && id === null && (
+        <>
+          <B3Live />
+          <B3Diary />
+        </>
+      )}
       {answer.kind === "ok" && !reports.length && (
         <section className="b3-empty">
           <h2>Ainda não há testes</h2>

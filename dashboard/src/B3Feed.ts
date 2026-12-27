@@ -1,0 +1,117 @@
+// What the engine knows, once a second, for the pages of #/b3 that show the present. Nothing old is handed over: without
+// news for five seconds `live` is null.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Asset } from "./B3Shell";
+
+export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
+
+export interface AssetView {
+  root: string;
+  symbol: string | null;
+  state: AssetState;
+  last: number | null;
+  bid: number | null;
+  ask: number | null;
+  quoteTs: number | null;
+  ageMs: number | null;
+  lastBarTs: number | null;
+  closesAt: number | null;
+}
+
+export interface B3Snapshot {
+  now: number;
+  reader: { connected: boolean; lastSeenAt: number | null; mt5: "ok" | "not_running" | "not_connected" | null; clockSkewMs: number | null; clockOk: boolean };
+  assets: AssetView[];
+  latency: { n: number; p50: number; p95: number } | null;
+  rejectsToday: number;
+  trusted: boolean;
+  warnings: string[];
+  signals: Signals;
+}
+
+export interface SignalView {
+  side: 1 | -1;
+  signalAt: number;
+  shownAt: number;
+  late: boolean;
+  entry: number | null;
+  stop: number;
+  target: number | null;
+  atStop: number | null;
+  atTarget: number | null;
+  moved: number | null;
+  now: number | null;
+  invite: boolean;
+  why: string;
+  result: { at: number; price: number; why: string; reais: number; estimated: boolean } | null;
+}
+export interface RuleView {
+  method: string;
+  name: string;
+  asset: Asset;
+  watch: boolean;
+  waiting: string;
+  signal: SignalView | null;
+}
+export interface Signals {
+  assets: Array<{ asset: Asset; symbol: string | null; gray: string | null; note: string | null; closesAt: number | null }>;
+  rules: RuleView[];
+  error: string | null;
+}
+
+const SILENCE_MS = 5000;
+
+export function useFeed() {
+  const [view, setView] = useState<"starting" | "login" | "data">("starting");
+  const [snap, setSnap] = useState<B3Snapshot | null>(null);
+  const [offline, setOffline] = useState(false);
+  const lastAt = useRef(0);
+
+  const show = useCallback((s: B3Snapshot) => {
+    lastAt.current = performance.now();
+    setSnap(s);
+    setOffline(false);
+    setView("data");
+  }, []);
+
+  /** Asks once. A 401 means the session ended (12 h, or the engine restarted). */
+  const ask = useCallback(async () => {
+    try {
+      const r = await fetch("/b3/snapshot", { cache: "no-store" });
+      if (r.status === 401) {
+        setSnap(null);
+        setOffline(false);
+        setView("login");
+      } else if (r.ok) show((await r.json()) as B3Snapshot);
+      else setOffline(true);
+    } catch {
+      setOffline(true);
+    }
+  }, [show]);
+
+  useEffect(() => void ask(), [ask]);
+
+  useEffect(() => {
+    if (view === "login") return;
+    let feed: EventSource | null = null;
+    const open = () => {
+      feed?.close();
+      feed = new EventSource("/b3/events");
+      feed.onmessage = (e) => show(JSON.parse(e.data as string) as B3Snapshot);
+    };
+    if (view === "data") open();
+    const t = setInterval(() => {
+      if (performance.now() - lastAt.current <= SILENCE_MS) return;
+      setOffline(true);
+      void ask();
+      // After an HTTP error the browser gives up on the stream; start a new one.
+      if (view === "data" && feed?.readyState === EventSource.CLOSED) open();
+    }, 2000);
+    return () => {
+      clearInterval(t);
+      feed?.close();
+    };
+  }, [view, ask, show]);
+
+  return { view, live: snap && !offline ? snap : null, offline, ask };
+}

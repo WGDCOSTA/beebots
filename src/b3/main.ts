@@ -1,5 +1,5 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
-// It cannot trade: there is no order code here or in the reader.
+// It also shows the signals of the frozen rules. It cannot trade: there is no order code here or in the reader.
 import { join } from "node:path";
 import { Alerts } from "../alerts.js";
 import { log } from "../log.js";
@@ -9,6 +9,8 @@ import { phaseAt } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
+import { LiveStore } from "./scalp/live-store.js";
+import { LiveSignals } from "./scalp/live.js";
 import { startB3Server } from "./server.js";
 import { B3Store } from "./store.js";
 import { ASSETS } from "./types.js";
@@ -33,7 +35,9 @@ function main(): void {
   const watch = new WarningWatch();
   store.prune(Date.now());
 
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market });
+  const live = new LiveStore(join(cfg.dir, "sinais.sqlite"));
+  const signals = new LiveSignals({ dir: cfg.dir, store, market, live, log: (s) => log.warn(redactString(s)) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, live });
   server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();
@@ -55,6 +59,7 @@ function main(): void {
     clearInterval(prune);
     server.close(() => {
       store.close();
+      live.stop();
       process.exit(0);
     });
     server.closeAllConnections();

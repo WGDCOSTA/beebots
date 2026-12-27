@@ -15,6 +15,8 @@ import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { diaryReport } from "./scalp/diary.js";
+import type { LiveStore } from "./scalp/live-store.js";
+import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
@@ -41,7 +43,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; live: LiveStore; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -56,6 +58,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     return false;
   };
   const isReader = (req: IncomingMessage) => sameSecret(req.headers.authorization ?? "", `Bearer ${d.auth.ingestToken}`);
+
+  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view() });
 
   const server = http.createServer((req, res) => {
     res.setHeader("x-content-type-options", "nosniff");
@@ -98,7 +102,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
 
     const id = sessionId(req);
     if (!alive(id)) return send(res, 401, { error: "login needed" });
-    if (path === "/b3/snapshot") return send(res, 200, d.market.snapshot());
+    if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
@@ -132,6 +136,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const store = existsSync(file) ? new ScalpStore(file, true) : null;
     try {
       if (id === "diario") return send(res, 200, signalsDiary(store));
+      if (id === "conferencia") return send(res, 200, liveCheck());
       if (id === null) return send(res, 200, { reports: (["negocios", "candles"] as const).flatMap((s) => store?.report(s) ?? []) });
       const detail = store?.detail(id);
       return detail ? send(res, 200, detail) : send(res, 404, { error: "not found" });
@@ -152,6 +157,15 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     }
   }
 
+  function liveCheck(): object {
+    const diary = new DiaryStore(join(d.cfg.dir, "sinais.sqlite"), { readOnly: true });
+    try {
+      return checkLive(diary.days(), d.live) ?? { empty: true };
+    } finally {
+      diary.close();
+    }
+  }
+
   async function ingest(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let body: unknown;
     try {
@@ -163,6 +177,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const receivedAt = now();
       const r = d.ingest.accept(body);
       d.market.apply(r, receivedAt);
+      if (d.signals.tick()) broadcast();
       return send(res, 200, { ok: true, duplicate: r.duplicate, rejected: r.rejected });
     } catch (err) {
       if (!(err instanceof ZodError)) throw err;
@@ -184,15 +199,15 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   function stream(id: string, res: ServerResponse): void {
     if (streams.size >= MAX_STREAMS) return send(res, 503, { error: "too many live connections" });
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-    res.write(`retry: 2000\n\ndata: ${JSON.stringify(d.market.snapshot())}\n\n`);
+    res.write(`retry: 2000\n\ndata: ${JSON.stringify(picture())}\n\n`);
     streams.set(res, id);
     res.on("close", () => streams.delete(res));
   }
 
-  const tick = setInterval(() => {
+  function broadcast(): void {
     if (!streams.size) return;
     try {
-      const line = `data: ${JSON.stringify(d.market.snapshot())}\n\n`;
+      const line = `data: ${JSON.stringify(picture())}\n\n`;
       for (const [res, id] of streams) {
         if (!alive(id) || res.writableLength > MAX_BUFFERED) res.destroy();
         else res.write(line);
@@ -200,6 +215,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     } catch (err) {
       log.error("b3 snapshot failed", { err: safeError(err) });
     }
+  }
+  const tick = setInterval(() => {
+    d.signals.tick();
+    broadcast();
   }, 1000);
 
   function serveFile(path: string, res: ServerResponse): void {

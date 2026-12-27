@@ -68,8 +68,8 @@ export const COST: Record<Asset, { tick: number; point: number; fee: number }> =
   WIN: { tick: 5, point: 0.2, fee: 0.25 },
   WDO: { tick: 0.5, point: 10, fee: 1.2 },
 };
-const ENTRY_TICKS = 2;
-const EXIT_TICKS = 1;
+export const ENTRY_TICKS = 2;
+export const EXIT_TICKS = 1;
 const DELAY_MS = 1_000;
 export const HOLD = 20;
 const NO_ENTRY_MS = 30 * 60_000;
@@ -85,7 +85,9 @@ const KEEP = 14 * 600;
 /** A round trip, in points. */
 export const roundTrip = (asset: Asset): number => (2 * COST[asset].fee) / COST[asset].point + (ENTRY_TICKS + EXIT_TICKS) * COST[asset].tick;
 
-export const lastEntry = (day: Day): number => day.closeMs - NO_ENTRY_MS;
+/** When the simulator leaves whatever is open. */
+export const flatAt = (closeMs: number): number => closeMs - FLAT_MS;
+export const lastEntry = (day: Pick<Day, "closeMs">): number => day.closeMs - NO_ENTRY_MS;
 
 interface Position {
   side: 1 | -1;
@@ -252,12 +254,12 @@ function pathOf(day: Day): Path {
   return p;
 }
 
-const onTick = (x: number, tick: number) => Math.round(x / tick) * tick;
+export const onTick = (x: number, tick: number) => Math.round(x / tick) * tick;
 
 const isZero = (target: Target) => target === "zero" || target === "zerocedo";
 
 /** How far the target is from the entry, in points. */
-function distanceTo(target: Target, o: Order, asset: Asset): number {
+export function distanceTo(target: Target, o: Order, asset: Asset): number {
   if (target === "curto") return o.target.short;
   if (target === "longo" || isZero(target)) return o.target.long;
   if (target === "surf") return Infinity;
@@ -365,7 +367,7 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
   const surf = target === "surf";
   const path = pathOf(day);
   const step = m.start(past, tick);
-  const flatAt = day.closeMs - FLAT_MS;
+  const leaveAt = flatAt(day.closeMs);
   let order: Order | null = null;
   let left = 0;
   let position: Position | null = null;
@@ -389,7 +391,7 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
     if (position) {
       const p: Position = position;
       if (p.at < c.end) held++;
-      if (now >= flatAt) leave(atMarket(path, flatAt, "fechamento"));
+      if (now >= leaveAt) leave(atMarket(path, leaveAt, "fechamento"));
       else if (!surf && step.exit?.(c, p.side) && busy) leave(atMarket(path, now, "regra"));
       else if (!surf && held >= run.hold) leave(atMarket(path, now, "tempo"));
       else if (surf && busy) trail(p, day.candles, i, tick);
@@ -414,10 +416,10 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
       }
     }
     if (position) {
-      const end = Math.min(until, flatAt);
+      const end = Math.min(until, leaveAt);
       const l = path.follow(position, end, tick);
       if (l) leave(l);
-      else if (end === flatAt) leave(atMarket(path, flatAt, "fechamento"));
+      else if (end === leaveAt) leave(atMarket(path, leaveAt, "fechamento"));
     }
   }
 }

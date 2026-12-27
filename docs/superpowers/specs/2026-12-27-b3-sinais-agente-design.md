@@ -1,7 +1,7 @@
 # Sinais ao vivo e agente que aprende: mini índice e mini dólar
 
 Data: 27/12/2026. Situação: **aprovado pelo dono em 27/12/2026**, com as três recomendações da seção 12.
-A **etapa 1 (diário) está pronta**; as outras ainda não foram programadas. A seção 7A, dos marcadores, foi aprovada junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
+A **etapa 1 (diário) está pronta**. A **etapa 2 (tela ao vivo) está programada** e espera o aceite com o MetaTrader 5; as outras ainda não foram programadas. A seção 7A, dos marcadores, foi aprovada junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
 Detalha as etapas 2 e 3 do [projeto do scalper](2026-12-27-b3-scalper-design.md). Com **[nossa]** está o que nós decidimos e o dono pode mudar.
 
 ## 1. O que é e por quê
@@ -96,6 +96,14 @@ Os valores e textos acima são só ilustração.
 - Som desligado de início. Não há voto único de compra ou venda somando as estratégias.
 - Só as seis aparecem **[nossa]**. As 12 combinações promissoras do laboratório ficam fora até terem a prova dos 12 meses: das 32 que
   pareceram boas em dezembro, 20 puderam ser testadas nos anos antigos e **todas perderam**.
+
+### Decidido ao programar a etapa 2
+- **Candle completo ou nada.** O sinal espera o último minuto do candle chegar, em vez de decidir sem ele depois de 3 s. Passando de 10 s do fechamento, entra como atrasado. O atraso de cada candle fica gravado, para conferir o aceite dos 3 s.
+- **Mais de 5 minutos faltando hoje**, ou o último pregão ausente: nenhum sinal, com o motivo na tela.
+- **O fim da operação** vem das cotações de cada segundo e, quando o minuto fecha, da máxima e da mínima dele: um toque rápido no alvo ou no stop pode cair entre duas cotações.
+- **As quatro regras em observação** também são gravadas ao vivo, sem convite nem som.
+- **Contrato diferente:** se o leitor acompanhar outro contrato que não o do diário, não há sinais daquele ativo no dia. Pode ocorrer no último dia de um contrato do dólar.
+- **Arquivos:** `live.ts` (motor e conferência), `follow.ts` (saída), `live-store.ts` (banco), `reasons.ts` (textos), `dashboard/src/B3Live.tsx` (tela).
 
 ## 4. Diário
 

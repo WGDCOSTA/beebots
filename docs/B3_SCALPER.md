@@ -41,6 +41,31 @@ Guarde uma cópia da pasta `data\b3` de vez em quando: o diário não pode ser r
 
 Para atualizar o laboratório, com todos os métodos, rode `pnpm b3:scalp testar` quando quiser.
 
+## Sinais ao vivo
+
+Ficam no alto da aba **Scalper**. As seis regras do diário são avaliadas a cada candle de 5 minutos, com os preços do leitor. **São candidatas, ainda sem
+prova**, e a tela não envia ordens.
+
+Para funcionar, precisa de duas coisas:
+1. O **Beebots B3** e o **leitor** ligados (veja [B3_FASE1.md](B3_FASE1.md)).
+2. Os **pregões anteriores**: rode `pnpm b3:scalp diario` toda noite. As regras precisam de pelo menos 5 pregões seguidos, incluindo o último.
+
+| A tela mostra | Quer dizer |
+|---|---|
+| **NOVO** | O candle acabou de fechar. Vale por 60 segundos, ou até o preço andar um quarto da distância do stop |
+| **PASSOU** | Não entre mais. A simulação continua, para medir o resultado |
+| **ATRASADO** | O sinal foi descoberto tarde, porque o programa estava desligado ou a cotação, parada. Só para registro |
+| ■ **Cotação parada**, **Em leilão**, **Leitor parado** | Sem direção e sem sinal novo até os preços voltarem |
+| **estimado** | O fim da operação foi refeito com os candles de 1 minuto, porque a tela não viu os preços |
+
+- Entrada, stop e alvo já vêm em reais, para 1 contrato e com as taxas.
+- O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
+- As quatro regras em observação ficam recolhidas, sem convite e sem som.
+- O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
+- **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
+
+Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: os 37 sinais foram os mesmos do diário da noite. **Ainda falta conferir com o MetaTrader 5 de verdade.**
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

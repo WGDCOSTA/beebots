@@ -15,16 +15,16 @@ import { METHODS } from "./setups.js";
 import { carry, COST, roundTrip, simulateDay } from "./sim.js";
 import { unpack } from "./trades.js";
 
-const MINUTES = 5;
-const SIGNAL_MS = MINUTES * 60_000;
+export const MINUTES = 5;
+export const SIGNAL_MS = MINUTES * 60_000;
 /** Sessions that a missing file is waited for. B3 keeps it for about a month, and what is written here stays. */
 const WAIT = 7;
 /** Earlier sessions that a day is given: more than any of the rules looks at. */
-const BEFORE = 25;
+export const BEFORE = 25;
 const USUAL = 20;
 const VERDICTS = [250, 500, 750] as const;
 
-const methodOf = (id: string) => METHODS.find((m) => m.id === id)!;
+export const methodOf = (id: string) => METHODS.find((m) => m.id === id)!;
 const otherOf = (a: Asset): Asset => (a === "WIN" ? "WDO" : "WIN");
 
 interface Deps {
@@ -36,10 +36,10 @@ interface Deps {
   log(s: string): void;
 }
 
-class Days {
+export class Days {
   private light = new Map<string, Day | null>();
   private bars = new Map<Asset, Map<string, { symbol: string; series?: string }>>();
-  constructor(private d: Deps) {}
+  constructor(private d: Pick<Deps, "dir" | "candles">) {}
 
   private path = (asset: Asset, date: string) => join(this.d.dir, "negocios", `${contractOn(asset, date)}_${date}.gz`);
   hasTrades = (asset: Asset, date: string) => existsSync(this.path(asset, date));
@@ -54,6 +54,12 @@ class Days {
     const at = known.get(date);
     const bars = at && at.symbol === contractOn(asset, date) ? c.bars(at.series ?? at.symbol, date) : [];
     return bars.length < MIN_BARS ? null : { day: fromBars(at!.symbol, date, bars, asset, MINUTES), source: "candles" };
+  }
+
+  /** Days that were not there may have come. */
+  lookAgain(): void {
+    for (const [key, day] of this.light) if (!day) this.light.delete(key);
+    this.bars.clear();
   }
 
   /** Only its candles, which is all that later days need. */

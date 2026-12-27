@@ -129,5 +129,5 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
 
 export const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 export const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
-export const money = (x: number) => `${x < 0 ? "−" : "+"}R$ ${number(Math.abs(x), 2)}`;
+export const money = (x: number) => `${x < 0 ? "−" : "+"}R$\u00a0${number(Math.abs(x), 2)}`;
 export const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");

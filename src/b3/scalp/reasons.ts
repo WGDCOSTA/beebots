@@ -1,0 +1,57 @@
+// Why each rule gives a signal, in the owner's language. The words must say what `own.ts` checks, and no more.
+interface Reason {
+  buy: string;
+  sell: string;
+  /** Hours in which it may enter; without them, the whole session. */
+  from?: number;
+  until?: number;
+}
+
+const REASONS: Record<string, Reason> = {
+  "recuo-dia-estreito": {
+    from: 11, until: 14,
+    buy: "Ontem foi estreito. O preço encostou na média de 21, que sobe, e fechou acima da de 9, com o MACD para cima.",
+    sell: "Ontem foi estreito. O preço encostou na média de 21, que cai, e fechou abaixo da de 9, com o MACD para baixo.",
+  },
+  "varrida-queda": {
+    buy: "Ontem caiu. O preço furou a mínima de ontem e fechou de volta acima dela, com a média de 80 caindo.",
+    sell: "Ontem subiu. O preço furou a máxima de ontem e fechou de volta abaixo dela, com a média de 80 subindo.",
+  },
+  "engolfo-manha": {
+    until: 11,
+    buy: "O dia ainda é curto e está abaixo do fechamento de ontem. Depois de um candle de baixa, este fechou acima da máxima dele.",
+    sell: "O dia ainda é curto e está acima do fechamento de ontem. Depois de um candle de alta, este fechou abaixo da mínima dele.",
+  },
+  "varrida-abaixo": {
+    buy: "O preço furou a mínima de ontem e fechou de volta acima dela, com o dia subindo e ainda abaixo do fechamento de ontem.",
+    sell: "O preço furou a máxima de ontem e fechou de volta abaixo dela, com o dia caindo e ainda acima do fechamento de ontem.",
+  },
+  "ifr2-topo": {
+    buy: "Ontem caiu. O preço está perto da máxima do dia, e o IFR de 2 caiu abaixo de 10: um recuo curto.",
+    sell: "Ontem subiu. O preço está perto da mínima do dia, e o IFR de 2 passou de 90: um repique curto.",
+  },
+  "macd-manha": {
+    until: 11,
+    buy: "Ontem foi estreito. O MACD acabou de virar para cima, com o preço perto da máxima do dia.",
+    sell: "Ontem foi estreito. O MACD acabou de virar para baixo, com o preço perto da mínima do dia.",
+  },
+  "di-meio-dia": {
+    from: 11, until: 14,
+    buy: "Ontem foi estreito, e o DI de 21 acabou de virar a favor da compra.",
+    sell: "Ontem foi estreito, e o DI de 21 acabou de virar a favor da venda.",
+  },
+  "vwap-contra": {
+    buy: "Ontem foi largo. A média de 5 acabou de perder a VWAP, com o preço abaixo do fechamento de ontem.",
+    sell: "Ontem foi largo. A média de 5 acabou de passar da VWAP, com o preço acima do fechamento de ontem.",
+  },
+  "macd-topo": {
+    buy: "O MACD rápido acabou de virar para cima perto da máxima do dia, com as médias de 20 e 80 apontando para baixo.",
+    sell: "O MACD rápido acabou de virar para baixo perto da mínima do dia, com as médias de 20 e 80 apontando para cima.",
+  },
+  "di-contra": {
+    buy: "O DI de 8 acabou de virar para a venda acima da VWAP, com as médias de 20 e 80 apontando para baixo.",
+    sell: "O DI de 8 acabou de virar para a compra abaixo da VWAP, com as médias de 20 e 80 apontando para cima.",
+  },
+};
+
+export const reasonOf = (method: string): Reason => REASONS[method]!;

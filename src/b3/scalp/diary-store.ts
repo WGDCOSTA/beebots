@@ -40,8 +40,9 @@ export interface Correction {
   now: string;
 }
 
-const keep = (table: string) => ["UPDATE", "DELETE"].map((what) => `CREATE TRIGGER IF NOT EXISTS ${table}_${what} BEFORE ${what} ON ${table} BEGIN SELECT RAISE(ABORT, 'O diário não apaga nem altera o que já escreveu.'); END;`).join("\n");
-const SCHEMA = `
+/** The database itself refuses to change what was written in `table`. */
+export const keep = (table: string) => ["UPDATE", "DELETE"].map((what) => `CREATE TRIGGER IF NOT EXISTS ${table}_${what} BEFORE ${what} ON ${table} BEGIN SELECT RAISE(ABORT, 'O diário não apaga nem altera o que já escreveu.'); END;`).join("\n");
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS days (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, written TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (version, asset, date));
 CREATE TABLE IF NOT EXISTS corrections (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, noted TEXT NOT NULL, was TEXT NOT NULL, now TEXT NOT NULL, UNIQUE (version, asset, date, now));
 ${keep("days")}

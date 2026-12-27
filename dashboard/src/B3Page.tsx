@@ -1,37 +1,12 @@
 // #/b3: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { B3Daily } from "./B3Daily";
+import { useFeed, type AssetState, type AssetView } from "./B3Feed";
 import { B3Scalp } from "./B3Scalp";
 import { Head, Login } from "./B3Shell";
 import "./b3.css";
 
-type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
-
-interface AssetView {
-  root: string;
-  symbol: string | null;
-  state: AssetState;
-  last: number | null;
-  bid: number | null;
-  ask: number | null;
-  quoteTs: number | null;
-  ageMs: number | null;
-  lastBarTs: number | null;
-  closesAt: number | null;
-}
-
-interface B3Snapshot {
-  now: number;
-  reader: { connected: boolean; lastSeenAt: number | null; mt5: "ok" | "not_running" | "not_connected" | null; clockSkewMs: number | null; clockOk: boolean };
-  assets: AssetView[];
-  latency: { n: number; p50: number; p95: number } | null;
-  rejectsToday: number;
-  trusted: boolean;
-  warnings: string[];
-}
-
-const SILENCE_MS = 5000;
 const TZ = "America/Sao_Paulo";
 
 const STATE: Record<AssetState, { icon: string; label: string }> = {
@@ -110,59 +85,10 @@ function decode(s: string): string {
 }
 
 function LiveData() {
-  const [view, setView] = useState<"starting" | "login" | "data">("starting");
-  const [snap, setSnap] = useState<B3Snapshot | null>(null);
-  const [offline, setOffline] = useState(false);
-  const lastAt = useRef(0);
-
-  const show = useCallback((s: B3Snapshot) => {
-    lastAt.current = performance.now();
-    setSnap(s);
-    setOffline(false);
-    setView("data");
-  }, []);
-
-  /** Asks once. A 401 means the session ended (12 h, or the engine restarted). */
-  const ask = useCallback(async () => {
-    try {
-      const r = await fetch("/b3/snapshot", { cache: "no-store" });
-      if (r.status === 401) {
-        setSnap(null);
-        setOffline(false);
-        setView("login");
-      } else if (r.ok) show((await r.json()) as B3Snapshot);
-      else setOffline(true);
-    } catch {
-      setOffline(true);
-    }
-  }, [show]);
-
+  const { view, live, offline, ask } = useFeed();
   useEffect(() => {
     document.title = "Beebots B3 · Dados";
-    void ask();
-  }, [ask]);
-
-  useEffect(() => {
-    if (view === "login") return;
-    let feed: EventSource | null = null;
-    const open = () => {
-      feed?.close();
-      feed = new EventSource("/b3/events");
-      feed.onmessage = (e) => show(JSON.parse(e.data as string) as B3Snapshot);
-    };
-    if (view === "data") open();
-    const t = setInterval(() => {
-      if (performance.now() - lastAt.current <= SILENCE_MS) return;
-      setOffline(true);
-      void ask();
-      // After an HTTP error the browser gives up on the stream; start a new one.
-      if (view === "data" && feed?.readyState === EventSource.CLOSED) open();
-    }, 2000);
-    return () => {
-      clearInterval(t);
-      feed?.close();
-    };
-  }, [view, ask, show]);
+  }, []);
 
   if (view === "login") {
     return (
@@ -172,7 +98,6 @@ function LiveData() {
     );
   }
 
-  const live = snap && !offline ? snap : null;
   return (
     <main className="b3">
       <Head tab="dados" onLeft={view === "data" ? () => void ask() : undefined}>

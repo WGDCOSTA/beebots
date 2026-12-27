@@ -10,6 +10,8 @@ import { DailyStore } from "../src/b3/daily/store.js";
 import type { Curve, Report } from "../src/b3/daily/lab.js";
 import { DiaryStore } from "../src/b3/scalp/diary-store.js";
 import type { ScalpReport } from "../src/b3/scalp/lab.js";
+import { LiveStore } from "../src/b3/scalp/live-store.js";
+import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
@@ -30,6 +32,7 @@ describe("B3 server", () => {
   let dir: string;
   let store: B3Store;
   let server: http.Server;
+  let live: LiveStore;
   let auth: B3Auth;
   let port: number;
   let now: number;
@@ -62,7 +65,10 @@ describe("B3 server", () => {
     store = new B3Store(":memory:");
     now = NOON;
     const clock = () => now;
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market: new B3Market(store, clock), now: clock });
+    const market = new B3Market(store, clock);
+    live = new LiveStore(join(dir, "sinais.sqlite"));
+    const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, live, now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -250,6 +256,15 @@ describe("B3 server", () => {
       expect((await call("GET", "/b3/scalp/diario2", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/daily/diario", cookie)).status).toBe(404);
       diary.close();
+    });
+
+    it("streams the live signals, with nothing to compare before the first day", async () => {
+      const s = await session();
+      const snap = JSON.parse((await call("GET", "/b3/snapshot", s)).body);
+      expect(snap.signals.rules).toHaveLength(10);
+      expect(snap.signals.assets.map((a: { asset: string }) => a.asset)).toEqual(["WIN", "WDO"]);
+      expect(JSON.parse((await call("GET", "/b3/scalp/conferencia", s)).body)).toEqual({ empty: true });
+      expect((await call("GET", "/b3/scalp/conferencia")).status).toBe(401);
     });
 
     it("unknown combination is 404", async () => {
