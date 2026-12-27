@@ -3,6 +3,8 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { loadB3Config } from "../b3/config.js";
+import { DiaryStore } from "../b3/scalp/diary-store.js";
+import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
 import { approveAll, checklist, fromStore, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
 import { collectOld } from "../b3/scalp/old.js";
@@ -11,7 +13,9 @@ import { B3Store } from "../b3/store.js";
 
 const HELP = `Uso:
   pnpm b3:scalp baixar                   guarda os negócios do mini índice e do mini dólar que a B3 ainda tem no ar
-                                         (rode todo dia à noite: a B3 só mantém cerca de um mês)
+                                         (a B3 só mantém cerca de um mês)
+  pnpm b3:scalp diario                   o mesmo que baixar, e depois anota o que as seis regras teriam feito nos dias novos
+                                         (rode este toda noite, depois das 21h)
   pnpm b3:scalp antigos                  guarda candles de 2017 a 2023, para reprovar o que perdeu nesses anos (uma vez só)
   pnpm b3:scalp testar                   testa os métodos com esses negócios; só reprova ou marca como promissor
   pnpm b3:scalp sortear                  grava 5 operações em data/b3/scalp-conferencia.csv, para conferir no Profit
@@ -38,17 +42,37 @@ async function main(): Promise<number> {
   const [command, method, typedAsset] = process.argv.slice(2);
   const store = new ScalpStore(join(dir, "scalp.sqlite"));
   const now = new Date().toISOString();
+  const live = join(dir, "b3.sqlite");
   const candles = () => {
-    const path = join(dir, "b3.sqlite");
-    if (!existsSync(path)) throw new Error("Ainda não há candles guardados. Ligue o programa e o leitor primeiro: pnpm b3");
-    return fromStore(new B3Store(path));
+    if (!existsSync(live)) throw new Error("Ainda não há candles guardados. Ligue o programa e o leitor primeiro: pnpm b3");
+    return fromStore(new B3Store(live));
+  };
+  const bring = async () => {
+    const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, now: Date.now() });
+    log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Faltam: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
   };
   try {
     switch (command) {
-      case "baixar": {
-        const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, now: Date.now() });
-        log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Faltam: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
+      case "baixar":
+        await bring();
         return 0;
+      case "diario": {
+        let refused = false;
+        try {
+          await bring();
+        } catch (err) {
+          // What is already here can be written down all the same.
+          refused = true;
+          log(err instanceof Error ? err.message : String(err));
+        }
+        const diary = new DiaryStore(join(dir, "sinais.sqlite"));
+        try {
+          const { waiting } = updateDiary({ dir, store: diary, candles: existsSync(live) ? candles() : null, now: Date.now(), log });
+          for (const line of diarySummary(diaryReport(diary, store.report("negocios")), waiting)) log(line);
+        } finally {
+          diary.close();
+        }
+        return refused ? 1 : 0;
       }
       case "antigos": {
         const r = await collectOld({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir });
