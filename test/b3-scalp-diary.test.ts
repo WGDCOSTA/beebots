@@ -172,14 +172,14 @@ describe("the nightly diary", () => {
   describe("a change of contract", () => {
     // WING27 starts on 16/12, 420 ticks over WINZ26.
     const LEVEL = 420;
-    const start = (eve: boolean) => {
+    const start = (eve: boolean, until = AROUND.at(-1)!) => {
       const d = mkdtempSync(join(tmpdir(), "diary-"));
       for (const date of AROUND) {
         save(d, "WIN", date, { level: date >= "2026-12-16" ? LEVEL : 0 });
         save(d, "WDO", date);
       }
       if (eve) put(d, "emendas", "WING27", "2026-12-15", pack(ticks("WIN", "2026-12-15", "WING27", LEVEL)));
-      return run(d, AROUND.at(-1)!).store.days().filter((x) => x.asset === "WIN");
+      return run(d, until).store.days().filter((x) => x.asset === "WIN");
     };
     it("the rules go on as if it were one contract", () => {
       const joined = start(true);
@@ -189,8 +189,20 @@ describe("the nightly diary", () => {
       expect(after(one).filter(([t]) => t! < b3Time("2026-12-23", "00:00")).length).toBeGreaterThan(0);
       expect(joined.every((d) => d.joined)).toBe(true);
     });
+    it("waits for the next contract's price while it may still come", () => {
+      const d = mkdtempSync(join(tmpdir(), "diary-"));
+      for (const date of AROUND.filter((x) => x <= "2026-12-17")) save(d, "WIN", date, { level: date >= "2026-12-16" ? LEVEL : 0 });
+      const store = new DiaryStore(":memory:");
+      expect(run(d, "2026-12-17", store).waiting).toContain("WIN 2026-12-16");
+      expect(store.has("WIN", "2026-12-15")).toBe(true);
+      expect(store.has("WIN", "2026-12-16")).toBe(false);
+      put(d, "emendas", "WING27", "2026-12-15", pack(ticks("WIN", "2026-12-15", "WING27", LEVEL)));
+      expect(run(d, "2026-12-17", store).waiting.filter((x) => x.startsWith("WIN"))).toEqual([]);
+      expect(store.days().filter((x) => x.asset === "WIN" && x.date >= "2026-12-16").map((x) => x.joined)).toEqual([true, true]);
+    });
     it("without the next contract's price, starts over and says so", () => {
-      const days = start(false);
+      // Eight sessions later nobody waits for it any more.
+      const days = start(false, sessions("2026-12-16", 9).at(-1)!);
       expect(days.filter((d) => !d.joined).map((d) => d.date)).toEqual(["2026-12-16"]);
       // Five sessions are needed: 16, 17, 18, 21 and 22.
       expect(days.filter((d) => d.date >= "2026-12-16" && d.date <= "2026-12-22").flatMap((d) => d.entries)).toEqual([]);

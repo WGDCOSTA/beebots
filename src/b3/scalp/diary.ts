@@ -104,14 +104,15 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
       const date = dates[i]!;
       const known = d.store.has(asset, date);
       const flow = i < start ? null : flowOf(d.dir, contractOn(asset, date), date);
-      if (i >= start && !known && recent(i) && !(all.hasTrades(asset, date) && flow)) {
-        waiting.push(`${asset} ${date}`);
-        break;
-      }
       const light = all.candles(asset, date);
       const last = before.at(-1);
       const gap = light && last && last.symbol !== light.symbol ? all.gap(asset, date) : undefined;
       const joined = !light || !last || last.symbol === light.symbol || gap !== undefined;
+      // Also for the price that joins two contracts: written without it, the rules would lose five sessions for good.
+      if (i >= start && !known && recent(i) && !(all.hasTrades(asset, date) && flow && joined)) {
+        waiting.push(`${asset} ${date}`);
+        break;
+      }
       if (light && last) past = carry(past, last.symbol, { ...light, gap });
 
       const full = i < start ? null : all.full(asset, date);
