@@ -11,6 +11,11 @@ describe("B3 trades", () => {
     expect([...t.vol]).toEqual([1500, 1]);
   });
 
+  it("starts again each minute, so that no candle loses its first price", async () => {
+    const t = await read([trade("090059000", "100,000", 1, 1), trade("090101000", "100,000", 4, 2), trade("090102000", "100,000", 2, 3)]);
+    expect([...t.vol]).toEqual([1, 6]);
+  });
+
   it("reads Brasilia time", async () => {
     const t = await read([trade("90235836", "169920,000", 1, 10)]);
     expect(t.ts[0]).toBe(Date.parse("2026-12-22T12:02:35.836Z"));

@@ -1,9 +1,9 @@
-// Reads the file with every trade of a contract in one session, as B3 publishes it, and keeps only the price changes.
+// Reads the file with every trade of a contract in one session, as B3 publishes it, and keeps only what a chart needs.
 import { Readable } from "node:stream";
 import { crc32, createInflateRaw, gunzipSync, gzipSync } from "node:zlib";
 import { b3Time } from "../calendar.js";
 
-/** One entry per price change; vol sums the contracts traded until the next change. */
+/** One entry per price change, and one more at the start of each minute; vol sums the contracts until the next entry. */
 export interface Ticks {
   symbol: string;
   date: string;
@@ -120,7 +120,7 @@ async function pass(e: Entry, symbol: string, date: string, cancelled: Set<strin
       if (!(value > 0) || !(quantity > 0) || !time || !(clock >= 0)) throw new Error(`Arquivo de negócios da B3: não entendi a linha ${n}.`);
       const ms = Math.floor(clock / 1e7) * 3_600_000 + (Math.floor(clock / 1e5) % 100) * 60_000 + (clock % 1e5);
       last = Math.max(last, midnight + ms);
-      if (price[price.length - 1] === value) vol[vol.length - 1]! += quantity;
+      if (price[price.length - 1] === value && Math.floor(last / 60_000) === Math.floor(ts[ts.length - 1]! / 60_000)) vol[vol.length - 1]! += quantity;
       else {
         ts.push(last);
         price.push(value);
