@@ -239,7 +239,7 @@ function open(f: Fill, o: Order, target: Target, tick: number, costX: number): P
   const entry = f.price + o.side * ENTRY_TICKS * costX * tick;
   const distance = target === "curto" ? o.target.short : o.target.long;
   return {
-    side: o.side, at: f.at, entry, stop: o.stop, target: onTick(entry + o.side * distance, tick),
+    side: o.side, at: f.at, entry, stop: onTick(o.stop, tick), target: onTick(entry + o.side * distance, tick),
     breakeven: target === "longo" ? onTick(entry + o.side * o.breakeven, tick) : null, k: f.k, inside: f.inside,
   };
 }
