@@ -30,7 +30,7 @@ interface Wanted { method: string; at: number; side: 1 | -1; out: number; why: s
 const wanted = new Map<string, Wanted[]>();
 beforeAll(() => {
   const all = FROZEN.rules.filter((r) => r.asset === "WIN").flatMap((r) => {
-    const days = BEFORE.map((d) => { const t = ticks("WIN", d); return fromBars(t.symbol, d, minutes(t), "WIN", 5); });
+    const days = BEFORE.map((d) => { const t = ticks("WIN", d); return fromBars(t.symbol, d, minutes(t), "WIN", r.minutes); });
     return simulate(METHODS.find((m) => m.id === r.method)!, days, r.target).trades.map((t) => ({ date: t.date, method: r.method as string, at: t.in, side: t.side, out: t.out, why: t.why as string }));
   });
   for (const d of BEFORE) wanted.set(d, all.filter((x) => x.date === d).sort((a, b) => a.at - b.at || a.method.localeCompare(b.method)));

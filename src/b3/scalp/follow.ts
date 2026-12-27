@@ -2,12 +2,12 @@
 // minutes of when nobody was watching. On minutes it does what the simulator does, with the stop before the target.
 import type { Bar } from "../types.js";
 import type { Asset } from "./download.js";
-import { COST, distanceTo, EXIT_TICKS, onTick, type Order, type Target } from "./sim.js";
+import { COST, distanceTo, EXIT_TICKS, flatAt, onTick, type Order, type Target } from "./sim.js";
 
 export interface Exit {
   at: number;
   price: number;
-  why: "alvo" | "stop" | "zero a zero" | "fechamento";
+  why: "alvo" | "stop" | "zero a zero" | "tempo" | "fechamento";
   /** Fees paid. */
   reais: number;
 }
@@ -35,10 +35,20 @@ export const reaisAt = (asset: Asset, side: 1 | -1, entry: number, price: number
 /** Whole contracts whose loss at the stop, before costs, fits in the reais accepted. */
 export const contractsFor = (asset: Asset, points: number, reais: number): number => (points > 0 ? Math.floor(reais / (points * COST[asset].point) + 1e-9) : 0);
 
+/** When it ends by itself: after `hold` candles, or with the session. */
+export function leaveOf(signalAt: number, hold: number, minutes: number, closeMs: number): Leave {
+  const [tired, flat] = [signalAt + hold * minutes * 60_000, flatAt(closeMs)];
+  return tired < flat ? { at: tired, why: "tempo" } : { at: flat, why: "fechamento" };
+}
+interface Leave {
+  at: number;
+  why: "tempo" | "fechamento";
+}
+
 export class Follow {
   stop: number;
   private breakeven: number | null;
-  constructor(private p: Plan & { asset: Asset; side: 1 | -1; entry: number; flatAt: number }) {
+  constructor(private p: Plan & { asset: Asset; side: 1 | -1; entry: number; leave: Leave }) {
     this.stop = p.stop;
     this.breakeven = p.breakeven;
   }
@@ -54,9 +64,9 @@ export class Follow {
   private past = (price: number, level: number | null) => level !== null && (price - level) * this.p.side >= 0;
 
   quote(bid: number, ask: number, now: number): Exit | null {
-    const { side, target, flatAt, entry } = this.p;
+    const { side, target, leave, entry } = this.p;
     const price = side > 0 ? bid : ask;
-    if (now >= flatAt) return this.end(now, price, "fechamento");
+    if (now >= leave.at) return this.end(now, price, leave.why);
     if ((price - this.stop) * side <= 0) return this.end(now, price, "stop");
     if (this.past(price, target)) return this.end(now, target!, "alvo");
     if (this.past(price, this.breakeven)) [this.stop, this.breakeven] = [entry, null];
@@ -64,11 +74,11 @@ export class Follow {
   }
 
   bar(b: Bar): Exit | null {
-    const { asset, side, target, flatAt, entry } = this.p;
+    const { asset, side, target, leave, entry } = this.p;
     const { tick } = COST[asset];
     const slip = side * EXIT_TICKS * tick;
     const [worst, best] = side > 0 ? [b.l, b.h] : [b.h, b.l];
-    if (b.ts >= flatAt) return this.end(b.ts, b.o - slip, "fechamento");
+    if (b.ts >= leave.at) return this.end(b.ts, b.o - slip, leave.why);
     if ((worst - this.stop) * side <= 0) return this.end(b.ts, ((b.o - this.stop) * side < 0 ? b.o : this.stop) - slip, "stop");
     if (target !== null && (best - target) * side >= tick) return this.end(b.ts, target, "alvo");
     if (this.past(best, this.breakeven)) [this.stop, this.breakeven] = [entry, null];

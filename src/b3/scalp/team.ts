@@ -1,7 +1,7 @@
 // The team: a bee for each frozen rule, with its own account of made-up money, on the live signals. A bee decides once on
 // each signal of its rule, with one to five contracts, by limits that nothing here can change; the end is the one the live
 // screen found. It leaves a rule for good when the rule falls too much, and never runs after the one that did best
-// lately. The five rules that are only watched train apart: their money is not the team's. It cannot send an order.
+// lately. The rules that are only watched train apart: their money is not the team's. It cannot send an order.
 import { b3Date } from "../calendar.js";
 import type { DiaryDay } from "./diary-store.js";
 import { largestFall, methodOf } from "./diary.js";

@@ -1,13 +1,13 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
-import { fromBars, type Day } from "../src/b3/scalp/candles.js";
+import { fromBars, type Day, type Minutes } from "../src/b3/scalp/candles.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { COST, simulate } from "../src/b3/scalp/sim.js";
 
 /** Ordinary sessions, always the same ones: a random walk of one-minute bars. */
-function made(asset: "WIN" | "WDO", sessions: number): Day[] {
+function made(asset: "WIN" | "WDO", sessions: number, minutes: Minutes = 5): Day[] {
   let x = asset === "WIN" ? 12345 : 54321;
   const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
   const { tick } = COST[asset];
@@ -25,7 +25,7 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
       const steps = Array.from({ length: 4 }, () => (p += Math.round((random() - 0.5) * size + drift)));
       return { ts: b3Time(date, "09:00") + i * 60_000, o: o * tick, h: Math.max(o, ...steps) * tick, l: Math.min(o, ...steps) * tick, c: p * tick, vol: 1 + Math.floor(random() * 500), trades: 1 };
     });
-    out.push(fromBars(`${asset}J19`, date, bars, asset, 5));
+    out.push(fromBars(`${asset}J19`, date, bars, asset, minutes));
   }
   return out;
 }
@@ -37,12 +37,14 @@ const HASH = "639aa6ceadd0e5e7f3f7e50f56955f557932ecef17f664aeb4e686cec05b944e";
 const HASH_WATCHED = "49a7154f84dabf739e09d14fd4f2805cc15dc6ef0831ae316ceb35dd1c4b504f";
 
 const HASH_MORE = "27b8b5a6940a94b65079b0d687b2841df637f9d1e17b5d17ef0b81e027189323";
+const HASH_QUICK = "ebf8b2d14226410f12f7e4f6c1bb70c626b0456b80c08a23e420c7793837806c";
 const HASH_WIDE = "31a74250b1ff30c300a40afc308d5667155aa84397e04c78430733718f6d85d7";
 
 const SIX = FROZEN.rules.filter((r) => !r.watch);
 const WATCHED = FROZEN.rules.filter((r) => r.watch).slice(0, 4);
 const WIDE = FROZEN.rules.filter((r) => r.watch).slice(4, 5);
-const MORE = FROZEN.rules.filter((r) => r.watch).slice(5);
+const MORE = FROZEN.rules.filter((r) => r.watch).slice(5, 11);
+const QUICK = FROZEN.rules.filter((r) => r.watch).slice(11);
 
 describe("the rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
@@ -51,23 +53,29 @@ describe("the rules of the diary", () => {
       "WDO varrida-abaixo longo 2100", "WDO macd-manha longo 2800", "WDO ifr2-topo curto 2750",
     ]);
     for (const r of FROZEN.rules) expect(METHODS.filter((m) => m.id === r.method)).toHaveLength(1);
-    expect(FROZEN).toMatchObject({ version: 4, from: "2027-01-04" });
+    expect(FROZEN).toMatchObject({ version: 5, from: "2027-01-04" });
   });
 
-  it("eleven more are only watched", () => {
+  it("eighteen more are only watched", () => {
     expect(WATCHED.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN di-meio-dia longo 1450", "WIN vwap-contra curto 1550", "WDO macd-topo curto 3200", "WDO di-contra longo 3250"]);
     expect(WIDE.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN varrida-queda-larga curto 1950"]);
     expect(MORE.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual([
       "WIN ifr3-topo curto 1100", "WIN repique-21 longo 1250", "WIN macd-contra longo 2400",
       "WDO repique-200 longo 4150", "WDO minima-contra longo 3500", "WDO macd-vwap longo 4850",
     ]);
+    expect(QUICK.map((r) => `${r.asset} ${r.method} ${r.minutes} ${r.target} ${r.fall}`)).toEqual([
+      "WIN camarilla 1 longo 700", "WDO vwap-2dp 2 curto 1700", "WIN camarilla-vwap 2 curto 1450",
+      "WIN vwap-aperto 2 longo 1250", "WDO camarilla-volume 5 curto 2200", "WDO vwap-topo 5 curto 3300", "WDO vwap-macd 5 longo 3700",
+    ]);
+    expect(FROZEN.rules.slice(0, 17).every((r) => r.minutes === 5)).toBe(true);
   });
 
-  it.each([["six", SIX, HASH], ["watched", WATCHED, HASH_WATCHED], ["wide", WIDE, HASH_WIDE], ["more", MORE, HASH_MORE]] as const)("%s: have not changed", (_name, rules, expected) => {
-    const days = { WIN: made("WIN", 600), WDO: made("WDO", 600) };
+  it.each([["six", SIX, HASH], ["watched", WATCHED, HASH_WATCHED], ["wide", WIDE, HASH_WIDE], ["more", MORE, HASH_MORE], ["quick", QUICK, HASH_QUICK]] as const)("%s: have not changed", (_name, rules, expected) => {
+    const all = new Map<string, Day[]>();
+    const daysOf = (r: (typeof FROZEN.rules)[number]) => all.get(`${r.asset}${r.minutes}`) ?? all.set(`${r.asset}${r.minutes}`, made(r.asset, r.minutes === 5 ? 600 : 250, r.minutes)).get(`${r.asset}${r.minutes}`)!;
     const hash = createHash("sha256");
     for (const r of rules) {
-      const run = simulate(METHODS.find((m) => m.id === r.method)!, days[r.asset], r.target);
+      const run = simulate(METHODS.find((m) => m.id === r.method)!, daysOf(r), r.target);
       expect(run.trades.length, r.method).toBeGreaterThan(3);
       hash.update(JSON.stringify([r.method, run.orders, run.trades]));
     }

@@ -53,6 +53,8 @@ export interface RuleView {
   method: string;
   name: string;
   asset: Asset;
+  /** Of the candles it is read on. */
+  minutes: number;
   watch: boolean;
   waiting: string;
   signal: SignalView | null;

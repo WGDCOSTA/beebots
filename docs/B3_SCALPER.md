@@ -23,7 +23,7 @@ rodar uma vez. O `testar` leva cerca de 10 minutos.
 
 Fica na página **Início** e começa sozinho quando o programa abre. **É dinheiro fictício: nenhuma ordem é enviada.**
 
-- São **dezessete abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; onze estão **em treino**, e o dinheiro delas não entra na conta do time.
+- São **24 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; dezoito estão **em treino**, e o dinheiro delas não entra na conta do time.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
@@ -75,11 +75,11 @@ Para funcionar, precisa de duas coisas:
 - Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
 - **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
 - O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As onze regras em observação ficam recolhidas, sem convite e sem som.
+- As dezoito regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
-Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: os 40 sinais foram os mesmos do diário da noite. **Ainda falta conferir com o MetaTrader 5 de verdade.**
+Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: 170 sinais das 24 regras foram os mesmos do diário da noite, e 5 anotações não bateram: 2 só ao vivo e 3 só à noite, todas de regras que usam a VWAP, que ao vivo é calculada por minuto. **Ainda falta conferir com o MetaTrader 5 de verdade.**
 
 ## O diário dos sinais
 
@@ -87,7 +87,7 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras onze regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras dezoito regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -105,7 +105,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 68 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 73 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -125,7 +125,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.856 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 3.066 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -268,7 +268,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
 
-### Os 17 criados aqui
+### Os 22 criados aqui
 
 Os seis primeiros saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
 cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
@@ -363,6 +363,41 @@ Valores com 1 contrato. Anos guardados: 2023 no mini índice, de 2020 a janeiro 
 Quase dobram as operações, mas também **dobram a queda**, para ganhar 40% a mais. E são números otimistas: as regras foram escolhidas nesses anos.
 
 Repetindo ao vivo 13 pregões de dezembro de 2026, as onze em treino fizeram 50 operações e **perderam R$ 7.243**; o time fez 25 e perdeu R$ 1.378.
+
+#### Camarilla e Volta à VWAP: originais e refeitas
+
+A **Camarilla** e a **Volta à VWAP em 2 desvios** ganharam em dezembro de 2026. Entraram em treino a pedido do dono, no mini índice de 1 minuto e no mini dólar
+de 2 minutos. Nos anos antigos, com 1 contrato e custos, **as duas perdem**:
+
+| Original | Dezembro de 2026 | Anos antigos |
+|---|---|---|
+| Camarilla, mini índice | 1 min: 34 op., +R$ 1.239 | 2 min, 2021 a 2023: 763 op., −R$ 3.633 |
+| Volta à VWAP em 2 desvios, mini dólar | 2 min: 70 op., +R$ 1.212 | 5 min, 2017 a 2021: 2.344 op., −R$ 50.956 |
+
+Não há mini dólar antigo de 1 ou 2 minutos, então a segunda linha compara tempos diferentes.
+
+Depois refizemos as duas ideias: 22 entradas (níveis e desvios, a favor e contra), com todas as combinações de até 3 entre 54 filtros e 16 saídas. São **8,75 milhões de
+versões** por mercado e tempo, no índice de 1, 2 e 5 minutos e no mini dólar de 5. "Todas as combinações" quer dizer todas **dentro dessa grade**.
+
+- O critério foi escrito antes, e 24 finalistas foram congeladas antes de abrir os anos guardados: lucro em todos eles, mesmo com o dobro dos custos.
+- **Nove passaram.** Em dois mercados sorteados, passaram cinco e cinco. É melhor que a sorte, mas boa parte das nove ainda pode ser sorte.
+- Quatro foram tiradas: duas não ganharam no mini índice de 2021 a 2023, e duas repetiam a ideia de outra.
+
+| Método | Pensado para | Ideia | Por dia | Todos os anos antigos | Dezembro de 2026 |
+|---|---|---|---|---|---|
+| Camarilla com volta à VWAP | Mini índice, 2 min | O preço volta para a VWAP ao lado da terceira linha da Camarilla, com o MACD ainda contra | 0,32 | 132 op., +R$ 2.805 | 4 op., −R$ 692 |
+| Recuo do segundo desvio em mercado apertado | Mini índice, 2 min | Perto da máxima, o preço recua do segundo desvio acima da VWAP: compra o recuo | 0,30 | 122 op., +R$ 2.630 | 2 op., −R$ 123 |
+| Camarilla curta com volume | Mini dólar, 5 min | Fura uma linha curta e volta, com volume alto, depois de um dia de queda | 0,22 | 197 op., +R$ 11.897 | 2 op., +R$ 250 |
+| Recuo acima da VWAP após dia de queda | Mini dólar, 5 min | Perto da máxima, recua do primeiro desvio: compra o recuo | 0,38 | 350 op., +R$ 11.235 | 8 op., −R$ 314 |
+| Recuo do desvio da VWAP com MACD | Mini dólar, 5 min | Em dia de alta, com o MACD para cima, recua de 1,5 desvio: compra o recuo | 0,30 | 272 op., +R$ 10.387 | 3 op., −R$ 552 |
+
+Valores com 1 contrato. "Todos os anos antigos" inclui os anos usados na escolha, por isso é **otimista**. São 2021 a 2023 no mini índice e 2017 a 2021 no mini dólar.
+Em 43 pregões de 2020 do mini índice, as duas primeiras perderam: −R$ 315 e −R$ 219.
+
+As cinco somam cerca de 1,5 operação por dia. Quase todo o resto do aumento vem das duas originais, que perdem nos anos antigos.
+
+Repetindo ao vivo 13 pregões de dezembro com as dezoito em treino, de 1 a 5 contratos e limite de R$ 2.000 por dia: 115 operações, **−R$ 2.351**. As duas
+originais ganharam R$ 4.691; as outras dezesseis perderam R$ 7.042.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

@@ -10,6 +10,7 @@ import { contractOn, type Asset } from "../src/b3/scalp/download.js";
 import { packFlow, type Step } from "../src/b3/scalp/flow.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import type { Candles, ScalpReport } from "../src/b3/scalp/lab.js";
+import { OWN } from "../src/b3/scalp/own.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { COST, simulate } from "../src/b3/scalp/sim.js";
 import { pack } from "../src/b3/scalp/trades.js";
@@ -41,6 +42,8 @@ const run = (dir: string, until: string, store = new DiaryStore(":memory:"), can
 };
 const plain = (days: DiaryDay[]) => days.map((d) => ({ asset: d.asset, date: d.date, entries: d.entries }));
 
+const own = (e: Entry) => OWN.some((m) => m.id === e.method);
+
 describe("the nightly diary", () => {
   let dir: string;
   let all: ReturnType<typeof run>;
@@ -53,7 +56,7 @@ describe("the nightly diary", () => {
     expect(all).toMatchObject({ added: 22, waiting: [] });
     let count = 0;
     for (const r of FROZEN.rules) {
-      const lab = simulate(METHODS.find((m) => m.id === r.method)!, BEFORE.map((d) => fromTicks(ticks(r.asset, d), r.asset, 5)), r.target);
+      const lab = simulate(METHODS.find((m) => m.id === r.method)!, BEFORE.map((d) => fromTicks(ticks(r.asset, d), r.asset, r.minutes)), r.target);
       const mine = all.store.days().filter((d) => d.asset === r.asset).flatMap((d) => d.entries.filter((e) => e.method === r.method).map((e) => e.trade));
       expect(mine, r.method).toEqual(lab.trades);
       count += mine.length;
@@ -64,14 +67,15 @@ describe("the nightly diary", () => {
   it("each entry has the close that decided it, twice the costs, and its markers", () => {
     for (const d of all.store.days())
       for (const e of d.entries) {
-        expect(e.signalAt % 300_000).toBe(0);
+        expect(e.signalAt % (FROZEN.rules.find((r) => r.method === e.method)!.minutes * 60_000)).toBe(0);
         expect(e.trade.in - e.signalAt).toBe(1000);
         expect(e.trade.reais - e.reais2x).toBeCloseTo(d.asset === "WIN" ? 3.5 : 17.4);
         expect(Object.keys(e.markers)).toHaveLength(d.asset === "WIN" ? 12 : 16);
         expect(e.markers["saldo5"]).not.toBeNull();
         // Fifteen minutes of the other market are needed first.
         expect(e.markers["outro"] === null).toBe(e.signalAt < b3Time(d.date, "09:20"));
-        expect(e.markers["atr"]).not.toBeNull();
+        // It asks for five sessions, as our own rules do. The two public ones play from the second.
+        if (own(e)) expect(e.markers["atr"]).not.toBeNull();
       }
     expect(all.store.days().every((d) => d.example && d.state === "ok" && d.joined && d.reactions!.length > 0)).toBe(true);
   });
@@ -161,7 +165,7 @@ describe("the nightly diary", () => {
     };
     it("the rules go on as if it were one contract", () => {
       const joined = start(true);
-      const one = FROZEN.rules.filter((r) => r.asset === "WIN").flatMap((r) => simulate(METHODS.find((m) => m.id === r.method)!, AROUND.map((d) => fromTicks(ticks("WIN", d, "ONE"), "WIN", 5)), r.target).trades);
+      const one = FROZEN.rules.filter((r) => r.asset === "WIN").flatMap((r) => simulate(METHODS.find((m) => m.id === r.method)!, AROUND.map((d) => fromTicks(ticks("WIN", d, "ONE"), "WIN", r.minutes)), r.target).trades);
       const after = (t: Array<{ date: string; in: number; reais: number }>) => t.filter((x) => x.date >= "2026-12-16").map((x) => [x.in, x.reais]).sort((a, b) => a[0]! - b[0]!);
       expect(after(joined.flatMap((d) => d.entries.map((e) => e.trade)))).toEqual(after(one));
       expect(after(one).filter(([t]) => t! < b3Time("2026-12-23", "00:00")).length).toBeGreaterThan(0);
@@ -182,8 +186,8 @@ describe("the nightly diary", () => {
       // Eight sessions later nobody waits for it any more.
       const days = start(false, sessions("2026-12-16", 9).at(-1)!);
       expect(days.filter((d) => !d.joined).map((d) => d.date)).toEqual(["2026-12-16"]);
-      // Five sessions are needed: 16, 17, 18, 21 and 22.
-      expect(days.filter((d) => d.date >= "2026-12-16" && d.date <= "2026-12-22").flatMap((d) => d.entries)).toEqual([]);
+      // Our own rules need five sessions: 16, 17, 18, 21 and 22.
+      expect(days.filter((d) => d.date >= "2026-12-16" && d.date <= "2026-12-22").flatMap((d) => d.entries.filter(own))).toEqual([]);
     });
   });
 });
@@ -197,7 +201,7 @@ describe("the diary's report", () => {
   it("examples are never added to new days", () => {
     const r = diaryReport(store(day("2026-12-22", [entry("engolfo-manha", -500)]), day(NEW[0]!, [entry("engolfo-manha", 10), entry("engolfo-manha", -4, 1)])), null);
     expect(r.rules.find((x) => x.method === "engolfo-manha")).toMatchObject({ trades: 2, hit: 0.5, total: 6, perTrade: 3, total2x: -1, fall: 4, limit: 2350, over: false, example: { trades: 1, total: -500 }, old: null });
-    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(11).fill(true)]);
+    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(18).fill(true)]);
     expect(r.sessions).toMatchObject({ example: 1, empty: 0 });
     expect(r.last.map((e) => [e.trade.reais, e.example])).toEqual([[-4, false], [10, false], [-500, true]]);
   });

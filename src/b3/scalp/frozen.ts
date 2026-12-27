@@ -1,10 +1,13 @@
 // The rules that the diary counts, as they were on 27 December 2026. A test holds what they decide on made-up days: to
 // change a rule, add a version here and start counting again. Results seen before `from` prove nothing.
+import type { Minutes } from "./candles.js";
 import type { Asset } from "./download.js";
 
 export interface Rule {
   method: string;
   asset: Asset;
+  /** Of each candle. */
+  minutes: Minutes;
   target: "curto" | "longo";
   /** Reais per contract. A larger fall from the highest point retires the rule. */
   fall: number;
@@ -12,11 +15,11 @@ export interface Rule {
   watch: boolean;
 }
 
-const rule = (asset: Asset, method: string, target: Rule["target"], fall: number, watch = false): Rule => ({ asset, method, target, fall, watch });
+const rule = (asset: Asset, method: string, target: Rule["target"], fall: number, watch = false, minutes: Minutes = 5): Rule => ({ asset, minutes, method, target, fall, watch });
 
 export const FROZEN = {
-  /** 2: four more to watch; 3: a fifth; 4: six more. All before the first session that counts. The six are the same as in version 1. */
-  version: 4,
+  /** 2: four more to watch; 3: a fifth; 4: six more; 5: seven more, four of them on candles of 1 or 2 minutes. All before the first session that counts. The six are the same as in version 1. */
+  version: 5,
   /** The first session that counts. December 2026 was already looked at while the rules were chosen. */
   from: "2027-01-04",
   rules: [
@@ -37,5 +40,13 @@ export const FROZEN = {
     rule("WDO", "repique-200", "longo", 4150, true),
     rule("WDO", "minima-contra", "longo", 3500, true),
     rule("WDO", "macd-vwap", "longo", 4850, true),
+    // As their authors wrote them. They gained in December 2026 and lose in the old years: their falls are of that good month.
+    rule("WIN", "camarilla", "longo", 700, true, 1),
+    rule("WDO", "vwap-2dp", "curto", 1700, true, 2),
+    rule("WIN", "camarilla-vwap", "curto", 1450, true, 2),
+    rule("WIN", "vwap-aperto", "longo", 1250, true, 2),
+    rule("WDO", "camarilla-volume", "curto", 2200, true),
+    rule("WDO", "vwap-topo", "curto", 3300, true),
+    rule("WDO", "vwap-macd", "longo", 3700, true),
   ],
 } as const satisfies { version: number; from: string; rules: readonly Rule[] };

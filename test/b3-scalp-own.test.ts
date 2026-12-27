@@ -21,18 +21,18 @@ const ROSE = past(session("2026-12-21", 9950, 10900, 9900, 10000));
 /** The same, but only 500 points from top to bottom. */
 const NARROW = past(session("2026-12-21", 10200, 10400, 9900, 10000));
 
-function play(id: string, rows: Row[], before: C[], from = "09:00", tick = 1): Order | null | undefined {
+function play(id: string, rows: Row[], before: C[], from = "09:00", tick = 1, vol = 10): Order | null | undefined {
   const s = OWN.find((m) => m.id === id)!.start(before, tick);
-  return make("2026-12-22", rows, from).map((c, i) => s.next(c, i, true)).at(-1);
+  return make("2026-12-22", rows, from).map((c, i) => s.next(i === rows.length - 1 ? { ...c, vol } : c, i, true)).at(-1);
 }
 
 describe("methods made here", () => {
-  it("are seventeen, known to come from the old years, and held until their stop, target or the close", () => {
-    expect(OWN).toHaveLength(17);
-    expect(METHODS).toHaveLength(68);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(68);
+  it("are twenty-two, known to come from the old years, and held until their stop, target or the close", () => {
+    expect(OWN).toHaveLength(22);
+    expect(METHODS).toHaveLength(73);
+    expect(new Set(METHODS.map((m) => m.id)).size).toBe(73);
     expect(OWN.every((m) => m.fromOld && m.hold === Infinity)).toBe(true);
-    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(17);
+    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(22);
   });
   it("wait for five sessions of the same contract", () => {
     const sweep: Row[] = [[9950, 9960, 9850, 9880], [9880, 9960, 9870, 9950]];
@@ -180,6 +180,48 @@ describe("methods made here", () => {
     expect(play("macd-vwap", [...rows, [10800, 10803, 10790, 10801]], HIGH)).toBeNull();
     expect(play("macd-vwap", rows, FELL)).toBeNull();
     expect(play("macd-vwap", rows.map((r) => r.map((x) => x - 900) as Row), HIGH.map((c) => ({ ...c, o: c.o - 900, h: c.h - 900, l: c.l - 900, c: c.c - 900 })))).toBeNull(); // under the VWAP
+  });
+  // Yesterday closed at 11000 with 1000 points of range: the nearest line is at 10835.
+  const DIP: Row[] = [[11000, 11002, 10950, 10950], [10950, 10952, 10900, 10900], [10900, 10902, 10820, 10850]];
+  it("camarilla-volume: the same line, after a day of falls, on a candle of much volume", () => {
+    const rows: Row[] = DIP.map((r) => r.map((x) => x - 1000) as Row);
+    expect(play("camarilla-volume", rows, FELL, "09:00", 1, 20)).toMatchObject({ side: 1, level: null, stop: 9850 - 400, target: { short: 800 } });
+    expect(play("camarilla-volume", rows, FELL)).toBeNull(); // ordinary volume
+    expect(play("camarilla-volume", rows, ROSE, "09:00", 1, 20)).toBeNull();
+    expect(play("camarilla-volume", [...rows.slice(0, -1), [9900, 9902, 9840, 9850]], FELL, "09:00", 1, 20)).toBeNull();
+  });
+  it("camarilla-vwap: back within a deviation of the VWAP, beside the third line, with the MACD down", () => {
+    // Lines of 9725; the VWAP is 10000, and prices are usually some 200 points from it.
+    const rows: Row[] = [...climb(10, 9850, -3), ...climb(4, 9820, -30), [9700, 9840, 9690, 9830]];
+    expect(play("camarilla-vwap", rows, FELL)).toMatchObject({ side: 1, level: null, stop: 9830 - 250, target: { short: 500 } });
+    expect(play("camarilla-vwap", rows.slice(0, -1), FELL)).toBeNull(); // not back yet
+    expect(play("camarilla-vwap", [...rows.slice(0, -1), [9700, 9840, 9660, 9830]], FELL)).toBeNull(); // away from the line
+    expect(play("camarilla-vwap", rows.slice(-5), FELL)).toBeNull(); // too early
+  });
+  /** Closes at `a` points under and over the VWAP, in turns, and then two candles. */
+  const around = (a: number, before: number, now: number): Row[] => [...Array.from({ length: 20 }, (_, i): Row => (i % 2 ? [10000 - a, 10000 + a, 10000 - a, 10000 + a] : [10000 + a, 10000 + a, 10000 - a, 10000 - a])), [10000 + a, before + 2, 10000 + a, before], [before, before + 2, now - 5, now]];
+  /** Yesterday closed lower, so that the average of 80 rises. */
+  const LOWER = past(session("2026-12-21", 9800, 10900, 9700, 9900));
+  it("vwap-aperto: buys when the price gives back two deviations over the VWAP, in a tight market near the high", () => {
+    const rows = around(30, 10036, 10022);
+    expect(play("vwap-aperto", rows, LOWER)).toMatchObject({ side: 1, level: null, stop: 10022 - 155, target: { long: Infinity } });
+    expect(play("vwap-aperto", rows.slice(0, -1), LOWER)).toBeNull(); // still beyond them
+    expect(play("vwap-aperto", rows, HIGH)).toBeNull(); // the average falls
+    expect(play("vwap-aperto", [[10000, 10100, 9970, 9970], ...rows.slice(1)], LOWER)).toBeNull(); // far from the high
+  });
+  it("vwap-topo: buys when the price gives back one deviation, still over the VWAP and near the high, after a day of falls", () => {
+    const steps: Row[] = [...climb(6, 9750, 5), ...climb(6, 10180, 3), [10198, 10260, 10190, 10250], [10250, 10252, 10180, 10190]];
+    expect(play("vwap-topo", steps, FELL)).toMatchObject({ side: 1, level: null, stop: 10190 - 400, target: { short: 800 } });
+    expect(play("vwap-topo", steps, ROSE)).toBeNull();
+    expect(play("vwap-topo", steps.slice(0, -1), FELL)).toBeNull();
+    expect(play("vwap-topo", [[9750, 10900, 9748, 9755], ...steps.slice(1)], FELL)).toBeNull(); // far from the high
+  });
+  it("vwap-macd: buys when the price gives back a deviation and a half, on a day that rises with the averages down and the MACD up", () => {
+    const steps: Row[] = [...climb(6, 9850, 5), ...climb(6, 10050, 3), [10068, 10260, 10060, 10250], [10250, 10252, 10130, 10140]];
+    expect(play("vwap-macd", steps, HIGH)).toMatchObject({ side: 1, level: null, stop: 10140 - 400, target: { long: Infinity } });
+    expect(play("vwap-macd", steps, FELL)).toBeNull(); // the averages point up
+    expect(play("vwap-macd", steps.slice(0, -1), HIGH)).toBeNull();
+    expect(play("vwap-macd", [[10200, 10202, 9850, 9855], ...steps.slice(1)], HIGH)).toBeNull(); // the day falls
   });
   it("sell by the same rule, upside down", () => {
     const cases: Array<[string, Row[], C[]]> = [["varrida-queda", SWEEP, FELL], ["varrida-abaixo", [[9890, 9895, 9850, 9880], [9880, 9960, 9870, 9950]], ROSE], ["engolfo-manha", [...flat(5, 9950), [9955, 9958, 9935, 9940], [9940, 9970, 9935, 9965]], ROSE]];

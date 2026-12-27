@@ -172,7 +172,7 @@ const Situation = ({ rows, grayOf, caption }: { rows: RuleView[]; grayOf: (a: As
       <tr key={r.method} className="b3-row">
         <th scope="row" className="b3-name">
           {r.name}
-          <span className="b3-muted b3-sub">{NAME[r.asset]}</span>
+          <span className="b3-muted b3-sub">{NAME[r.asset]} · {r.minutes} min</span>
         </th>
         <td data-label="Hoje" className="b3-num b3-name">
           {state(r, grayOf(r.asset))}

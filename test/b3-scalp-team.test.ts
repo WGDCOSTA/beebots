@@ -43,7 +43,7 @@ class Scene {
 }
 
 describe("the team", () => {
-  it("has a bee for each rule: six in the team, eleven in training", () => {
+  it("has a bee for each rule: six in the team, eighteen in training", () => {
     const { bees } = new Scene().team.view();
     expect(bees.map((b) => b.method)).toEqual(FROZEN.rules.map((r) => r.method));
     expect(bees.filter((b) => !b.training)).toHaveLength(6);

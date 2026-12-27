@@ -79,6 +79,34 @@ const REASONS: Record<string, Reason> = {
     buy: "O MACD acabou de virar para cima acima da VWAP, com as médias de 20 e 80 apontando para baixo.",
     sell: "O MACD acabou de virar para baixo abaixo da VWAP, com as médias de 20 e 80 apontando para cima.",
   },
+  camarilla: {
+    buy: "O preço furou a terceira linha da Camarilla, abaixo do fechamento de ontem, e fechou de volta acima dela. Sai em 20 minutos se nada acontecer.",
+    sell: "O preço furou a terceira linha da Camarilla, acima do fechamento de ontem, e fechou de volta abaixo dela. Sai em 20 minutos se nada acontecer.",
+  },
+  "vwap-2dp": {
+    buy: "O preço estava a mais de 2 desvios abaixo da VWAP e começou a voltar para ela. Sai em 40 minutos se nada acontecer.",
+    sell: "O preço estava a mais de 2 desvios acima da VWAP e começou a voltar para ela. Sai em 40 minutos se nada acontecer.",
+  },
+  "camarilla-vwap": {
+    buy: "O preço, a mais de 1 desvio abaixo da VWAP, começou a voltar ao lado da terceira linha da Camarilla, com o MACD ainda para baixo.",
+    sell: "O preço, a mais de 1 desvio acima da VWAP, começou a voltar ao lado da terceira linha da Camarilla, com o MACD ainda para cima.",
+  },
+  "vwap-aperto": {
+    buy: "Mercado apertado, com a média de 80 subindo. Perto da máxima do dia, o preço recuou do segundo desvio acima da VWAP: compra o recuo.",
+    sell: "Mercado apertado, com a média de 80 caindo. Perto da mínima do dia, o preço recuou do segundo desvio abaixo da VWAP: vende o repique.",
+  },
+  "camarilla-volume": {
+    buy: "Ontem caiu. O preço furou uma linha curta da Camarilla, abaixo do fechamento de ontem, e voltou, com volume alto e o DI para baixo.",
+    sell: "Ontem subiu. O preço furou uma linha curta da Camarilla, acima do fechamento de ontem, e voltou, com volume alto e o DI para cima.",
+  },
+  "vwap-topo": {
+    buy: "Ontem caiu. Acima da VWAP e perto da máxima do dia, o preço recuou do primeiro desvio: compra o recuo.",
+    sell: "Ontem subiu. Abaixo da VWAP e perto da mínima do dia, o preço recuou do primeiro desvio: vende o repique.",
+  },
+  "vwap-macd": {
+    buy: "O dia sobe, com o MACD para cima e as médias de 20 e 80 para baixo. O preço recuou de 1,5 desvio acima da VWAP: compra o recuo.",
+    sell: "O dia cai, com o MACD para baixo e as médias de 20 e 80 para cima. O preço recuou de 1,5 desvio abaixo da VWAP: vende o repique.",
+  },
 };
 
 export const reasonOf = (method: string): Reason => REASONS[method]!;

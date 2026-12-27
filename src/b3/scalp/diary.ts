@@ -4,10 +4,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { b3Time } from "../calendar.js";
-import { fromBars, fromTicks, type C, type Day } from "./candles.js";
+import { fromBars, fromTicks, type C, type Day, type Minutes } from "./candles.js";
 import type { DiaryDay, DiaryStore, Entry } from "./diary-store.js";
 import { ASSETS, contractOn, days as savedDays, flowOf, gapBefore, lastReady, lastSession, nextSession, type Asset } from "./download.js";
-import { FROZEN } from "./frozen.js";
+import { FROZEN, type Rule } from "./frozen.js";
 import { MIN_BARS, type Candles, type ScalpReport, type Source } from "./lab.js";
 import { MARKERS, snapshot } from "./markers.js";
 import { AFTER, KINDS, reactions, type Kind } from "./reactions.js";
@@ -15,8 +15,13 @@ import { METHODS } from "./setups.js";
 import { carry, COST, roundTrip, simulateDay } from "./sim.js";
 import { unpack } from "./trades.js";
 
-export const MINUTES = 5;
-export const SIGNAL_MS = MINUTES * 60_000;
+/** The candles of the markers, whichever the rule's. */
+const MARKED = 5;
+const RULES: readonly Rule[] = FROZEN.rules;
+/** The candles that an asset's rules, and the markers, are read on. */
+export const minutesOf = (asset: Asset): Minutes[] => [...new Set<Minutes>([MARKED, ...RULES.filter((r) => r.asset === asset).map((r) => r.minutes)])];
+/** The last close at or before `at`. */
+export const closeBefore = (at: number, minutes: number): number => Math.floor(at / (minutes * 60_000)) * minutes * 60_000;
 /** Sessions that a missing file is waited for. B3 keeps it for about a month, and what is written here stays. */
 const WAIT = 7;
 /** Earlier sessions that a day is given: more than any of the rules looks at. */
@@ -44,16 +49,19 @@ export class Days {
   private path = (asset: Asset, date: string) => join(this.d.dir, "negocios", `${contractOn(asset, date)}_${date}.gz`);
   hasTrades = (asset: Asset, date: string) => existsSync(this.path(asset, date));
 
-  /** With every price, from the trades, or with one-minute bars. */
-  full(asset: Asset, date: string): { day: Day; source: Source } | null {
-    if (this.hasTrades(asset, date)) return { day: fromTicks(unpack(readFileSync(this.path(asset, date))), asset, MINUTES), source: "negocios" };
+  /** With every price, from the trades, or with one-minute bars. In any candles, with the session read once. */
+  full(asset: Asset, date: string): { day(minutes: Minutes): Day; source: Source } | null {
+    if (this.hasTrades(asset, date)) {
+      const trades = unpack(readFileSync(this.path(asset, date)));
+      return { day: (minutes) => fromTicks(trades, asset, minutes), source: "negocios" };
+    }
     const c = this.d.candles;
     if (!c) return null;
     let known = this.bars.get(asset);
     if (!known) this.bars.set(asset, (known = new Map(c.dates(asset).map((x) => [x.date, x]))));
     const at = known.get(date);
     const bars = at && at.symbol === contractOn(asset, date) ? c.bars(at.series ?? at.symbol, date) : [];
-    return bars.length < MIN_BARS ? null : { day: fromBars(at!.symbol, date, bars, asset, MINUTES), source: "candles" };
+    return bars.length < MIN_BARS ? null : { day: (minutes) => fromBars(at!.symbol, date, bars, asset, minutes), source: "candles" };
   }
 
   /** Days that were not there may have come. */
@@ -63,14 +71,13 @@ export class Days {
   }
 
   /** Only its candles, which is all that later days need. */
-  candles(asset: Asset, date: string): Day | null {
-    const key = `${asset} ${date}`;
-    let day = this.light.get(key);
-    if (day === undefined) {
+  candles(asset: Asset, date: string, minutes: Minutes = MARKED): Day | null {
+    const key = (m: Minutes) => `${asset} ${date} ${m}`;
+    if (!this.light.has(key(minutes))) {
       const f = this.full(asset, date);
-      this.light.set(key, (day = f && { ...f.day, ts: new Float64Array(), price: new Float64Array(), bars: null }));
+      for (const m of minutesOf(asset)) this.light.set(key(m), f && { ...f.day(m), ts: new Float64Array(), price: new Float64Array(), bars: null });
     }
-    return day;
+    return this.light.get(key(minutes)) ?? null;
   }
 
   /** How much higher the contract of `date` was than the one before it, on the eve of the change. */
@@ -85,9 +92,9 @@ export class Days {
   }
 }
 
-/** Contracts in the five minutes that end at `at`, in earlier sessions. */
+/** Contracts in the last whole five minutes at `at`, in earlier sessions. */
 function usualVolume(at: number, date: string, before: Day[]): number[] {
-  const clock = at - b3Time(date, "00:00");
+  const clock = closeBefore(at, MARKED) - b3Time(date, "00:00");
   return before.slice(-USUAL).flatMap((d) => d.candles.find((c) => c.end - b3Time(d.date, "00:00") === clock)?.vol ?? []);
 }
 
@@ -105,7 +112,9 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
     const start = Math.max(0, Math.min(missing < 0 ? Infinity : missing, dates.length - 1 - WAIT));
 
     const before: Day[] = [];
-    let past: C[] = [];
+    const sizes = minutesOf(asset);
+    const past = new Map(sizes.map((m): [Minutes, C[]] => [m, []]));
+    const cut: Array<Map<Minutes, number>> = [];
     for (let i = Math.max(0, start - BEFORE); i < dates.length; i++) {
       const date = dates[i]!;
       const known = d.store.has(asset, date);
@@ -119,18 +128,19 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
         waiting.push(`${asset} ${date}`);
         break;
       }
-      if (light && last) past = carry(past, last.symbol, { ...light, gap });
+      if (light && last) for (const m of sizes) past.set(m, carry(past.get(m)!, last.symbol, { ...light, gap }));
 
       const full = i < start ? null : all.full(asset, date);
       if (i >= start && (full || !known)) {
-        const day: DiaryDay = { asset, date, state: full ? "ok" : "sem dados", example: date < FROZEN.from, joined, source: full?.source ?? null, skippedCost: 0, entries: [], reactions: full?.source === "negocios" && flow ? reactions(full.day, flow) : null };
+        const day: DiaryDay = { asset, date, state: full ? "ok" : "sem dados", example: date < FROZEN.from, joined, source: full?.source ?? null, skippedCost: 0, entries: [], reactions: full?.source === "negocios" && flow ? reactions(full.day(MARKED), flow) : null };
+        const played = new Map(full ? sizes.map((m) => [m, full.day(m)]) : []);
         if (full)
-          for (const rule of FROZEN.rules.filter((r) => r.asset === asset)) {
-            const run = simulateDay(methodOf(rule.method), full.day, past, rule.target);
+          for (const rule of RULES.filter((r) => r.asset === asset)) {
+            const run = simulateDay(methodOf(rule.method), played.get(rule.minutes)!, past.get(rule.minutes)!, rule.target);
             day.skippedCost += run.skippedCost;
             for (const trade of run.trades) {
-              const signalAt = Math.floor(trade.in / SIGNAL_MS) * SIGNAL_MS;
-              const markers = snapshot(asset, signalAt, trade.side, { past, day: full.day, flow, usual: usualVolume(signalAt, date, before), other: all.candles(otherOf(asset), date) });
+              const signalAt = closeBefore(trade.in, rule.minutes);
+              const markers = snapshot(asset, signalAt, trade.side, { past: past.get(MARKED)!, day: played.get(MARKED)!, flow, usual: usualVolume(signalAt, date, before), other: all.candles(otherOf(asset), date) });
               day.entries.push({ method: rule.method, signalAt, trade, reais2x: trade.reais - roundTrip(asset) * COST[asset].point, markers });
             }
           }
@@ -143,9 +153,15 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
         if (answer === "different") d.log(`${asset} ${date}: refeito, deu outro resultado. O primeiro continua valendo, e a diferença ficou anotada.`);
       }
       if (!light) continue;
-      past = past.concat(light.candles);
+      cut.push(new Map(sizes.map((m) => {
+        const { candles } = all.candles(asset, date, m)!;
+        past.set(m, past.get(m)!.concat(candles));
+        return [m, candles.length];
+      })));
       before.push(light);
-      if (before.length > BEFORE) past = past.slice(before.shift()!.candles.length);
+      if (before.length <= BEFORE) continue;
+      before.shift();
+      for (const [m, n] of cut.shift()!) past.set(m, past.get(m)!.slice(n));
     }
   }
   return { added, waiting };
@@ -229,7 +245,7 @@ export function diaryReport(store: DiaryStore, lab: ScalpReport | null): DiaryRe
     const mine = entries.filter((e) => e.method === r.method && e.asset === r.asset);
     const reais = mine.filter((e) => !e.example).map((e) => e.trade.reais);
     const seen = mine.filter((e) => e.example).map((e) => e.trade.reais);
-    const old = lab?.rows.find((x) => x.method === r.method && x.asset === r.asset && x.minutes === MINUTES && x.target === r.target)?.old;
+    const old = lab?.rows.find((x) => x.method === r.method && x.asset === r.asset && x.minutes === r.minutes && x.target === r.target)?.old;
     const fall = largestFall(reais);
     return {
       method: r.method, name: methodOf(r.method).name, asset: r.asset, target: r.target, watch: r.watch,
