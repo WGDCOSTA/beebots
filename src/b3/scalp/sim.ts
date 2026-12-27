@@ -66,6 +66,8 @@ export const HOLD = 20;
 const NO_ENTRY_MS = 30 * 60_000;
 const FLAT_MS = 15 * 60_000;
 const COST_GATE = 2;
+/** Earlier candles handed to a method: more than any of its indicators remembers. */
+const KEEP = 500;
 
 /** A round trip, in points. */
 export const roundTrip = (asset: Asset): number => (2 * COST[asset].fee) / COST[asset].point + (ENTRY_TICKS + EXIT_TICKS) * COST[asset].tick;
@@ -278,7 +280,7 @@ export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 
     if (day.symbol !== symbol) past = [];
     symbol = day.symbol;
     session(m, day, past, target, costX, run);
-    past = past.concat(day.candles);
+    past = past.concat(day.candles).slice(-KEEP);
   }
   return run;
 }

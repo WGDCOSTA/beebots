@@ -1,0 +1,93 @@
+// Scalper's lab command line: collects B3's trades, tests short-term methods on them and records every attempt.
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { b3Date } from "../b3/calendar.js";
+import { loadB3Config } from "../b3/config.js";
+import { collect, type Asset } from "../b3/scalp/download.js";
+import { approveAll, checklist, fromStore, openVault, screenAll, type ScalpReport } from "../b3/scalp/lab.js";
+import { ScalpStore } from "../b3/scalp/store.js";
+import { B3Store } from "../b3/store.js";
+
+const HELP = `Uso:
+  pnpm b3:scalp baixar                   guarda os negócios do mini índice e do mini dólar que a B3 ainda tem no ar
+                                         (rode todo dia à noite: a B3 só mantém cerca de um mês)
+  pnpm b3:scalp testar                   testa os métodos com esses negócios; só reprova ou marca como promissor
+  pnpm b3:scalp sortear                  grava 5 operações em data/b3/scalp-conferencia.csv, para conferir no Profit
+  pnpm b3:scalp aprovar                  testa com 12 meses de candles do leitor; o cofre fica de fora
+  pnpm b3:scalp cofre <método> <ativo>   prova final; só pode ser feita uma vez por método e ativo`;
+
+const log = (s: string) => console.log(s);
+const br = (iso: string) => iso.split("-").reverse().join("/");
+const reais = (x: number) => `${x < 0 ? "−" : "+"}R$ ${Math.abs(x).toFixed(2).replace(".", ",")}`;
+const pct = (x: number) => `${Math.round(100 * x)}%`;
+
+function table(r: ScalpReport): void {
+  log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos:\n`);
+  log(`${"Ativo".padEnd(6)}${"Método".padEnd(36)}${"Tempo".padEnd(7)}${"Alvo".padEnd(7)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
+  for (const x of r.rows) {
+    const s = x.stats;
+    log(`${x.asset.padEnd(6)}${x.name.padEnd(36)}${`${x.minutes}m`.padEnd(7)}${x.target.padEnd(7)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
+  }
+}
+
+async function main(): Promise<number> {
+  const { dir } = loadB3Config(process.env);
+  const [command, method, typedAsset] = process.argv.slice(2);
+  const store = new ScalpStore(join(dir, "scalp.sqlite"));
+  const now = new Date().toISOString();
+  const candles = () => {
+    const path = join(dir, "b3.sqlite");
+    if (!existsSync(path)) throw new Error("Ainda não há candles guardados. Ligue o programa e o leitor primeiro: pnpm b3");
+    return fromStore(new B3Store(path));
+  };
+  try {
+    switch (command) {
+      case "baixar": {
+        const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, today: b3Date(Date.now()) });
+        log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Ainda não publicados: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
+        return 0;
+      }
+      case "testar":
+        table(screenAll({ dir, store, log, now }));
+        return 0;
+      case "sortear": {
+        const path = join(dir, "scalp-conferencia.csv");
+        writeFileSync(path, checklist(store, 5));
+        log(`Gravado em ${path}. Procure cada horário no gráfico do Profit. O preço de entrada já inclui 2 variações contra, e o de saída, 1 (menos no alvo).`);
+        return 0;
+      }
+      case "aprovar":
+        table(approveAll({ store, log, now, candles: candles() }));
+        return 0;
+      case "cofre": {
+        const asset = typedAsset?.toUpperCase();
+        if (!method || (asset !== "WIN" && asset !== "WDO")) throw new Error("Diga o método e o ativo. Exemplo: pnpm b3:scalp cofre 9.1 WIN");
+        log(`O cofre de "${method}" em ${asset} só pode ser aberto UMA vez, e o resultado é definitivo.`);
+        const rl = createInterface({ input: process.stdin, output: process.stdout });
+        const typed = await rl.question(`Para continuar, digite ${method}: `);
+        rl.close();
+        if (typed.trim() !== method) {
+          log("Nada foi aberto.");
+          return 1;
+        }
+        const v = openVault(method, asset satisfies Asset, { store, log, now, candles: candles() });
+        log(v.passed ? "● Aprovado no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro." : `○ Reprovado no cofre: ${v.reasons.join("; ")}.`);
+        return 0;
+      }
+      default:
+        log(HELP);
+        return command ? 1 : 0;
+    }
+  } finally {
+    store.close();
+  }
+}
+
+main().then(
+  (code) => (process.exitCode = code),
+  (err: unknown) => {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exitCode = 1;
+  },
+);

@@ -101,7 +101,8 @@ export interface Verdict {
   reasons: string[];
 }
 
-export function approve(x: { run: Run; run2x: Run; control: number; luck: number; dates: string[] }): Verdict {
+/** A null control or luck was not measured yet, and gives no reason. */
+export function approve(x: { run: Run; run2x: Run; control: number | null; luck: number | null; dates: string[] }): Verdict {
   const reasons: string[] = [];
   const s = stats(x.run, x.dates.length);
   if (s.trades < MIN_TRADES) reasons.push(`só ${s.trades} operações (mínimo: ${MIN_TRADES})`);
@@ -121,8 +122,8 @@ export function approve(x: { run: Run; run2x: Run; control: number; luck: number
     const [date, most] = [...byDay].sort((a, b) => b[1] - a[1])[0]!;
     if (most / s.total > MAX_DAY + 1e-9) reasons.push(`${pct(most / s.total)} do lucro vem de um dia só, ${date.split("-").reverse().join("/")} (máximo: ${pct(MAX_DAY)})`);
   }
-  if (x.control < MIN_CONTROL) reasons.push(CONTROL(x.control));
-  if (x.luck >= MAX_LUCK) reasons.push(`pode ser sorte: chance de ${pct(x.luck, 1)} (máximo: ${pct(MAX_LUCK)})`);
+  if (x.control !== null && x.control < MIN_CONTROL) reasons.push(CONTROL(x.control));
+  if (x.luck !== null && x.luck >= MAX_LUCK) reasons.push(`pode ser sorte: chance de ${pct(x.luck, 1)} (máximo: ${pct(MAX_LUCK)})`);
   return { passed: !reasons.length, reasons };
 }
 
