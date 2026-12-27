@@ -73,7 +73,7 @@ interface Common {
 type ApproveDeps = Common & { candles: Candles };
 
 const MINUTES: readonly Minutes[] = [1, 2, 5];
-const TARGETS: readonly Target[] = ["curto", "longo"];
+const TARGETS: readonly Target[] = ["curto", "longo", "zero", "zerocedo"];
 /** In the mini dollar the round trip costs more than most of these gains. */
 const TARGETS_OF: Record<Asset, readonly Target[]> = { WIN: [...TARGETS, ...PROFITS.map((x) => `lucro${x}` as const), "surf"], WDO: TARGETS };
 const BEST = 3;
@@ -89,7 +89,7 @@ const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const total = (r: Run) => r.trades.reduce((a, t) => a + t.reais, 0);
 const withoutBest = (r: Run) => r.trades.map((t) => t.reais).sort((a, b) => b - a).slice(BEST).reduce((a, x) => a + x, 0);
 /** As the owner reads it. */
-export const targetName = (t: Target): string => (t === "surf" ? "surf" : t.startsWith("lucro") ? `lucro de R$ ${t.slice("lucro".length)}` : `alvo ${t}`);
+export const targetName = (t: Target): string => (t === "surf" ? "surf" : t === "zero" ? "zero a zero ao ganhar o risco" : t === "zerocedo" ? "zero a zero assim que positivo" : t.startsWith("lucro") ? `lucro de R$ ${t.slice("lucro".length)}` : `alvo ${t}`);
 const move = (iso: string, days: number) => new Date(Date.parse(iso) + days * DAY_MS).toISOString().slice(0, 10);
 const months = (iso: string, n: number) => {
   const d = new Date(iso);

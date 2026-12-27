@@ -38,9 +38,10 @@ export interface Method {
 
 /** Net gains, in reais, that the short profit exit can look for. */
 export const PROFITS = [5, 10, 20, 30, 50] as const;
-/** How a trade ends well: at the method's own target, at a gain in reais, or never by itself (surf: the stop follows). */
-export type Target = "curto" | "longo" | `lucro${(typeof PROFITS)[number]}` | "surf";
-export type Why = "alvo" | "stop" | "stop móvel" | "tempo" | "regra" | "fechamento";
+/** How a trade ends well: at the method's own target, at a gain in reais, or never by itself (surf: the stop follows).
+ * Zero: the long target, with the stop at zero to zero, fees paid, once the gain equals the risk; "zerocedo", at once. */
+export type Target = "curto" | "longo" | "zero" | "zerocedo" | `lucro${(typeof PROFITS)[number]}` | "surf";
+export type Why = "alvo" | "stop" | "stop móvel" | "zero a zero" | "tempo" | "regra" | "fechamento";
 
 export interface Trade {
   date: string;
@@ -74,6 +75,8 @@ export const HOLD = 20;
 const NO_ENTRY_MS = 30 * 60_000;
 const FLAT_MS = 15 * 60_000;
 const COST_GATE = 2;
+/** Zero: how far the price goes beyond the new stop before the stop moves there. */
+const ROOM_TICKS = 2;
 /** Surf: the stop goes behind this many closed candles. */
 const TRAIL_CANDLES = 2;
 /** Earlier candles handed to a method: more than any of its indicators remembers. */
@@ -90,8 +93,10 @@ interface Position {
   entry: number;
   stop: number;
   target: number;
-  /** Price that brings the stop to the entry; null when done or not used. */
+  /** Price that brings the stop to `safe`; null when done or not used. */
   breakeven: number | null;
+  /** The entry or, in zero, the price that also pays the way out. */
+  safe: number;
   /** Surf only. */
   trail: { risk: number; best: number; moved: boolean } | null;
   /** Next price or bar to look at. */
@@ -192,7 +197,7 @@ class TickPath implements Path {
       const at = Math.max(p.at, this.ts[p.k]!);
       if ((price - p.stop) * p.side <= 0) return { at, price, why: "stop" };
       if ((price - p.target) * p.side >= tick) return { at, price: p.target, why: "alvo" };
-      p.stop = p.entry;
+      p.stop = p.safe;
       p.breakeven = null;
     }
   }
@@ -232,7 +237,7 @@ class BarPath implements Path {
       if (inside) continue;
       if ((best - p.target) * p.side >= tick) return { at: b.ts, price: p.target, why: "alvo" };
       if (p.breakeven !== null && (best - p.breakeven) * p.side >= 0) {
-        p.stop = p.entry;
+        p.stop = p.safe;
         p.breakeven = null;
       }
     }
@@ -249,10 +254,12 @@ function pathOf(day: Day): Path {
 
 const onTick = (x: number, tick: number) => Math.round(x / tick) * tick;
 
+const isZero = (target: Target) => target === "zero" || target === "zerocedo";
+
 /** How far the target is from the entry, in points. */
 function distanceTo(target: Target, o: Order, asset: Asset): number {
   if (target === "curto") return o.target.short;
-  if (target === "longo") return o.target.long;
+  if (target === "longo" || isZero(target)) return o.target.long;
   if (target === "surf") return Infinity;
   const { tick, point, fee } = COST[asset];
   return Math.ceil((Number(target.slice("lucro".length)) + 2 * fee) / point / tick - 1e-9) * tick;
@@ -275,12 +282,15 @@ function trail(p: Position, candles: C[], i: number, tick: number): void {
 }
 
 function open(f: Fill, o: Order, target: Target, asset: Asset, costX: number): Position {
-  const { tick } = COST[asset];
+  const { tick, point, fee } = COST[asset];
   const entry = f.price + o.side * ENTRY_TICKS * costX * tick;
   const stop = onTick(o.stop, tick);
+  const pays = isZero(target) ? (Math.ceil((2 * fee) / point / tick - 1e-9) + EXIT_TICKS) * tick : 0;
+  const room = pays + ROOM_TICKS * tick;
+  const moves = target === "longo" ? o.breakeven : target === "zero" ? Math.max((entry - stop) * o.side, room) : target === "zerocedo" ? room : null;
   return {
     side: o.side, at: f.at, entry, stop, target: onTick(entry + o.side * distanceTo(target, o, asset), tick),
-    breakeven: target === "longo" ? onTick(entry + o.side * o.breakeven, tick) : null,
+    breakeven: moves === null || (isZero(target) && moves >= distanceTo(target, o, asset)) ? null : onTick(entry + o.side * moves, tick), safe: entry + o.side * pays,
     trail: target === "surf" ? { risk: (entry - stop) * o.side, best: 0, moved: false } : null, k: f.k, inside: f.inside,
   };
 }
@@ -291,7 +301,7 @@ function close(day: Day, p: Position, leave: Leave, costX: number): Trade {
   if (leave.why === "stop") exit = p.side > 0 ? Math.min(exit, p.stop) : Math.max(exit, p.stop);
   if (leave.why !== "alvo") exit -= p.side * EXIT_TICKS * costX * tick;
   const points = (exit - p.entry) * p.side;
-  return { date: day.date, side: p.side, in: p.at, out: leave.at, entry: p.entry, exit, points, reais: points * point - 2 * fee * costX, why: leave.why === "stop" && p.trail?.moved ? "stop móvel" : leave.why };
+  return { date: day.date, side: p.side, in: p.at, out: leave.at, entry: p.entry, exit, points, reais: points * point - 2 * fee * costX, why: leave.why !== "stop" ? leave.why : p.trail?.moved ? "stop móvel" : p.stop === p.safe && p.safe !== p.entry ? "zero a zero" : "stop" };
 }
 
 const atMarket = (path: Path, t: number, why: Why): Leave => {
@@ -351,7 +361,7 @@ export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 
 function session(m: Method, day: Day, past: C[], target: Target, costX: number, run: Run): void {
   const { tick } = COST[day.asset];
   // The gains in reais are the owner's choice, and surf has no target to compare.
-  const gate = target === "curto" || target === "longo" ? COST_GATE * roundTrip(day.asset) : 0;
+  const gate = target === "curto" || target === "longo" || isZero(target) ? COST_GATE * roundTrip(day.asset) : 0;
   const surf = target === "surf";
   const path = pathOf(day);
   const step = m.start(past, tick);

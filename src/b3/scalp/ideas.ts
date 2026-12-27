@@ -1,4 +1,4 @@
-// Forty-one more short-term methods, from Brazilian and foreign traders. As in setups.ts, each is written for buying only and
+// Forty-two more short-term methods, from Brazilian and foreign traders. As in setups.ts, each is written for buying only and
 // selling is the same rule on the chart turned upside down. Where the author left a number out, the one here is our choice,
 // fixed before any test: docs/B3_SCALPER.md says so.
 import type { C } from "./candles.js";
@@ -324,4 +324,14 @@ const confluence = idea("confluencia", "Confluência de 4 famílias", (x) => {
   return before[n - 1] !== 1 && { level: null, stop: x.at().c - 1.5 * x.atr(), goal: v.regime === "lateral" ? x.mean(20) : undefined };
 });
 
-export const IDEAS: Method[] = [...PULLBACKS, ...REVERSALS, ...BREAKOUTS, confluence];
+/** From a video of the channel Arthur 777: made for the mini index, candles of one minute, 50 points against 200. */
+const crossing = idea("medias-5-10", "Médias de 5 e 10 contra o candle (Arthur 777)", (x) => {
+  const c = x.at();
+  if (x.clock - (c.end - c.ts) > 11.5 * 3_600_000) return null;
+  const over = x.mean(5) > x.mean(10) && x.mean(5, 1) <= x.mean(10, 1);
+  // The last candle closed over both, and this one came back to them: between the two, or under.
+  const back = x.at(1).c > x.mean(10, 1) && c.c <= x.mean(5);
+  return over && back && { level: c.h, stop: c.h - 40 * x.tick, goal: c.h + 10 * x.tick };
+}, { hold: Infinity });
+
+export const IDEAS: Method[] = [...PULLBACKS, ...REVERSALS, ...BREAKOUTS, confluence, crossing];

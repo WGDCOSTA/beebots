@@ -63,7 +63,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 56 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 57 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -71,6 +71,8 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 - **Alvo curto** e **alvo longo** são duas saídas do mesmo método. O longo ganha mais por acerto e acerta menos.
 - **Lucro curto** (só mini índice) sai assim que ganha R$ 5, 10, 20, 30 ou 50, já descontadas as taxas. O stop do método fica parado. Acerta
   mais vezes, mas uma perda apaga vários ganhos: olhe sempre o "Empata em".
+- **Zero a zero** busca o alvo longo e leva o stop para um ponto que já paga as taxas. Há dois momentos: **ao ganhar o valor do risco** ou **assim que fica
+  positivo**. O acerto sobe muito porque empatar conta como acerto, com R$ 0,50 de ganho. Isso não é lucro: olhe o Total.
 - **Surf** (só mini índice) não tem alvo. Quando o ganho iguala o risco inicial, o stop passa a seguir os 2 últimos candles, só a favor da
   operação. Acerta menos vezes e ganha mais quando acerta. Olhe a coluna **Sem as 3 melhores**: se ela for negativa, todo o lucro veio de
   poucas operações.
@@ -81,7 +83,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 1.680 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.394 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -152,7 +154,7 @@ antes do fim do pregão.
 | Faixa de abertura (Toby Crabel) | Rompimento dos primeiros 15 minutos |
 | Recuo na VWAP | Recuo a favor do preço médio do dia |
 
-### Os 41 acrescentados
+### Os 42 acrescentados
 
 A venda é sempre a mesma regra de cabeça para baixo.
 
@@ -179,6 +181,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 | Volta à VWAP em 2 desvios | Afastou-se 2 desvios do preço médio do dia e fechou de volta; alvo na VWAP |
 | Distância do fechamento de ontem (Gauss) | Andou meia amplitude média do dia contra o fechamento anterior |
 | Príncipe de Nova York (Rodrigo Cohen) | Estocástico em extremo e candle de volta; alvo 100, stop 250, na proporção do índice |
+| Médias de 5 e 10 contra o candle ([Arthur 777](https://www.youtube.com/watch?v=5k022RigBUQ)) | A média de 5 cruza a de 10 para cima no mesmo candle que volta e fecha nas médias; compra na máxima dele, alvo 50, stop 200, até o candle das 11h30. O autor usa 1 min no mini índice; 2 e 5 min, alvo longo e mini dólar são testes nossos |
 | DT Trap (Stormer) | Primeiro candle que perde a mínima de ontem |
 | Varrida da mínima de ontem (Raschke) | Perdeu a mínima de ontem e voltou, nos primeiros 90 min |
 | Rompimento falso (Al Brooks) | Rompeu uma faixa estreita e voltou em até 6 candles |

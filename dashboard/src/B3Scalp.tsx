@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { B3Diary } from "./B3Diary";
 import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
 
-type Way = "metodo" | "lucro" | "surf";
+type Way = "metodo" | "lucro" | "zero" | "surf";
 type Source = "negocios" | "candles";
 
 interface Row {
@@ -12,7 +12,7 @@ interface Row {
   name: string;
   asset: Asset;
   minutes: number;
-  /** "curto", "longo", "lucro10" (reais) or "surf". */
+  /** "curto", "longo", "lucro10" (reais), "zero", "zerocedo" or "surf". */
   target: string;
   stats: { trades: number; hit: number; breakEven: number; perTrade: number; total: number; factor: number; days: number };
   withoutBest: number;
@@ -61,15 +61,18 @@ const STATUS: Record<Row["status"], { icon: string; tone: string }> = {
 };
 const SOURCE: Record<Source, string> = { negocios: "Triagem, negócios da B3", candles: "Aprovação, 12 meses" };
 const FIRST = 30;
-const WAYS: Array<[Way, string]> = [["metodo", "Alvo do método"], ["lucro", "Lucro curto"], ["surf", "Surf"]];
+const WAYS: Array<[Way, string]> = [["metodo", "Alvo do método"], ["lucro", "Lucro curto"], ["zero", "Zero a zero"], ["surf", "Surf"]];
+const WAYS_WDO = WAYS.filter(([w]) => w === "metodo" || w === "zero");
+const WHEN: Array<[string, string]> = [["zero", "Ao ganhar o valor do risco"], ["zerocedo", "Assim que fica positivo"]];
 const PROFITS = ["5", "10", "20", "30", "50"].map((x): [string, string] => [`lucro${x}`, `R$ ${x}`]);
 const ABOUT: Record<Way, string> = {
   metodo: "Sai no alvo que o próprio método define.",
   lucro: "Sai assim que ganha o valor escolhido, já descontadas as taxas. O stop do método fica parado.",
+  zero: "Busca o alvo longo. No momento escolhido, o stop vai para o zero a zero, com as taxas pagas. O acerto sobe porque empatar conta como acerto: olhe o Total.",
   surf: "Sem alvo: quando o ganho iguala o risco inicial, o stop passa a seguir os 2 últimos candles e só anda a favor.",
 };
-const wayOf = (target: string): Way => (target === "surf" ? "surf" : target.startsWith("lucro") ? "lucro" : "metodo");
-const exitName = (target: string) => (target === "surf" ? "surf" : wayOf(target) === "lucro" ? `lucro de R$ ${target.slice(5)}` : `alvo ${target}`);
+const wayOf = (target: string): Way => (target === "surf" ? "surf" : target.startsWith("lucro") ? "lucro" : target.startsWith("zero") ? "zero" : "metodo");
+const exitName = (target: string) => (target === "surf" ? "surf" : target === "zero" ? "zero a zero ao ganhar o risco" : target === "zerocedo" ? "zero a zero assim que positivo" : wayOf(target) === "lucro" ? `lucro de R$ ${target.slice(5)}` : `alvo ${target}`);
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
@@ -87,6 +90,7 @@ export function B3Scalp({ id }: { id: string | null }) {
   const [asset, setAsset] = useState<Asset>("WIN");
   const [way, setWay] = useState<Way>("metodo");
   const [profit, setProfit] = useState("lucro10");
+  const [when, setWhen] = useState("zero");
   const [source, setSource] = useState<Source | null>(null);
   useEffect(() => {
     document.title = "Beebots B3 · Scalper";
@@ -98,6 +102,7 @@ export function B3Scalp({ id }: { id: string | null }) {
         <Login onDone={again} />
       </main>
     );
+  const shown = asset === "WDO" && way !== "zero" ? "metodo" : way;
   const reports = answer.kind === "ok" ? answer.data.reports : [];
   const row = reports.flatMap((r) => r.rows).find((r) => r.id === id);
   const report = id === null ? (reports.find((r) => r.source === source) ?? reports[reports.length - 1]) : reports.find((r) => r.rows.includes(row!));
@@ -131,14 +136,16 @@ export function B3Scalp({ id }: { id: string | null }) {
             <Choice label="Ativo" options={[["WIN", NAME.WIN], ["WDO", NAME.WDO]]} value={asset} onChange={setAsset} />
             {reports.length > 1 && <Choice label="Prova" options={reports.map((r) => [r.source, SOURCE[r.source]])} value={report.source} onChange={setSource} />}
           </div>
-          {asset === "WIN" && (
-            <div className="b3-choices">
-              <Choice label="Saída" options={WAYS} value={way} onChange={setWay} />
-              {way === "lucro" && <Choice label="Lucro por operação" options={PROFITS} value={profit} onChange={setProfit} />}
-            </div>
-          )}
-          <p className="b3-muted">{asset === "WIN" ? ABOUT[way] : "Lucro curto e Surf são testados só no mini índice: no mini dólar, o custo de cada operação passa da maioria desses ganhos."}</p>
-          <Ranking rows={report.rows.filter((r) => r.asset === asset && (asset === "WDO" || (way === "lucro" ? r.target === profit : wayOf(r.target) === way)))} source={report.source} asset={asset} surf={asset === "WIN" && way === "surf"} />
+          <div className="b3-choices">
+            <Choice label="Saída" options={asset === "WIN" ? WAYS : WAYS_WDO} value={shown} onChange={setWay} />
+            {shown === "lucro" && <Choice label="Lucro por operação" options={PROFITS} value={profit} onChange={setProfit} />}
+            {shown === "zero" && <Choice label="Quando mover o stop" options={WHEN} value={when} onChange={setWhen} />}
+          </div>
+          <p className="b3-muted">
+            {ABOUT[shown]}
+            {asset === "WDO" && " Lucro curto e Surf são testados só no mini índice: no mini dólar, o custo de cada operação passa da maioria desses ganhos."}
+          </p>
+          <Ranking rows={report.rows.filter((r) => r.asset === asset && (shown === "lucro" ? r.target === profit : shown === "zero" ? r.target === when : wayOf(r.target) === shown))} source={report.source} asset={asset} surf={shown === "surf"} />
         </>
       )}
       {answer.kind === "ok" && reports.length > 0 && id !== null && (row ? <Detail key={id} row={row} /> : <Missing />)}

@@ -24,8 +24,8 @@ function play(id: string, today: C[], past: C[] = YESTERDAY, busy: number[] = []
 const last = (id: string, rows: Row[], past?: C[]) => play(id, candles(rows), past).at(-1);
 
 describe("the list", () => {
-  it("has 41 methods", () => {
-    expect(IDEAS).toHaveLength(41);
+  it("has 42 methods", () => {
+    expect(IDEAS).toHaveLength(42);
   });
 });
 
@@ -135,6 +135,28 @@ describe("reversals", () => {
   it("gap: aims at yesterday's close", () => {
     expect(last("fecha-gap", [[9970, 9985, 9965, 9980]])).toMatchObject({ side: 1, level: null, stop: 9964, target: { short: 20, long: 32 } });
     expect(last("fecha-gap", [[9900, 9915, 9895, 9910]])).toBeFalsy(); // 1%: too wide
+  });
+});
+
+describe("averages of 5 and 10 against the candle", () => {
+  // Yesterday closed at 10000. Falls, jumps over both averages, and closes back under the one of 5 as it crosses the one of 10.
+  const rows: Row[] = [...climb(10, 9999, -1), [9990, 10010, 9989, 10008], [10008, 10009, 9990, 9995]];
+  const early = (r: Row[], from = TODAY) => play("medias-5-10", candles(r, from, 1)).at(-1);
+  it("buys at the high of the candle that closes into the averages as they cross", () => {
+    expect(early(rows)).toMatchObject({ side: 1, level: 10009, stop: 10009 - 40, target: { short: 10 }, candles: 1 });
+  });
+  it("sells at the low, the other way round", () => {
+    expect(early(rows.map(([o, h, l, c]): Row => [20000 - o, 20000 - l, 20000 - h, 20000 - c]))).toMatchObject({ side: -1, level: 9991, stop: 9991 + 40, target: { short: 10 } });
+  });
+  it("wants the last close over both averages, this one not over them, and the crossing", () => {
+    expect(early([...rows.slice(0, -1), [10008, 10012, 9990, 10010]])).toBeFalsy();
+    expect(early([...rows.slice(0, -2), [9990, 9992, 9989, 9990], [9990, 9994, 9989, 9993]])).toBeFalsy();
+    expect(early([...rows.slice(0, -1), [10008, 10009, 9970, 9971]])).toBeFalsy(); // so low that the averages do not cross
+  });
+  it("only until the 11:30 candle", () => {
+    const from = (start: string) => b3Time("2026-12-22", start);
+    expect(early(rows, from("11:19"))).toBeTruthy(); // signal in the 11:30 candle
+    expect(early(rows, from("11:20"))).toBeFalsy();
   });
 });
 

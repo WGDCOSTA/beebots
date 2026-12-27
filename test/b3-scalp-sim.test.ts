@@ -199,6 +199,35 @@ describe("scalp simulator", () => {
     expect(small.skippedCost).toBe(0);
   });
 
+  describe("zero to zero", () => {
+    // Entry at 100010 with the stop at 99900: the risk is 110 points.
+    it("once the gain equals the risk, the stop goes where the fees are paid too", () => {
+      const [t] = run(day([[0, 100000], [70, 100120], [80, 100020], [90, 99900]]), { 0: buy() }, "zero").trades;
+      expect(t).toMatchObject({ why: "zero a zero", exit: 100015, points: 5 });
+      expect(t!.reais).toBeCloseTo(0.5);
+      expect(run(day([[0, 100000], [70, 100115], [80, 99900]]), { 0: buy() }, "zero").trades[0]).toMatchObject({ why: "stop", exit: 99895 });
+    });
+    it("or as soon as the gain leaves room for it", () => {
+      expect(run(day([[0, 100000], [70, 100030], [80, 100020], [90, 99900]]), { 0: buy() }, "zerocedo").trades[0]).toMatchObject({ why: "zero a zero", exit: 100015 });
+      expect(run(day([[0, 100000], [70, 100025], [80, 99900]]), { 0: buy() }, "zerocedo").trades[0]).toMatchObject({ why: "stop", exit: 99895 });
+    });
+    it("goes on to the long target, and mirrors for a sale", () => {
+      expect(run(day([[0, 100000], [70, 100120], [80, 100030], [90, 100215]]), { 0: buy() }, "zero").trades[0]).toMatchObject({ why: "alvo", points: 200 });
+      expect(run(day([[0, 100000], [70, 99970], [80, 99980], [90, 100100]]), { 0: buy({ side: -1, stop: 100100 }) }, "zerocedo").trades[0]).toMatchObject({ why: "zero a zero", exit: 99985, points: 5 });
+    });
+    it("a gap through the new stop still loses", () => {
+      expect(run(day([[0, 100000], [70, 100120], [80, 99950]]), { 0: buy() }, "zero").trades[0]!.exit).toBe(99945);
+    });
+    it("in the mini dollar, two ticks pay the way out", () => {
+      const d = fromTicks({ symbol: "WDOF27", date: DATE, ts: Float64Array.from([0, 70, 80], (s) => at("10:00", s)), price: Float64Array.from([5500, 5510, 5490]), vol: Float64Array.from([1, 1, 1]) }, "WDO", 1);
+      expect(run(d, { 0: buy({ stop: 5493, target: { short: 20, long: 40 } }) }, "zero").trades[0]!.why).toBe("zero a zero");
+    });
+    it("with one-minute bars too, and a target under twice the cost is skipped", () => {
+      expect(run(bars([[100000, 100000, 100000, 100000], [100000, 100130, 100000, 100125], [100125, 100125, 99990, 99990]]), { 0: buy() }, "zero").trades[0]).toMatchObject({ why: "zero a zero", exit: 100015 });
+      expect(run(day([[0, 100000], [70, 100120]]), { 0: buy({ target: { short: 10, long: 30 } }) }, "zero").skippedCost).toBe(1);
+    });
+  });
+
   /** Entry at 100010 with the stop at 99900: the risk is 110 points, so the stop follows from 100120 on. */
   const ride: Array<[number, number]> = [[0, 100000], [70, 100100], [130, 100090], [190, 100150], [220, 100140], [250, 100200], [260, 100160]];
   it("surf: the stop follows the last two candles once the gain equals the risk", () => {

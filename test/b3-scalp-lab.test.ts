@@ -106,17 +106,17 @@ const TO = "2026-12-18";
 const deps = (store: ScalpStore, c: Candles = candles(FROM, TO)) => ({ store, candles: c, log: quiet, now: NOW, methods: METHODS, targets: TWO });
 
 describe("screening with real trades", () => {
-  it("runs 1,680 combinations, and counts each attempt once", () => {
+  it("runs 2,394 combinations, and counts each attempt once", () => {
     const store = new ScalpStore(":memory:");
     const r = screenAll({ dir, store, log: quiet, now: NOW });
-    expect(r.rows).toHaveLength(1680);
-    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 1680 });
-    expect(new Set(r.rows.map((x) => x.id)).size).toBe(1680);
+    expect(r.rows).toHaveLength(2394);
+    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 2394 });
+    expect(new Set(r.rows.map((x) => x.id)).size).toBe(2394);
     expect(r.rows.every((x) => x.status === "Poucos dados")).toBe(true); // three sessions prove nothing
     expect(store.report("negocios")).toEqual(r);
     // Short profit and surf are for the mini index only.
-    expect(new Set(r.rows.filter((x) => x.asset === "WDO").map((x) => x.target))).toEqual(new Set(["curto", "longo"]));
-    expect(new Set(r.rows.filter((x) => x.asset === "WIN").map((x) => x.target)).size).toBe(8);
+    expect(new Set(r.rows.filter((x) => x.asset === "WDO").map((x) => x.target))).toEqual(new Set(["curto", "longo", "zero", "zerocedo"]));
+    expect(new Set(r.rows.filter((x) => x.asset === "WIN").map((x) => x.target)).size).toBe(10);
     for (const x of r.rows) {
       const best = store.detail(x.id)!.trades.map((t) => t.reais).sort((a, b) => b - a).slice(0, 3);
       expect(x.withoutBest).toBeCloseTo(x.stats.total - best.reduce((a, b) => a + b, 0));
@@ -127,7 +127,7 @@ describe("screening with real trades", () => {
     expect(d.days.map((x) => x.date)).toEqual(SCREENED);
     expect(d.days.reduce((a, x) => a + x.reais, 0)).toBeCloseTo(traded.stats.total);
     expect(d.hours.reduce((a, x) => a + x.trades, 0)).toBe(traded.stats.trades);
-    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(1680); // the same ones again
+    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(2394); // the same ones again
   });
 
   it("draws trades to check on the chart, with times in Brasilia", () => {

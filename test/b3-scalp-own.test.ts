@@ -29,8 +29,8 @@ function play(id: string, rows: Row[], before: C[], from = "09:00"): Order | nul
 describe("methods made here", () => {
   it("are six, known to come from the old years, and held until their stop, target or the close", () => {
     expect(OWN).toHaveLength(6);
-    expect(METHODS).toHaveLength(56);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(56);
+    expect(METHODS).toHaveLength(57);
+    expect(new Set(METHODS.map((m) => m.id)).size).toBe(57);
     expect(OWN.every((m) => m.fromOld && m.hold === Infinity)).toBe(true);
     expect(METHODS.filter((m) => m.fromOld)).toHaveLength(6);
   });
