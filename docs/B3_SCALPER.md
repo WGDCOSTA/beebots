@@ -412,6 +412,26 @@ amplitude com os dias que houver são adaptações: temos um mês de dados. As r
 **Fimathe:** Marcelo Ferreira não publica as regras completas de graça. Usamos versões de terceiros, então o resultado **não** avalia o
 curso dele. As fontes, e o que foi decisão nossa, estão no [projeto](superpowers/specs/2026-12-27-b3-scalper-design.md).
 
+## Estratégias de fundos: o que testamos
+
+A pedido do dono, em 27/12/2026. **Nenhuma passou, e nenhuma regra mudou.** Critérios escritos antes de ver os resultados; valores com 1 contrato e custos, salvo aviso.
+"Passar" era lucrar em todos os períodos, também com o dobro do custo.
+
+| Ideia | O que fizemos | Resultado |
+|---|---|---|
+| Par mini índice × mini dólar | 486 versões em 5 min: razão fixa, mínimos quadrados e Kalman; apostando na volta e na continuação. Escolha em 43 pregões de 2020, conferência em dezembro de 2026 | 22 passaram em 2020. Com o dólar de outro dia, embaralhado, passaram de 26 a 40: a relação não ajudou. Das 5 melhores, 4 perderam em dezembro |
+| Um avisa o outro | Correlação de um com o passo seguinte do outro, em 10 s, 1 min e 5 min, 16 pregões | Andam juntos na direção contrária (−0,44 a −0,55), mas quase ao mesmo tempo. O que sobra é menor que o custo |
+| Desequilíbrio de agressão | Quem agrediu contra o preço. O livro de ofertas não temos | Explica até 81% do minuto atual e cerca de 0,2% do seguinte. Seguir os 5% mais fortes não paga o custo |
+| Formador de mercado | Ordens dos dois lados, até 5 contratos; no pior caso só executa se o preço atravessa | Perto do preço perde todo dia. A 100 e 150 pontos, trocando a cada 1 s, dezembro deu de R$ 364 a R$ 632 por dia, mas o ganho some ao trocar a cada 15 s. Nos anos antigos, em candles de 1 min, a versão equivalente (5% e 10% da amplitude) perdeu ou empatou, com dias de até −R$ 12.455 |
+| Tendência longa | Sentido dos últimos 1, 5, 21, 63, 126 e 252 pregões, uma operação por dia | Nenhuma lucrou em todos os períodos |
+| Primeira meia hora prevê a última | Todos os dias, só agitados e só calmos | Perdeu no dólar em todos os períodos; no índice, zero ou perda |
+| Calendário | Contra o mês nos 3 últimos pregões; semana do vencimento de opções | Fim de mês no índice: +R$ 16.245 de 2004 a 2014, −R$ 318 de 2021 a 2023. Vencimento: não passou |
+| Regime de volatilidade | Seguir ou contrariar 30 min; e as nossas regras em dia calmo e agitado | As regras simples perdem nos dois. Nas nossas, nenhuma diferença se repetiu com força nas duas metades do período |
+| Tamanho por volatilidade | Menos contratos em semana agitada, com a mesma exposição média | Não melhorou de forma geral o ganho por queda: mini índice do time caiu de 8,4 para 7,1; dólar do time foi de 5,0 para 5,5. Fica o tamanho pelo stop |
+
+Não testamos o que nossos dados não alcançam: livro de ofertas, juros (DI), cupom cambial, opções, títulos americanos, fusões e rebalanceamento de índice.
+A única ideia para rever é a do formador de mercado com ordens distantes: precisa de mais pregões negócio a negócio, que o `diario` guarda toda noite.
+
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
