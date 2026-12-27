@@ -213,6 +213,22 @@ function vaultPeriod(store: ScalpStore): Period {
   return { from: months(screened, VAULT_MONTHS), to: move(screened, -1) };
 }
 
+/** Whether the minutes that the approval and the vault need are here, in plain text. It only counts them. */
+export function historyCheck(d: { store: ScalpStore; candles: Candles }): { ok: boolean; lines: string[] } {
+  const { from: vaultFrom, to } = vaultPeriod(d.store);
+  const from = months(vaultFrom, TRAIN_MONTHS);
+  const checks = ASSETS.map((asset) => {
+    const have = d.candles.dates(asset).filter((x) => x.date <= to);
+    if (!have.length) return { ok: false, line: `■ ${asset}: nenhum candle antigo guardado. Baixe o histórico com o leitor.` };
+    try {
+      return { ok: true, line: `● ${asset}: completo, ${sessions(d.candles, asset, { from, to }).length} pregões.` };
+    } catch (err) {
+      return { ok: false, line: `■ ${asset}: ${(err as Error).message}` };
+    }
+  });
+  return { ok: checks.every((c) => c.ok), lines: [`São precisos os candles de 1 minuto de ${br(from)} a ${br(to)}.`, ...checks.map((c) => c.line)] };
+}
+
 export function approveAll(d: ApproveDeps): ScalpReport {
   const vault = vaultPeriod(d.store);
   const train: Period = { from: months(vault.from, TRAIN_MONTHS), to: move(vault.from, -1) };

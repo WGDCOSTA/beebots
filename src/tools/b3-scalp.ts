@@ -6,7 +6,7 @@ import { loadB3Config } from "../b3/config.js";
 import { DiaryStore } from "../b3/scalp/diary-store.js";
 import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
-import { approveAll, checklist, fromStore, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
+import { approveAll, checklist, fromStore, historyCheck, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
 import { collectOld } from "../b3/scalp/old.js";
 import { ScalpStore } from "../b3/scalp/store.js";
 import { B3Store } from "../b3/store.js";
@@ -19,6 +19,7 @@ const HELP = `Uso:
   pnpm b3:scalp antigos                  guarda candles de 2017 a 2023, para reprovar o que perdeu nesses anos (uma vez só)
   pnpm b3:scalp testar                   testa os métodos com esses negócios; só reprova ou marca como promissor
   pnpm b3:scalp sortear                  grava 5 operações em data/b3/scalp-conferencia.csv, para conferir no Profit
+  pnpm b3:scalp historico                confere se os 12 meses de candles do leitor estão completos
   pnpm b3:scalp aprovar                  testa com 12 meses de candles do leitor; o cofre fica de fora
   pnpm b3:scalp cofre <método> <ativo>   prova final; só pode ser feita uma vez por método e ativo`;
 
@@ -87,6 +88,12 @@ async function main(): Promise<number> {
         writeFileSync(path, checklist(store, 5));
         log(`Gravado em ${path}. Procure cada horário no gráfico do Profit. O preço de entrada já inclui 2 variações contra, e o de saída, 1 (menos no alvo).`);
         return 0;
+      }
+      case "historico": {
+        const { ok, lines } = historyCheck({ store, candles: candles() });
+        for (const line of lines) log(line);
+        log(ok ? "Tudo pronto. Agora rode: pnpm b3:scalp aprovar" : "Ainda não dá para aprovar. Veja docs/B3_HISTORICO.md.");
+        return ok ? 0 : 1;
       }
       case "aprovar":
         table(approveAll({ store, log, now, candles: candles() }));

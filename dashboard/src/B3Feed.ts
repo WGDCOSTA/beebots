@@ -27,7 +27,7 @@ export interface B3Snapshot {
   trusted: boolean;
   warnings: string[];
   signals: Signals;
-  agent: AgentView;
+  team: TeamView;
 }
 
 export interface SignalView {
@@ -57,19 +57,46 @@ export interface RuleView {
   waiting: string;
   signal: SignalView | null;
 }
-export interface AgentView {
-  assets: Array<{ asset: Asset; position: { method: string; name: string; side: 1 | -1; entry: number; signalAt: number } | null; reais: number; trades: number; stopped: string | null }>;
+interface Account {
   balance: number;
   trades: number;
   wins: number;
   fall: number;
+}
+export interface TradeView {
+  date: string;
+  signalAt: number;
+  side: 1 | -1;
+  contracts: number;
+  entry: number | null;
+  skipped: string | null;
+  example: boolean;
+  result: { at: number; price: number; why: string; points: number; gross: number; reais: number } | null;
+}
+export interface BeeView {
+  method: string;
+  name: string;
+  asset: Asset;
+  training: boolean;
+  position: { side: 1 | -1; entry: number; stop: number; contracts: number; signalAt: number } | null;
+  today: { reais: number; trades: number };
+  stopped: string | null;
+  retired: { date: string; fall: number } | null;
+  account: Account;
+  rehearsal: Account;
+  last: TradeView[];
+}
+export interface TeamView extends Account {
+  bees: BeeView[];
+  today: number;
+  room: number;
   sessions: number;
   best: number;
   worst: number;
   goal: number;
   reached: number;
-  retired: Array<{ method: string; name: string; date: string; fall: number }>;
-  last: Array<{ asset: Asset; name: string; date: string; signalAt: number; side: 1 | -1; skipped: string | null; result: SignalView["result"]; example: boolean }>;
+  rehearsal: Account;
+  limits: { contracts: number; risk: number; day: number; stops: number };
   from: string;
   error: string | null;
 }

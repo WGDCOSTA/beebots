@@ -13,7 +13,7 @@ import "./styles.css";
 import "./panels.css";
 import { applyProfile, type Profile } from "./types";
 
-/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 Brazilian market data and #/b3/diario its daily strategy lab (served by its own engine). */
+/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 the Brazilian market's team of agents and #/b3/diario its daily strategy lab (served by its own engine). */
 const readRoute = () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
 
 function Routes() {
@@ -40,6 +40,8 @@ async function boot() {
     try {
       const r = await fetch("/profile", { cache: "no-store" });
       if (r.ok) profile = (await r.json()) as Profile;
+      // The B3 engine, opened without its address: its own first page.
+      else if (!readRoute() && (await fetch("/b3/health")).ok) history.replaceState(null, "", "#/b3");
     } catch {
       /* engine not up yet: show the defaults, the feed reconnects on its own */
     }

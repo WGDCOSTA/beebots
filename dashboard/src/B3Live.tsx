@@ -1,7 +1,6 @@
 // The live signals, on top of #/b3/scalper. A direction is shown only with a live quote, and an invitation only while the
-// signal is fresh. It is a simulation of one contract: the page has no way to send an order.
+// signal is fresh. It is a simulation: the page has no way to send an order.
 import { useEffect, useRef, useState } from "react";
-import { B3Agent } from "./B3Agent";
 import { useFeed, type RuleView, type Signals, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 import { playOrder, unlockAudio } from "./sound";
@@ -52,7 +51,6 @@ export function B3Live() {
       )}
       {live && <Board s={live.signals} now={live.now} records={records} />}
       <Check />
-      {live && <B3Agent a={live.agent} signals={live.signals} />}
     </section>
   );
 }
@@ -145,7 +143,7 @@ function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: nu
       </dl>
       {x.invite && x.size && (
         <p>
-          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. A simulação usa 1.
+          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. As contas deste cartão são de 1; na página Início, cada agente usa até 5.
         </p>
       )}
       <p>Por quê: {x.why}</p>

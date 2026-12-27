@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
-import { approveAll, checklist, fromStore, openVault, screenAll, type Candles } from "../src/b3/scalp/lab.js";
+import { approveAll, checklist, fromStore, historyCheck, openVault, screenAll, type Candles } from "../src/b3/scalp/lab.js";
 import { B3Store } from "../src/b3/store.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { pack } from "../src/b3/scalp/trades.js";
@@ -203,6 +203,16 @@ describe("approval with a year of candles", () => {
   it("refuses less than 12 months, and before a screening", () => {
     expect(() => approveAll(deps(ready(), candles("2026-06-01", TO)))).toThrow(/12 meses.*01\/06\/2026/);
     expect(() => approveAll(deps(new ScalpStore(":memory:")))).toThrow(/b3:scalp testar/);
+  });
+
+  it("says whether the 12 months are complete, without fixing the vault", () => {
+    const store = ready();
+    const good = historyCheck({ store, candles: candles(FROM, TO) });
+    expect(good).toMatchObject({ ok: true, lines: [expect.stringMatching(/21\/12\/2025 a 20\/12\/2026/), expect.stringMatching(/● WIN: completo, \d+ pregões/), expect.stringMatching(/● WDO/)] });
+    expect(historyCheck({ store, candles: candles("2026-06-01", TO) })).toMatchObject({ ok: false, lines: [expect.anything(), expect.stringMatching(/■ WIN: Faltam candles/), expect.anything()] });
+    const none = historyCheck({ store, candles: { dates: () => [], bars: () => [] } });
+    expect(none.lines[1]).toMatch(/nenhum candle/);
+    expect(store.vaultPeriod()).toBeNull();
   });
 
   it("tells the good from the bad", () => {

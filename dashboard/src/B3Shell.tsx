@@ -38,7 +38,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "inicio" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -47,14 +47,17 @@ export function Head({ tab, onLeft, children }: { tab: "dados" | "diario" | "sca
     <header className="b3-head">
       <h1>Beebots B3</h1>
       <nav className="b3-tabs" aria-label="Telas">
-        <a href="#/b3" aria-current={tab === "dados" ? "page" : undefined}>
-          Dados
+        <a href="#/b3" aria-current={tab === "inicio" ? "page" : undefined}>
+          Início
         </a>
         <a href="#/b3/diario" aria-current={tab === "diario" ? "page" : undefined}>
           Diário
         </a>
         <a href="#/b3/scalper" aria-current={tab === "scalper" ? "page" : undefined}>
           Scalper
+        </a>
+        <a href="#/b3/dados" aria-current={tab === "dados" ? "page" : undefined}>
+          Dados
         </a>
       </nav>
       {children}

@@ -15,7 +15,7 @@ import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
-import { Agent } from "../src/b3/scalp/agent.js";
+import { Team } from "../src/b3/scalp/team.js";
 import { startB3Server } from "../src/b3/server.js";
 import { B3Store } from "../src/b3/store.js";
 import { WarningWatch } from "../src/b3/watch.js";
@@ -69,7 +69,7 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, agent: new Agent({ live, days: () => [], now: clock, log: () => {} }), live, now: clock });
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], now: clock, log: () => {} }), live, now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -263,7 +263,8 @@ describe("B3 server", () => {
       const s = await session();
       const snap = JSON.parse((await call("GET", "/b3/snapshot", s)).body);
       expect(snap.signals.rules).toHaveLength(11);
-      expect(snap.agent).toMatchObject({ balance: 0, trades: 0, error: null, assets: [{ asset: "WIN", position: null }, { asset: "WDO", position: null }] });
+      expect(snap.team).toMatchObject({ balance: 0, trades: 0, today: 0, room: 2000, error: null });
+      expect(snap.team.bees).toHaveLength(11);
       expect(snap.signals.assets.map((a: { asset: string }) => a.asset)).toEqual(["WIN", "WDO"]);
       expect(JSON.parse((await call("GET", "/b3/scalp/conferencia", s)).body)).toEqual({ empty: true });
       expect((await call("GET", "/b3/scalp/conferencia")).status).toBe(401);

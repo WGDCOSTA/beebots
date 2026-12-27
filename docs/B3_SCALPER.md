@@ -19,19 +19,19 @@ O `baixar` pode levar meia hora ou mais: a B3 recusa pedidos rápidos, então el
 novo; o que já veio está guardado. O `antigos` leva menos de um minuto e só precisa
 rodar uma vez. O `testar` leva cerca de 10 minutos.
 
-## O agente com 1 contrato fictício
+## O time de agentes
 
-Fica logo abaixo dos sinais ao vivo e começa sozinho quando o programa abre. **É simulação: não envia ordens.**
+Fica na página **Início** e começa sozinho quando o programa abre. **É dinheiro fictício: nenhuma ordem é enviada.**
 
-- Segue as **seis regras** principais, com uma posição por ativo. As cinco em observação ficam de fora.
-- Só entra em sinal visto na hora. Sinal atrasado, ou com posição já aberta no ativo, é anotado como "não entrou", com o motivo.
-- **Para no dia**, em cada ativo, ao perder R$ 500, depois de 3 stops seguidos ou de 20 operações.
-- **Larga para sempre** a regra que cair mais que o limite dela. A conta usa os números do `diario` da noite; sem eles, os da tela.
+- São **onze abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; cinco estão **em treino**, e o dinheiro delas não entra na conta do time.
+- Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
+- O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
+- Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
+- Só entra em sinal visto na hora. Quando não entra, anota o motivo.
 - O saldo começa em **04/01/2027**. Antes disso, as operações aparecem como **ensaio**.
-- Se o programa fechar com posição aberta, ao voltar ele refaz a saída com os candles de 1 minuto.
 
-**Sobre a meta de R$ 500 a R$ 2.000 por dia:** nos anos antigos, com 1 contrato, as seis regras renderam em média cerca de R$ 50 por dia. A tela conta quantos
-dias chegam a R$ 500, para a distância até a meta ficar visível.
+**Sobre a meta de R$ 500 a R$ 2.000 por dia:** nos anos antigos, com esses limites, o time rendeu em média cerca de R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu.
+Só os dias novos dirão se funciona.
 
 ## Toda noite: não pule
 
@@ -174,7 +174,7 @@ pnpm b3:scalp aprovar
 ```
 
 São usados os 12 meses anteriores ao primeiro dia da triagem. Por isso é preciso baixar também o histórico antigo, como explica
-[B3_FASE1.md](B3_FASE1.md#baixe-o-histórico): só deixar o programa ligado não basta. Ainda não sabemos se a Clear fornece candles tão
+[B3_HISTORICO.md](B3_HISTORICO.md): só deixar o programa ligado não basta. Ainda não sabemos se a Clear fornece candles tão
 antigos; se faltar, o comando avisa quais. Quando um contrato vencido não vier, é usada a série contínua do MT5 (`WIN$N`, `WDO$N`).
 
 Três meses ficam escondidos e não entram em nenhum resultado: é o **cofre**. Quem passar em tudo pode fazer a prova final, por exemplo:

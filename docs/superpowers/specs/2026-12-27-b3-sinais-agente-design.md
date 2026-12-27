@@ -188,6 +188,24 @@ Aumentar contratos fica fora do escopo até haver prova em dias novos. Em 13 pre
 - A aposentadoria é avaliada uma vez por dia, antes da primeira decisão, e só com pregões a partir de 04/01/2027.
 - Operação sem dados do fim não entra no saldo.
 
+### Mudança do dono: vários agentes e até 5 contratos
+O dono pediu, em 27/12/2026, várias operações por pregão, até 5 contratos e uma página inicial com avatares. Isto substitui a posição única por ativo, o contrato único e os limites por ativo descritos acima:
+- Um agente por regra, com conta e posição próprias: seis no time e as cinco em observação em treino, fora da conta.
+- Contratos = R$ 500 / risco até o stop, arredondado para baixo, de 1 a 5. Depois, só os que cabem no que resta do limite do dia.
+- Limite de R$ 2.000 por dia para o time inteiro, contando as posições abertas no stop. Lucro do dia não aumenta esse limite. O treino tem um limite igual, separado.
+- 3 stops seguidos param só aquele agente. O limite de 20 operações saiu, porque o risco já limita.
+
+Medido em 4.000 dias sorteados dos anos antigos, um dia de WIN com um de WDO, porque os períodos não coincidem:
+
+| Seis agentes | Média por dia | Dias de R$ 500 ou mais | Pior dia | Queda comum em 1 ano | Queda nos 5% piores casos |
+|---|---|---|---|---|---|
+| Sempre 1 contrato | R$ 77 | 9% | −R$ 1.147 | R$ 1.900 | R$ 3.400 |
+| Risco de R$ 300, limite de R$ 2.000 | R$ 136 | 21% | −R$ 1.805 | R$ 3.100 | R$ 5.300 |
+| Risco de R$ 500, limite de R$ 1.000 | R$ 149 | 27% | −R$ 998 | R$ 4.700 | R$ 8.300 |
+| **Risco de R$ 500, limite de R$ 2.000** | **R$ 189** | **29%** | **−R$ 1.991** | **R$ 5.000** | **R$ 8.700** |
+
+São cerca de 2,3 operações por dia, com 3,4 contratos em média. As regras nasceram nesses mesmos anos, então os números são otimistas. Em 13 pregões de dezembro de 2026, repetidos ao vivo: 25 operações, −R$ 1.378.
+
 ## 6. Como ele aprende
 
 ```

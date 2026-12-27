@@ -1,8 +1,9 @@
-// #/b3: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
+// The pages of #/b3, and #/b3/dados: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
 import { useEffect, useState } from "react";
 import { B3Daily } from "./B3Daily";
 import { useFeed, type AssetState, type AssetView } from "./B3Feed";
+import { B3Home } from "./B3Home";
 import { B3Scalp } from "./B3Scalp";
 import { Head, Login } from "./B3Shell";
 import "./b3.css";
@@ -61,7 +62,7 @@ function Row({ a, now }: { a: AssetView; now: number }) {
 
 const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
 
-/** #/b3 shows the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
+/** #/b3 shows the team; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
 export function B3Page() {
   const [tab, setTab] = useState(readTab);
   useEffect(() => {
@@ -73,7 +74,7 @@ export function B3Page() {
   const chosen = item ? decode(item) : null;
   if (name === "diario") return <B3Daily family={chosen} />;
   if (name === "scalper") return <B3Scalp id={chosen} />;
-  return <LiveData />;
+  return name === "dados" ? <LiveData /> : <B3Home />;
 }
 
 function decode(s: string): string {

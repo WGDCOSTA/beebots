@@ -3,7 +3,7 @@
 Para usar a ProfitDLL em vez do MetaTrader 5, leia também [B3_PROFITDLL.md](B3_PROFITDLL.md). O teste de estratégias com dados diários está em [B3_DIARIO.md](B3_DIARIO.md), e o de operações curtas em [B3_SCALPER.md](B3_SCALPER.md).
 
 Esta etapa traz as cotações de WIN, WDO, PETR4, VALE3, ITUB4, BBDC4 e BBAS3 do MetaTrader 5 para uma tela privada no seu
-computador, e guarda os candles de 1 minuto. **Ainda não há sinais nem agentes. Nada aqui envia ordens.**
+computador, e guarda os candles de 1 minuto. Os sinais e os agentes de dinheiro fictício estão em [B3_SCALPER.md](B3_SCALPER.md). **Nada aqui envia ordens.**
 
 ## O que você precisa
 - Um computador com Windows, ligado das 8h45 às 18h45 nos dias de pregão.
@@ -35,7 +35,7 @@ Ele avisa se faltar algum programa, pede uma senha para a tela (**use uma difere
 
 ## Use no dia a dia
 1. Abra o MT5 e confira o login.
-2. Abra o atalho **Beebots B3**. Surgem duas janelas minimizadas (motor e leitor) e a tela no navegador.
+2. Abra o atalho **Beebots B3**. Surgem duas janelas minimizadas (motor e leitor) e a tela no navegador. As cotações ficam na aba **Dados**.
 3. Para desligar, feche as duas janelas.
 
 Se algo parar, abra o atalho de novo: ele só religa o que não estiver funcionando.
@@ -63,6 +63,8 @@ Se houver mais de um MetaTrader instalado e o leitor abrir o errado, crie no Win
 caminho do `terminal64.exe` da Clear.
 
 ## Baixe o histórico
+Para os 12 meses que a aprovação pede, siga o passo a passo de [B3_HISTORICO.md](B3_HISTORICO.md). O resumo:
+
 Faça à noite ou no fim de semana, com o atalho e o MT5 abertos. Das 8h45 às 18h45 dos dias úteis ele se recusa, para não atrapalhar os
 dados ao vivo. No PowerShell:
 

@@ -1,5 +1,5 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
-// It also shows the signals of the frozen rules, and an agent that follows them with one made-up contract. It cannot trade: there is no order code here or in the reader.
+// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. It cannot trade: there is no order code here or in the reader.
 import { join } from "node:path";
 import { Alerts } from "../alerts.js";
 import { log } from "../log.js";
@@ -9,10 +9,10 @@ import { phaseAt } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
-import { Agent } from "./scalp/agent.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
+import { Team } from "./scalp/team.js";
 import { startB3Server } from "./server.js";
 import { B3Store } from "./store.js";
 import { ASSETS } from "./types.js";
@@ -48,8 +48,8 @@ function main(): void {
       diary.close();
     }
   };
-  const agent = new Agent({ live, days: nights, log: (s) => log.warn(redactString(s)) });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, agent, live });
+  const team = new Team({ live, days: nights, log: (s) => log.warn(redactString(s)) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, live });
   server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();

@@ -15,8 +15,8 @@ import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { diaryReport } from "./scalp/diary.js";
-import type { Agent } from "./scalp/agent.js";
 import type { LiveStore } from "./scalp/live-store.js";
+import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
 import type { Ingest } from "./ingest.js";
@@ -44,7 +44,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; agent: Agent; live: LiveStore; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; live: LiveStore; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -60,11 +60,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   };
   const isReader = (req: IncomingMessage) => sameSecret(req.headers.authorization ?? "", `Bearer ${d.auth.ingestToken}`);
 
-  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view(), agent: d.agent.view() });
-  /** The agent acts on what the signals have just found. */
+  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view(), team: d.team.view() });
+  /** The bees act on what the signals have just found. */
   const act = () => {
     const news = d.signals.tick();
-    return d.agent.tick() || news;
+    return d.team.tick() || news;
   };
 
   const server = http.createServer((req, res) => {

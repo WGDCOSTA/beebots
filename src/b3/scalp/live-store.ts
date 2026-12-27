@@ -29,8 +29,8 @@ export type Result = Omit<Exit, "why"> & {
   /** Worked out, wholly or in part, from one-minute candles. */
   estimated: boolean;
 };
-/** What the agent did with a signal of its rules. */
-export type Decision = Key & { at: number; taken: boolean; why: string | null };
+/** What a bee did with a signal of its rule. No contracts when it did not go in. */
+export type Decision = Key & { at: number; taken: boolean; why: string | null; contracts: number };
 export interface Retired {
   method: string;
   date: string;
@@ -90,12 +90,13 @@ export class LiveStore {
   }
 
   /** False when it was already decided: the first one stays. */
-  decide(s: Key, { at, taken, why }: Omit<Decision, keyof Key>): boolean {
-    return this.put("agent_decisions", s, { asset: s.asset, date: s.date, method: s.method, signalAt: s.signalAt, at, taken, why });
+  decide(s: Key, { at, taken, why, contracts }: Omit<Decision, keyof Key>): boolean {
+    return this.put("agent_decisions", s, { asset: s.asset, date: s.date, method: s.method, signalAt: s.signalAt, at, taken, why, contracts });
   }
   decisions(): Decision[] {
     const rows = this.db.prepare("SELECT body FROM agent_decisions WHERE version = ? ORDER BY signal_at, rowid").all(V) as Array<{ body: string }>;
-    return rows.map((r) => JSON.parse(r.body) as Decision);
+    // The first ones were of one contract and did not say it.
+    return rows.map((r) => ({ contracts: 1, ...(JSON.parse(r.body) as Omit<Decision, "contracts">) }));
   }
   retire(method: string, date: string, fall: number): void {
     this.db.prepare("INSERT OR IGNORE INTO agent_retired VALUES (?, ?, ?, ?)").run(V, method, date, fall);
