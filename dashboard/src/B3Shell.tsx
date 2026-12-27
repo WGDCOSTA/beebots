@@ -111,3 +111,23 @@ export const Num = ({ label, children }: { label: string; children: ReactNode })
     {children}
   </td>
 );
+
+export type Asset = "WIN" | "WDO";
+export const NAME: Record<Asset, string> = { WIN: "Mini índice (WIN)", WDO: "Mini dólar (WDO)" };
+
+export function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: Array<[T, string]>; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="b3-choice" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+export const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
+export const money = (x: number) => `${x < 0 ? "−" : "+"}R$ ${number(Math.abs(x), 2)}`;
+export const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");

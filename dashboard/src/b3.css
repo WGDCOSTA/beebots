@@ -179,7 +179,8 @@ body:has(.b3),
 .b3-ready {
   color: var(--warning);
 }
-.b3-row th a {
+.b3-row th a,
+.b3-table .b3-name {
   white-space: normal;
 }
 .b3-sub {
@@ -211,7 +212,7 @@ body:has(.b3),
   margin: 4px 0 16px;
   padding-left: 1.2em;
 }
-.b3-empty pre {
+.b3 pre {
   overflow-x: auto;
   padding: 14px;
   border-radius: 8px;

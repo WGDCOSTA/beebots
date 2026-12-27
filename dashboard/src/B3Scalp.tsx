@@ -1,8 +1,8 @@
 // #/b3/scalper: how the short-term methods did, after costs. The lab runs on the command line; this shows its results.
 import { useEffect, useState } from "react";
-import { Head, Login, Num, Table, useAnswer } from "./B3Shell";
+import { B3Diary } from "./B3Diary";
+import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
 
-type Asset = "WIN" | "WDO";
 type Way = "metodo" | "lucro" | "surf";
 type Source = "negocios" | "candles";
 
@@ -59,7 +59,6 @@ const STATUS: Record<Row["status"], { icon: string; tone: string }> = {
   "Poucos dados": { icon: "·", tone: "few" },
   Reprovado: { icon: "○", tone: "bad" },
 };
-const NAME: Record<Asset, string> = { WIN: "Mini índice (WIN)", WDO: "Mini dólar (WDO)" };
 const SOURCE: Record<Source, string> = { negocios: "Triagem, negócios da B3", candles: "Aprovação, 12 meses" };
 const FIRST = 30;
 const WAYS: Array<[Way, string]> = [["metodo", "Alvo do método"], ["lucro", "Lucro curto"], ["surf", "Surf"]];
@@ -72,10 +71,6 @@ const ABOUT: Record<Way, string> = {
 const wayOf = (target: string): Way => (target === "surf" ? "surf" : target.startsWith("lucro") ? "lucro" : "metodo");
 const exitName = (target: string) => (target === "surf" ? "surf" : wayOf(target) === "lucro" ? `lucro de R$ ${target.slice(5)}` : `alvo ${target}`);
 
-const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
-const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
-const money = (x: number) => `${x < 0 ? "−" : "+"}R$ ${number(Math.abs(x), 2)}`;
-const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function Status({ row }: { row: Row }) {
@@ -84,18 +79,6 @@ function Status({ row }: { row: Row }) {
     <span className={`b3-verdict b3-${s.tone}`}>
       <span aria-hidden>{s.icon}</span> {row.status}
     </span>
-  );
-}
-
-function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: Array<[T, string]>; value: T; onChange: (v: T) => void }) {
-  return (
-    <div className="b3-choice" role="group" aria-label={label}>
-      {options.map(([v, text]) => (
-        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
-          {text}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -132,6 +115,7 @@ export function B3Scalp({ id }: { id: string | null }) {
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3. <button onClick={again}>Tentar de novo</button>
         </p>
       )}
+      {answer.kind === "ok" && id === null && <B3Diary />}
       {answer.kind === "ok" && !reports.length && (
         <section className="b3-empty">
           <h2>Ainda não há testes</h2>
@@ -142,6 +126,7 @@ export function B3Scalp({ id }: { id: string | null }) {
       )}
       {report && id === null && (
         <>
+          <h2>Laboratório</h2>
           <div className="b3-choices">
             <Choice label="Ativo" options={[["WIN", NAME.WIN], ["WDO", NAME.WDO]]} value={asset} onChange={setAsset} />
             {reports.length > 1 && <Choice label="Prova" options={reports.map((r) => [r.source, SOURCE[r.source]])} value={report.source} onChange={setSource} />}

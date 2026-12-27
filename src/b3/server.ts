@@ -13,6 +13,8 @@ import type { B3Auth } from "./auth.js";
 import { b3Date } from "./calendar.js";
 import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
+import { DiaryStore } from "./scalp/diary-store.js";
+import { diaryReport } from "./scalp/diary.js";
 import { ScalpStore } from "./scalp/store.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
@@ -129,11 +131,24 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const file = join(d.cfg.dir, "scalp.sqlite");
     const store = existsSync(file) ? new ScalpStore(file, true) : null;
     try {
+      if (id === "diario") return send(res, 200, signalsDiary(store));
       if (id === null) return send(res, 200, { reports: (["negocios", "candles"] as const).flatMap((s) => store?.report(s) ?? []) });
       const detail = store?.detail(id);
       return detail ? send(res, 200, detail) : send(res, 404, { error: "not found" });
     } finally {
       store?.close();
+    }
+  }
+
+  function signalsDiary(lab: ScalpStore | null): object {
+    const file = join(d.cfg.dir, "sinais.sqlite");
+    if (!existsSync(file)) return { empty: true };
+    const diary = new DiaryStore(file, { readOnly: true });
+    try {
+      const report = diaryReport(diary, lab?.report("negocios") ?? null);
+      return report.until ? report : { empty: true };
+    } finally {
+      diary.close();
     }
   }
 
