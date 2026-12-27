@@ -1,11 +1,12 @@
 // Collects every trade of the mini index and the mini dollar. B3 serves about the last month only, so a day that is not
 // brought in time is lost. Its site often refuses requests: one at a time, slowly, and waiting longer after each refusal.
-import { mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { b3Date, b3Time } from "../calendar.js";
+import { b3Date, b3Time, sessionOn } from "../calendar.js";
 import { CLOSED } from "../calendar-data.js";
 import type { Net } from "../daily/download.js";
-import { HeaderOnly, pack, readTrades } from "./trades.js";
+import { FlowBuilder, packFlow, unpackFlow, type Flow } from "./flow.js";
+import { HeaderOnly, pack, readTrades, unpack } from "./trades.js";
 
 export type Asset = "WIN" | "WDO";
 export const ASSETS: readonly Asset[] = ["WIN", "WDO"];
@@ -30,6 +31,8 @@ const session = (date: string, step: 1 | -1): string => {
   return d;
 };
 
+export const nextSession = (date: string): string => session(move(date, 1), 1);
+
 /** The last session in which a contract trades. The mini dollar expires on the month's first session, without trading. */
 function lastTrading(asset: Asset, year: number, month: number): string {
   const first = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
@@ -51,6 +54,39 @@ export function contractOn(asset: Asset, date: string): string {
 }
 
 const folder = (dir: string) => join(dir, "negocios");
+/** What each broker did, beside the trades. */
+const flowFile = (dir: string, symbol: string, date: string) => join(dir, "agressao", `${symbol}_${date}.gz`);
+/** The contract that comes next, on the last session before a change: apart, because it is not the one to trade that day. */
+const nextFile = (dir: string, symbol: string, date: string) => join(dir, "emendas", `${symbol}_${date}.gz`);
+
+/** Who hit the market on a saved day, or null when it was not kept. */
+export function flowOf(dir: string, symbol: string, date: string): Flow | null {
+  const path = flowFile(dir, symbol, date);
+  return existsSync(path) ? unpackFlow(readFileSync(path)) : null;
+}
+
+/** The last price inside the session. */
+function closing(path: string, asset: Asset): number {
+  const t = unpack(readFileSync(path));
+  const s = sessionOn(asset === "WIN" ? "win" : "wdo", t.date);
+  let i = t.ts.length - 1;
+  while (i > 0 && s.status === "open" && t.ts[i]! >= s.closeMs) i--;
+  return t.price[i]!;
+}
+
+/** On the first session of a contract: how much higher it was than the one it replaced, at the last close of that one.
+ * Null when the contract did not change, or when one of the two prices is missing. */
+export function gapBefore(dir: string, asset: Asset, date: string): number | null {
+  const eve = session(move(date, -1), -1);
+  const [old, now] = [contractOn(asset, eve), contractOn(asset, date)];
+  const [from, to] = [join(folder(dir), `${old}_${eve}.gz`), nextFile(dir, now, eve)];
+  return old === now || !existsSync(from) || !existsSync(to) ? null : closing(to, asset) - closing(from, asset);
+}
+
+function write(path: string, body: Buffer): void {
+  writeFileSync(`${path}.tmp`, body);
+  renameSync(`${path}.tmp`, path);
+}
 
 /** The saved days, oldest first. */
 export function days(dir: string, asset: Asset): Array<{ date: string; symbol: string; path: string }> {
@@ -70,10 +106,10 @@ export function days(dir: string, asset: Asset): Array<{ date: string; symbol: s
 type Answer = "saved" | "none" | "pending";
 
 export async function collect(d: Net & { dir: string; now: number }): Promise<{ saved: number; pending: string[] }> {
-  mkdirSync(folder(d.dir), { recursive: true });
+  for (const name of ["negocios", "agressao", "emendas"]) mkdirSync(join(d.dir, name), { recursive: true });
   let asked = false;
 
-  const ask = async (symbol: string, date: string): Promise<Answer> => {
+  const ask = async (symbol: string, date: string, save: (zip: Buffer) => Promise<void>): Promise<Answer> => {
     for (let n = 0; ; n++) {
       if (asked && !n) await d.sleep(PAUSE_MS);
       asked = true;
@@ -85,10 +121,7 @@ export async function collect(d: Net & { dir: string; now: number }): Promise<{ 
         if (r.status === 404 || (r.ok && !body.length)) return "none";
         if (!r.ok) throw new Error(`resposta ${r.status}`);
         zip = body.subarray(0, 2).toString("latin1") === "PK";
-        const path = join(folder(d.dir), `${symbol}_${date}.gz`);
-        const packed = pack(await readTrades(body, symbol, date));
-        writeFileSync(`${path}.tmp`, packed);
-        renameSync(`${path}.tmp`, path);
+        await save(body);
         return "saved";
       } catch (err) {
         if (err instanceof HeaderOnly) return "pending";
@@ -108,6 +141,8 @@ export async function collect(d: Net & { dir: string; now: number }): Promise<{ 
 
   const have = new Set(ASSETS.flatMap((a) => days(d.dir, a)).map((x) => `${x.symbol} ${x.date}`));
   const pending: string[] = [];
+  /** B3 no longer has a day whose trades are here: the ones before it are gone too. */
+  let gone = false;
   let saved = 0;
   let empty = 0;
   const today = b3Date(d.now);
@@ -118,13 +153,31 @@ export async function collect(d: Net & { dir: string; now: number }): Promise<{ 
     for (const asset of ASSETS) {
       const symbol = contractOn(asset, date);
       const key = `${symbol} ${date}`;
-      const answer = have.has(key) ? "saved" : await ask(symbol, date);
-      if (answer !== "none") found = true;
-      if (answer === "pending") pending.push(key);
-      if (answer === "saved" && !have.has(key)) {
-        saved++;
-        d.log(`${key}: guardado`);
+      const kept = have.has(key);
+      if (!kept || (!gone && !existsSync(flowFile(d.dir, symbol, date)))) {
+        const answer = await ask(symbol, date, async (zip) => {
+          const flow = new FlowBuilder(symbol, date, asset);
+          const trades = await readTrades(zip, symbol, date, flow);
+          write(flowFile(d.dir, symbol, date), packFlow(flow.end()));
+          if (!kept) write(join(folder(d.dir), `${symbol}_${date}.gz`), pack(trades));
+        });
+        if (answer === "pending") pending.push(key);
+        if (answer === "saved") {
+          if (!kept) saved++;
+          d.log(`${key}: ${kept ? "agressão por corretora guardada" : "guardado"}`);
+        }
+        if (answer === "none" && kept) {
+          gone = true;
+          d.log(`${key}: a B3 não tem mais este dia. Ele fica sem a agressão por corretora, e os anteriores também.`);
+        }
+        if (answer === "none" && !kept) continue;
       }
+      found = true;
+      const next = contractOn(asset, nextSession(date));
+      if (next === symbol || gone || existsSync(nextFile(d.dir, next, date))) continue;
+      const answer = await ask(next, date, async (zip) => write(nextFile(d.dir, next, date), pack(await readTrades(zip, next, date))));
+      if (answer === "saved") d.log(`${next} ${date}: guardado para emendar os contratos`);
+      if (answer === "pending") pending.push(`${next} ${date}`);
     }
     empty = found ? 0 : empty + 1;
   }

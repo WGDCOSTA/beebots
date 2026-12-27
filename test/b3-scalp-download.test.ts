@@ -1,14 +1,17 @@
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
-import { collect, contractOn, days } from "../src/b3/scalp/download.js";
+import { collect, contractOn, days, flowOf, gapBefore, nextSession } from "../src/b3/scalp/download.js";
 import { unpack } from "../src/b3/scalp/trades.js";
 import { trade, tradesZip } from "./b3-scalp-util.js";
 
 type Reply = { status: number; body?: Buffer };
-const good = (symbol: string, date: string): Reply => ({ status: 200, body: tradesZip([trade("090000000", "100,000", 1, 1, { symbol, date })]) });
+const good = (symbol: string, date: string, price = "100,000"): Reply => ({
+  status: 200,
+  body: tradesZip([trade("090000000", price, 1, 1, { symbol, date, buyer: 8 }), trade("090000000", price, 1, 2, { symbol, date, buyer: 8, seller: 85 })]),
+});
 const none: Reply = { status: 404 };
 const refused: Reply = { status: 403, body: Buffer.from("<html>") };
 
@@ -116,5 +119,69 @@ describe("collecting trades", () => {
     const broken = (s: string, day: string): Reply => ({ status: 200, body: tradesZip([trade("090000000", "abc", 1, 1, { symbol: s, date: day })]) });
     const { d } = setup((s, day) => (day < "2026-12-21" ? none : day === "2026-12-22" && s === "WING27" ? broken(s, day) : good(s, day)));
     expect(await collect(d)).toEqual({ saved: 3, pending: ["WING27 2026-12-22"] });
+  });
+
+  it("keeps who hit the market beside the trades", async () => {
+    const { d } = setup((s, day) => (day < "2026-12-22" ? none : good(s, day)));
+    await collect(d);
+    expect(flowOf(d.dir, "WING27", "2026-12-22")).toMatchObject({ symbol: "WING27", sure: 1, steps: [{ broker: 3 }, { broker: 8, buyHit: 2 }, { broker: 85 }] });
+    expect(flowOf(d.dir, "WING27", "2026-12-21")).toBeNull();
+  });
+
+  it("asks again for a day saved before brokers were kept", async () => {
+    const { d, asked } = setup((s, day) => (day < "2026-12-22" ? none : good(s, day)));
+    await collect(d);
+    const before = readFileSync(days(d.dir, "WIN")[0]!.path);
+    rmSync(join(d.dir, "agressao", "WING27_2026-12-22.gz"));
+    asked.length = 0;
+    expect((await collect(d)).pending).toEqual([]);
+    expect(asked.filter((x) => x.endsWith("-22"))).toEqual(["WING27 2026-12-22"]);
+    expect(flowOf(d.dir, "WING27", "2026-12-22")).not.toBeNull();
+    expect(readFileSync(days(d.dir, "WIN")[0]!.path)).toEqual(before);
+  });
+
+  it("an old day that B3 no longer has keeps its trades, and the days before it are still reached", async () => {
+    let gone = false;
+    const { d, asked } = setup((s, day) => (day < "2026-12-15" || gone ? none : good(s, day)));
+    await collect(d);
+    rmSync(join(d.dir, "agressao"), { recursive: true });
+    rmSync(join(d.dir, "negocios", "WDOF27_2026-12-15.gz"));
+    gone = true;
+    asked.length = 0;
+    expect(await collect(d)).toEqual({ saved: 0, pending: [] });
+    expect(days(d.dir, "WIN")).toHaveLength(6);
+    // Once is enough to know that the older ones are gone too.
+    expect(asked[0]).toBe("WING27 2026-12-22");
+    expect(asked[1]).toBe("WDOF27 2026-12-15");
+  });
+
+  it("a refusal keeps what was there", async () => {
+    let refuse = false;
+    const { d } = setup((s, day) => (day < "2026-12-22" ? none : refuse ? refused : good(s, day)));
+    await collect(d);
+    rmSync(join(d.dir, "agressao", "WING27_2026-12-22.gz"));
+    refuse = true;
+    await expect(collect(d)).rejects.toThrow(/tente mais tarde/);
+    expect(days(d.dir, "WIN")).toHaveLength(1);
+  });
+
+  it("brings the next contract on the eve of a change", async () => {
+    const { d, asked } = setup((s, day) => (day < "2026-12-15" ? none : good(s, day, s === "WING27" && day === "2026-12-15" ? "102,100" : "100,000")), "2026-12-16");
+    expect(await collect(d)).toEqual({ saved: 4, pending: [] });
+    expect(asked).toEqual(expect.arrayContaining(["WINZ26 2026-12-15", "WING27 2026-12-15"]));
+    expect(days(d.dir, "WIN").map((x) => `${x.symbol} ${x.date}`)).toEqual(["WINZ26 2026-12-15", "WING27 2026-12-16"]);
+    expect(gapBefore(d.dir, "WIN", "2026-12-16")).toBeCloseTo(2.1);
+    expect(gapBefore(d.dir, "WIN", "2026-12-15")).toBeNull();
+    expect(gapBefore(d.dir, "WDO", "2026-12-16")).toBeNull();
+    asked.length = 0;
+    await collect(d);
+    expect(asked.filter((x) => x.endsWith("-15") || x.endsWith("-16"))).toEqual([]);
+    rmSync(join(d.dir, "emendas"), { recursive: true });
+    expect(gapBefore(d.dir, "WIN", "2026-12-16")).toBeNull();
+  });
+
+  it("knows the next session", () => {
+    expect(nextSession("2026-12-23")).toBe("2026-12-28");
+    expect(nextSession("2026-12-28")).toBe("2026-12-29");
   });
 });
