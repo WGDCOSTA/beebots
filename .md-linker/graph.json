@@ -75,7 +75,7 @@
       "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
-      "content_hash": "sha256:8b10e624649cf591",
+      "content_hash": "sha256:b8fd6e338f09d260",
       "headings": [
         "Glitchbunny 🐰",
         "Run your own in one click",
@@ -186,7 +186,7 @@
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T22:17:17.419621+00:00"
+      "last_indexed": "2026-12-27T00:27:29.948639+00:00"
     },
     "docs/ARENA_AUTONOMY_LIVE.md": {
       "content_hash": "sha256:6e5cf3b19dfb21d3",
@@ -633,7 +633,7 @@
       "last_indexed": "2026-12-26T21:39:38.536028+00:00"
     },
     "docs/B3_DIARIO.md": {
-      "content_hash": "sha256:2acbcf5ff77d4bec",
+      "content_hash": "sha256:6a520e5faaac42c6",
       "headings": [
         "Laboratório diário de ações",
         "Primeira vez",
@@ -647,7 +647,7 @@
       ],
       "outgoing": [],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T22:17:17.420002+00:00"
+      "last_indexed": "2026-12-27T00:27:29.948823+00:00"
     }
   }
 }
