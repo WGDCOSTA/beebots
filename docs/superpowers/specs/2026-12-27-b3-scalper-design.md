@@ -88,7 +88,7 @@ dia e lado sorteados. Um método que não ganha de pelo menos 95% delas não acr
 - 1 contrato, uma posição por vez em cada combinação. Sinal com posição aberta é ignorado.
 - **Atraso:** a ordem existe 1 s depois do fechamento do candle. Se o preço já passou, entra no preço daquele momento.
 - **Preço:** entrada, 2 var. contra (spread e execução). Saída por stop ou a mercado, 1 var. contra o pior entre o stop e o negócio. Alvo só executa se o preço o **ultrapassar** em 1 var.
-- **Taxas por ponta:** WIN R$ 0,25; WDO R$ 1,20. Estimativas, a trocar pelos valores de uma nota de corretagem.
+- **Taxas por ponta:** WIN R$ 0,25, conferida em duas notas de corretagem de dezembro de 2026; WDO R$ 1,20, estimativa até haver uma nota com mini dólar.
 - **Custo alto demais:** se o alvo for menor que 2 vezes o custo da ida e volta, não entra; é contado e mostrado **[nossa]**.
 - **Tempo:** sai após 20 candles **[nossa]**. Sem entradas nos 30 min finais. Zera 15 min antes do fechamento.
 - **Com candles do MT5** o caminho dentro do minuto é desconhecido: o stop sempre vem antes do alvo. No mês em que há as duas fontes, o relatório mostra a diferença entre elas.
