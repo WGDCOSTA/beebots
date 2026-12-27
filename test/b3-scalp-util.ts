@@ -3,8 +3,8 @@ import { crc32, deflateRawSync } from "node:zlib";
 export const HEADER = "DataReferencia;CodigoInstrumento;AcaoAtualizacao;PrecoNegocio;QuantidadeNegociada;HoraFechamento;CodigoIdentificadorNegocio;TipoSessaoPregao;DataNegocio;CodigoParticipanteComprador;CodigoParticipanteVendedor";
 
 /** One trade as B3 writes it; `time` as HHMMSSmmm. */
-export const trade = (time: string, price: string, n: number, id: number, { action = 0, symbol = "WING27", date = "2026-12-22" } = {}) =>
-  `${date};${symbol};${action};${price};${n};${time};${id};1;${date};3;3`;
+export const trade = (time: string, price: string, n: number, id: number, { action = 0, symbol = "WING27", date = "2026-12-22", buyer = 3, seller = 3 } = {}) =>
+  `${date};${symbol};${action};${price};${n};${time};${id};1;${date};${buyer};${seller}`;
 
 /** The ZIP64 container B3 uses: sizes only in the extra field. */
 export function tradesZip(lines: string[], { crc }: { crc?: number } = {}): Buffer {

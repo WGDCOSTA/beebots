@@ -12,6 +12,20 @@ export interface Ticks {
   vol: Float64Array;
 }
 
+/** One trade as published, with the numbers of both brokers. */
+export interface Raw {
+  ts: number;
+  price: number;
+  q: number;
+  buyer: number;
+  seller: number;
+}
+/** Hears every trade that counts, in file order. `begin` comes first in each reading: with cancellations there are two. */
+export interface Listener {
+  begin(): void;
+  trade(r: Raw): void;
+}
+
 /** B3 serves an empty table when it has not published the day yet. It is not a day without trades. */
 export class HeaderOnly extends Error {
   constructor(symbol: string, date: string) {
@@ -87,16 +101,18 @@ async function* lines(e: Entry): AsyncGenerator<string[]> {
 }
 
 const COLUMNS = ["DataReferencia", "CodigoInstrumento", "AcaoAtualizacao", "PrecoNegocio", "QuantidadeNegociada", "HoraFechamento", "CodigoIdentificadorNegocio"];
+const BROKERS = ["CodigoParticipanteComprador", "CodigoParticipanteVendedor"];
 
-export async function readTrades(zip: Buffer, symbol: string, date: string): Promise<Ticks> {
+export async function readTrades(zip: Buffer, symbol: string, date: string, listener?: Listener): Promise<Ticks> {
   const e = entry(zip);
   const cancelled = new Set<string>();
-  const first = await pass(e, symbol, date, cancelled);
+  const first = await pass(e, symbol, date, cancelled, listener);
   // A cancellation comes after the trade that it takes out: only a second reading can leave that trade aside.
-  return cancelled.size ? pass(e, symbol, date, cancelled) : first;
+  return cancelled.size ? pass(e, symbol, date, cancelled, listener) : first;
 }
 
-async function pass(e: Entry, symbol: string, date: string, cancelled: Set<string>): Promise<Ticks> {
+async function pass(e: Entry, symbol: string, date: string, cancelled: Set<string>, listener?: Listener): Promise<Ticks> {
+  listener?.begin();
   const known = new Set(cancelled);
   const midnight = b3Time(date, "00:00");
   const ts: number[] = [];
@@ -110,12 +126,12 @@ async function pass(e: Entry, symbol: string, date: string, cancelled: Set<strin
       n++;
       const f = line.trimEnd().split(";");
       if (!at) {
-        at = COLUMNS.map((c) => f.indexOf(c));
+        at = [...COLUMNS, ...(listener ? BROKERS : [])].map((c) => f.indexOf(c));
         if (at.includes(-1)) throw new Error("Arquivo de negócios da B3 com colunas desconhecidas.");
         continue;
       }
       if (line.length < 2) continue;
-      const [day, code, action, p, q, time, id] = at.map((i) => f[i] ?? "") as [string, string, string, string, string, string, string];
+      const [day, code, action, p, q, time, id, buyer, seller] = at.map((i) => f[i] ?? "") as [string, string, string, string, string, string, string, string, string];
       if (day !== date || code !== symbol) throw new Error(`Arquivo de negócios da B3 trocado: veio ${code} de ${day}, pedido ${symbol} de ${date}.`);
       if (action !== "0") {
         cancelled.add(id);
@@ -128,6 +144,7 @@ async function pass(e: Entry, symbol: string, date: string, cancelled: Set<strin
       if (!(value > 0) || !(quantity > 0) || !time || !(clock >= 0)) throw new Error(`Arquivo de negócios da B3: não entendi a linha ${n}.`);
       const ms = Math.floor(clock / 1e7) * 3_600_000 + (Math.floor(clock / 1e5) % 100) * 60_000 + (clock % 1e5);
       last = Math.max(last, midnight + ms);
+      listener?.trade({ ts: midnight + ms, price: value, q: quantity, buyer: Number(buyer), seller: Number(seller) });
       if (price[price.length - 1] === value && Math.floor(last / 60_000) === Math.floor(ts[ts.length - 1]! / 60_000)) vol[vol.length - 1]! += quantity;
       else {
         ts.push(last);
