@@ -21,8 +21,43 @@ rodar uma vez. O `testar` leva cerca de 7 minutos.
 
 ## Toda noite: não pule
 
-Rode `pnpm b3:scalp baixar` depois das 21h. **A B3 só mantém esses arquivos no ar por cerca de um mês.** O dia que ninguém baixou nesse
-prazo se perde. Quando quiser ver o resultado atualizado, rode `pnpm b3:scalp testar`.
+Depois das 21h, rode:
+
+```
+pnpm b3:scalp diario
+```
+
+Ele baixa o pregão do dia e anota o que as seis regras criadas aqui teriam feito. Substitui o antigo `baixar`. **A B3 só mantém esses arquivos no ar por
+cerca de um mês**, e o dia que ninguém baixou nesse prazo se perde. Se a B3 recusar ou ainda não tiver publicado, ele avisa; rode de novo mais tarde
+ou no dia seguinte. Rodar duas vezes não repete nada.
+
+Para o Windows rodar sozinho às 21h40, cole no PowerShell, trocando `C:\beebots` pela pasta do projeto. O computador precisa estar ligado nessa hora.
+
+```
+schtasks /create /tn "Beebots diario" /sc daily /st 21:40 /tr "cmd /c cd /d C:\beebots && pnpm b3:scalp diario > data\b3\diario.log 2>&1"
+```
+
+Guarde uma cópia da pasta `data\b3` de vez em quando: o diário não pode ser refeito depois que a B3 apaga os arquivos.
+
+Para atualizar o laboratório, com todos os métodos, rode `pnpm b3:scalp testar` quando quiser.
+
+## O diário dos sinais
+
+Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?
+
+- **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
+- **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
+- **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
+- **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
+- **Maior queda** é quanto a regra já devolveu desde o melhor momento. Passando do limite, ela deve sair.
+
+As outras duas listas são **só observação**. Nenhuma cria nem filtra sinais:
+
+- **Reações do mercado:** o que o preço fez 1, 5, 15 e 30 minutos depois de alguém agredir forte. Compare sempre com o custo, 17,5 pontos no mini índice e
+  1,74 no mini dólar. A corretora é a da ordem: não dá para saber qual cliente estava por trás.
+- **Marcadores:** 12 medidas no mini índice e 16 no mini dólar, no momento de cada sinal, separando os que ganharam dos que perderam.
+
+São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 60 pregões novos uma delas pode virar ideia, e a ideia só é provada nos dias seguintes.
 
 ## Como ler a tela
 

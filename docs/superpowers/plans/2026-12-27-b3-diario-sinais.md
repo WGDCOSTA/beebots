@@ -68,7 +68,7 @@ export function packFlow(f: Flow): Buffer; export function unpackFlow(b: Buffer)
 
 `begin` recomeça do zero: a segunda leitura (quando há cancelamento) não pode somar com a primeira. `trade()` do utilitário ganha `buyer` e `seller` opcionais, padrão 3 e 3.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `one broker against many is the aggressor`: no mesmo ms, comprador 8 contra vendedores 3, 85, 39 com 10 cada → `buyHit` 30 para 8, `sellRest` 10 para cada um, `orders` 1.
   - `a tie follows the last price change`: 100, depois 105 com 1×1 → comprador agrediu; depois 105 de novo → ainda o comprador.
   - `before any price change, a tie has no aggressor`: `sure` 0 e `steps` sem `hit`.
@@ -78,10 +78,10 @@ export function packFlow(f: Flow): Buffer; export function unpackFlow(b: Buffer)
   - `a cancelled trade is not counted, nor anything twice`: arquivo com cancelamento → totais iguais ao arquivo sem ele.
   - `hits and rests add up`: soma de `buyHit` = soma de `sellRest`, e o inverso.
   - `packs and unpacks`; `readTrades without a listener gives the same ticks`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-flow.test.ts test/b3-scalp-trades.test.ts` → FAIL (`flow.js` não existe)
-- [ ] **Step 3:** Implementar. Formato: linha JSON com `symbol`, `date`, `sure`, `n`, `sweeps`, depois 9 colunas `Float64Array`, com gzip, como `pack`. Colunas de corretora ausentes no cabeçalho → erro "colunas desconhecidas".
-- [ ] **Step 4:** Mesmo comando → PASS
-- [ ] **Step 5: Commit** `B3 scalp: tell who hit the market, by broker`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-flow.test.ts test/b3-scalp-trades.test.ts` → FAIL (`flow.js` não existe)
+- [x] **Step 3:** Implementar. Formato: linha JSON com `symbol`, `date`, `sure`, `n`, `sweeps`, depois 9 colunas `Float64Array`, com gzip, como `pack`. Colunas de corretora ausentes no cabeçalho → erro "colunas desconhecidas".
+- [x] **Step 4:** Mesmo comando → PASS
+- [x] **Step 5: Commit** `B3 scalp: tell who hit the market, by broker`
 
 ### Task 2: Guardar a agressão e o contrato seguinte
 
@@ -99,16 +99,16 @@ export function nextSession(date: string): string
 - Na última sessão antes da troca (`contractOn(date) !== contractOn(nextSession(date))`), pede também o contrato seguinte e grava em `emendas/`. `days()` não o enxerga.
 - Dia antigo com negócios e sem agressão: resposta 404 vira `agressão indisponível` no registro, não entra em `pending` e não apaga nada. Só com 404 e **sem** arquivo de negócios a data conta para o fim da janela.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `keeps who hit the market beside the trades`.
   - `asks again for a day saved before brokers were kept`: só negócios guardados → 1 pedido, agressão criada, negócios iguais.
   - `an old day that B3 no longer has keeps its trades`: 404 → arquivo intacto, `pending` vazio e a coleta continua para datas anteriores.
   - `brings the next contract on the eve of a change`: 15/12/2026 → pede `WINZ26` e `WING27`; `days("WIN")` só tem `WINZ26` nessa data.
   - `the gap is the new contract minus the old`: fechamentos 168.000 e 170.100 → `gapBefore(dir, "WIN", "2026-12-16")` = 2100; sem arquivo → `null`; em dia sem troca → `null`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-download.test.ts` → FAIL
-- [ ] **Step 3:** Implementar. "Fechamento" é o último preço antes de `closeMs` em cada contrato.
-- [ ] **Step 4:** Mesmo comando → PASS, inclusive os testes antigos
-- [ ] **Step 5: Commit** `B3 scalp: keep the aggression of each day and the next contract on the eve of a change`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-download.test.ts` → FAIL
+- [x] **Step 3:** Implementar. "Fechamento" é o último preço antes de `closeMs` em cada contrato.
+- [x] **Step 4:** Mesmo comando → PASS, inclusive os testes antigos
+- [x] **Step 5: Commit** `B3 scalp: keep the aggression of each day and the next contract on the eve of a change`
 
 ### Task 3: Emendar contratos
 
@@ -118,15 +118,15 @@ export function nextSession(date: string): string
 
 Em `simulate`, ao mudar o símbolo: sem `gap`, `past = []` como hoje; com `gap`, soma-o a `o`, `h`, `l`, `c` e `vwap` de cada candle passado.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `without a gap, a new contract starts from nothing`: o método recebe `past.length` 0.
   - `with a gap, the past moves to the new contract's prices`: antigo fecha em 100, `gap` 20 → o `past` recebido termina com `c` 120.
   - `a rule sees no jump`: dois contratos iguais a menos de 20 pontos → as mesmas ordens que com um contrato só, com preços 20 maiores.
   - `two changes add up`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-sim.test.ts` → FAIL
-- [ ] **Step 3:** Implementar
-- [ ] **Step 4:** `pnpm vitest run test/b3-scalp-sim.test.ts test/b3-scalp-lab.test.ts test/b3-scalp-own.test.ts` → PASS
-- [ ] **Step 5: Commit** `B3 scalp: join contracts so that averages survive the change`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-sim.test.ts` → FAIL
+- [x] **Step 3:** Implementar
+- [x] **Step 4:** `pnpm vitest run test/b3-scalp-sim.test.ts test/b3-scalp-lab.test.ts test/b3-scalp-own.test.ts` → PASS
+- [x] **Step 5: Commit** `B3 scalp: join contracts so that averages survive the change`
 
 ### Task 4: Marcadores e reações
 
@@ -176,14 +176,14 @@ export function reactions(day: Day, flow: Flow): Reaction[]
 
 **Reações.** Definições da tabela da seção 7A. Preço de cada passo = último negócio dele. "Forte" = |valor| maior ou igual ao quantil 95, 90 ou 80 dos valores **anteriores** do dia, com pelo menos 180 passos. Avanço usual = média de |avanço de 5 min| dos passos anteriores. Topo ou fundo de 30 min = 180 passos. `after` = (preço em `at` + 10 s + N min − preço em `at` + 10 s) × `side`; `null` se passar do fechamento.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - Marcadores: um caso com valor feito à mão por linha da tabela; `selling turns the sided ones`: mesmos dados, `side` −1 → só os com lado trocam de sinal; `no flow, no guess`: `flow` nulo → os de fluxo são `null`, os outros não; `twelve and sixteen, no repeated id`.
   - Reações: um dia sintético por padrão, que dispara 1 vez com o lado certo; `a quiet day has none`; `once in five minutes`; `not before 9:30 nor after 17:30`; `after, turned to its side`; `near the close, unknown`.
   - Nos dois: `cutting the future changes nothing already said`: truncar negócios e agressão após `at` → mesmo `snapshot`, e mesmas reações até ali, ignorando `after`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-markers.test.ts test/b3-scalp-reactions.test.ts` → FAIL
-- [ ] **Step 3:** Implementar com `Look`. Quantil incremental por lista ordenada com busca binária: um dia de WIN em menos de 1 s.
-- [ ] **Step 4:** Mesmo comando → PASS
-- [ ] **Step 5: Commit** `B3 scalp: markers at each signal, and how price reacts to who hits`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-markers.test.ts test/b3-scalp-reactions.test.ts` → FAIL
+- [x] **Step 3:** Implementar com `Look`. Quantil incremental por lista ordenada com busca binária: um dia de WIN em menos de 1 s.
+- [x] **Step 4:** Mesmo comando → PASS
+- [x] **Step 5: Commit** `B3 scalp: markers at each signal, and how price reacts to who hits`
 
 ### Task 5: Regras congeladas e banco do diário
 
@@ -210,14 +210,14 @@ export class DiaryStore {
 ```
 `fall`: recuo 1050, engolfo 2350, varrida-queda 1650, varrida-abaixo 2100, macd 2800, ifr2 2750.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `the six rules have not changed`: roda as seis sobre 40 dias gerados com semente fixa, WIN e WDO, e compara o SHA-256 das ordens com o valor escrito no teste. A mensagem de falha diz: "Mudar uma regra exige nova versão em frozen.ts e contagem do zero."
   - `each rule exists in METHODS, once, with its exit`.
   - Banco: `the same day twice stays one`; `a different day keeps the first and notes the second, once`; `a day that fails half way leaves nothing`; `no statement deletes or updates`: o fonte não contém `DELETE`, `UPDATE` nem `REPLACE`; `opens read-only for the page`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-frozen.test.ts test/b3-scalp-diary-store.test.ts` → FAIL
-- [ ] **Step 3:** Implementar. `FROZEN.from` = `nextSession(data do commit)`.
-- [ ] **Step 4:** Mesmo comando → PASS
-- [ ] **Step 5: Commit** `B3 scalp: freeze the six rules and give the diary its own memory`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-frozen.test.ts test/b3-scalp-diary-store.test.ts` → FAIL
+- [x] **Step 3:** Implementar. `FROZEN.from` = `nextSession(data do commit)`.
+- [x] **Step 4:** Mesmo comando → PASS
+- [x] **Step 5: Commit** `B3 scalp: freeze the six rules and give the diary its own memory`
 
 ### Task 6: O diário
 
@@ -246,7 +246,7 @@ export function diaryReport(store: DiaryStore, old: ScalpReport | null): DiaryRe
 - `over` = queda desde o ponto mais alto maior que `limit`. Nesta etapa só avisa.
 - `signalAt` = hora da ordem menos 1 s.
 
-- [ ] **Step 1: Testes que falham**
+- [x] **Step 1: Testes que falham**
   - `writes the lab's own trades`: dias sintéticos sem troca → as mesmas operações que `simulate` direto.
   - `running twice adds nothing`; `running day by day equals running all at once`.
   - `stops at a recent hole and tells it`; `after seven sessions goes on without that day`; `a late day does not rewrite the next ones`.
@@ -254,10 +254,10 @@ export function diaryReport(store: DiaryStore, old: ScalpReport | null): DiaryRe
   - `speaks right after a contract change`: 6 pregões, troca com `gap` → sinal no primeiro pregão do contrato novo; sem `gap`, `joined` falso e nenhum sinal.
   - `examples are never added to new days`; `the fall starts at the highest point`; `the next verdict`: 0 → 250, 250 → 500, 750 → null.
   - `medians of winners and losers` com 4 entradas feitas à mão.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-diary.test.ts` → FAIL
-- [ ] **Step 3:** Implementar
-- [ ] **Step 4:** Mesmo comando → PASS
-- [ ] **Step 5: Commit** `B3 scalp: the diary of the six rules`
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-diary.test.ts` → FAIL
+- [x] **Step 3:** Implementar
+- [x] **Step 4:** Mesmo comando → PASS
+- [x] **Step 5: Commit** `B3 scalp: the diary of the six rules`
 
 ### Task 7: Comando e guia
 
@@ -265,11 +265,11 @@ export function diaryReport(store: DiaryStore, old: ScalpReport | null): DiaryRe
 
 `pnpm b3:scalp diario` = `baixar` + `updateDiary` + resumo. Se a B3 recusar, avisa, atualiza com o que há e sai com código 1. Resumo: pregões novos, cada regra (operações, total, queda e limite), dias esperando e a frase "Ainda não dá para saber: faltam N pregões para o primeiro veredito".
 
-- [ ] **Step 1: Teste que falha:** `the summary says it is too early`, sobre `diarySummary(report: DiaryReport): string[]`, exportada de `diary.ts`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-scalp-diary.test.ts` → FAIL
-- [ ] **Step 3:** Implementar. No guia: rodar todo dia após as 21h em vez de `baixar`; como agendar no Agendador de Tarefas do Windows; o que são marcadores e reações; por que não são recomendação.
-- [ ] **Step 4:** Mesmo comando → PASS; `pnpm b3:scalp` sem argumento lista `diario`
-- [ ] **Step 5: Commit** `B3 scalp: one command for the night`
+- [x] **Step 1: Teste que falha:** `the summary says it is too early`, sobre `diarySummary(report: DiaryReport): string[]`, exportada de `diary.ts`.
+- [x] **Step 2:** `pnpm vitest run test/b3-scalp-diary.test.ts` → FAIL
+- [x] **Step 3:** Implementar. No guia: rodar todo dia após as 21h em vez de `baixar`; como agendar no Agendador de Tarefas do Windows; o que são marcadores e reações; por que não são recomendação.
+- [x] **Step 4:** Mesmo comando → PASS; `pnpm b3:scalp` sem argumento lista `diario`
+- [x] **Step 5: Commit** `B3 scalp: one command for the night`
 
 ### Task 8: Tela
 
@@ -287,24 +287,24 @@ Rota `GET /b3/scalp/diario` → `DiaryReport`, ou `{ empty: true }`. Exige senha
  Absorção no extremo              4,1      ...
 ```
 
-- [ ] **Step 1: Testes que falham:** sem senha → 401; sem banco → `{ empty: true }`; com banco → o relatório; a rota não captura um método chamado de outro jeito em `/b3/scalp/<id>`.
-- [ ] **Step 2:** `pnpm vitest run test/b3-server.test.ts` → FAIL
-- [ ] **Step 3:** Implementar. Valores positivos com "+" e negativos com "−", nunca só por cor. Exemplos em bloco separado. Reações com menos de 60 pregões levam "só observação".
-- [ ] **Step 4:** Teste → PASS; `pnpm typecheck`, `pnpm lint` e a compilação do painel → sem erro; abrir em 1280, 900 e 390 px → sem rolagem lateral da página nem erro no console
-- [ ] **Step 5: Commit** `B3 scalp: the diary on the page`
+- [x] **Step 1: Testes que falham:** sem senha → 401; sem banco → `{ empty: true }`; com banco → o relatório; a rota não captura um método chamado de outro jeito em `/b3/scalp/<id>`.
+- [x] **Step 2:** `pnpm vitest run test/b3-server.test.ts` → FAIL
+- [x] **Step 3:** Implementar. Valores positivos com "+" e negativos com "−", nunca só por cor. Exemplos em bloco separado. Reações com menos de 60 pregões levam "só observação".
+- [x] **Step 4:** Teste → PASS; `pnpm typecheck`, `pnpm lint` e a compilação do painel → sem erro; abrir em 1280, 900 e 390 px → sem rolagem lateral da página nem erro no console
+- [x] **Step 5: Commit** `B3 scalp: the diary on the page`
 
 ### Task 9: Conferência com dados reais
 
 Sem código novo, salvo correções, cada uma com um teste que falhava. Usa os arquivos da B3 de 27/11 a 23/12/2026.
 
-- [ ] **Agressão:** contratos por corretora e lado iguais aos da análise independente em Python, em 3 pregões de cada ativo. Expected: diferença 0 na mesma faixa de horário; `sure` entre 0,65 e 0,80.
-- [ ] **Sem emenda:** as seis em dezembro, só com `past` do mesmo contrato. Expected: operações idênticas às da triagem do laboratório.
-- [ ] **Com emenda:** Expected: há histórico de 5 pregões já em 16/12 (WIN) e em 01/12 (WDO), se a B3 ainda tiver os arquivos da véspera; senão, registrar que não deu para conferir.
-- [ ] **Reações:** frequência diária por padrão. Expected: a mesma ordem de grandeza da seção 7A; diferença explicada.
-- [ ] **Duas vezes:** `diario` duas vezes. Expected: "0 pregões novos" e o banco sem mudança na segunda.
-- [ ] **Tempo e tamanho:** Expected: um pregão em menos de 60 s, fora a espera da B3; agressão com menos de 5 MB por dia somando os dois ativos.
-- [ ] **Suíte completa**, dividida em partes paralelas, tipos, lint e compilação. Expected: tudo passa.
-- [ ] Guia, projeto e PR atualizados com o que foi medido.
+- [x] **Agressão:** contratos por corretora e lado iguais aos da análise independente em Python, em 3 pregões de cada ativo. Expected: diferença 0 na mesma faixa de horário; `sure` entre 0,65 e 0,80.
+- [x] **Sem emenda:** as seis em dezembro, só com `past` do mesmo contrato. Expected: operações idênticas às da triagem do laboratório.
+- [x] **Com emenda:** Expected: há histórico de 5 pregões já em 16/12 (WIN) e em 01/12 (WDO), se a B3 ainda tiver os arquivos da véspera; senão, registrar que não deu para conferir.
+- [x] **Reações:** frequência diária por padrão. Expected: a mesma ordem de grandeza da seção 7A; diferença explicada.
+- [x] **Duas vezes:** `diario` duas vezes. Expected: "0 pregões novos" e o banco sem mudança na segunda.
+- [x] **Tempo e tamanho:** Expected: um pregão em menos de 60 s, fora a espera da B3; agressão com menos de 5 MB por dia somando os dois ativos.
+- [x] **Suíte completa**, dividida em partes paralelas, tipos, lint e compilação. Expected: tudo passa.
+- [x] Guia, projeto e PR atualizados com o que foi medido.
 
 ## Fora deste plano
 

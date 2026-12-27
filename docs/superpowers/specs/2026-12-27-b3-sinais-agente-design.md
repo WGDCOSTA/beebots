@@ -1,7 +1,7 @@
 # Sinais ao vivo e agente que aprende: mini índice e mini dólar
 
-Data: 27/12/2026. Situação: **aprovado pelo dono em 27/12/2026**, com as três recomendações da seção 12. Nada foi programado.
-A seção 7A, dos marcadores, foi pedida na aprovação e aguarda revisão junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
+Data: 27/12/2026. Situação: **aprovado pelo dono em 27/12/2026**, com as três recomendações da seção 12.
+A **etapa 1 (diário) está pronta**; as outras ainda não foram programadas. A seção 7A, dos marcadores, foi aprovada junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
 Detalha as etapas 2 e 3 do [projeto do scalper](2026-12-27-b3-scalper-design.md). Com **[nossa]** está o que nós decidimos e o dono pode mudar.
 
 ## 1. O que é e por quê
@@ -222,11 +222,13 @@ O dono pediu para usar mais marcadores e indicadores: no **mini índice**, para 
 | Padrão | Vezes | 1 min | 5 min | 30 min | Leitura |
 |---|---|---|---|---|---|
 | Absorção no topo ou fundo de 30 min, apostando na volta | 77 | 0 | +30 | +69 | O mais interessante; ainda cabe na sorte |
-| Varrida de 6 ou mais níveis, a favor | 97 | −16 | −2 | +34 | O preço devolve no primeiro minuto, menos que o custo |
+| Varrida de 6 ou mais níveis, a favor | 424 | −1 | +2 | +11 | Abaixo do custo |
 | Impulso, a favor | 212 | +7 | −1 | +3 | Quase nada depois do primeiro minuto |
 | Onda da UBS, a favor | 132 | +3 | +12 | +8 | Abaixo do custo |
 | Onda de XP, BTG e Toro, contra | 286 | −2 | +2 | −15 | Nada |
 | Divergência do saldo de agressão, contra | 35 | −23 | −18 | −77 | Falhou |
+
+**Correção.** A primeira versão desta tabela trazia 97 varridas (−16, −2 e +34 pontos), porque a exploração tinha um filtro que não estava escrito. Os números acima seguem a definição desta seção, conferida nos arquivos brutos da B3. Os outros padrões refeitos pelo programa ficaram com quase o mesmo número de vezes. O ganho da absorção no extremo caiu para +14 em 5 min e +29 em 30 min, com 82 vezes: mais um sinal de que cabe na sorte.
 
 Nenhum padrão passou do custo com segurança, e um mês é pouco. O caminho é **observar todos os dias**: as reações acontecem várias vezes por pregão, então ensinam mais rápido que os nossos 2 sinais diários.
 
@@ -274,7 +276,8 @@ Avaliadas a cada 10 s, das 9h30 às 17h30, no máximo uma vez a cada 5 min por p
 - Reiniciar relê os candles gravados e chega aos mesmos sinais.
 - **Troca de contrato.** As seis medem o tamanho dos últimos dias e precisam de pelo menos 5 pregões anteriores. Hoje o laboratório recomeça do zero a cada
   contrato; elas ficariam mudas por 5 pregões todo mês no WDO e a cada dois meses no WIN. Nos anos antigos do WDO isso não acontecia, porque a série era contínua.
-  O diário e a tela vão **emendar** os contratos: os candles do anterior são deslocados pela diferença entre os dois no fechamento do último pregão antes da troca.
+  O diário e a tela vão **emendar** os contratos: os candles do anterior são deslocados pela diferença entre os dois no fechamento do último pregão antes da troca
+  (o valor do meio nos últimos 10 minutos: no WDO de 27/11, o último negócio sozinho errava 5 pontos).
   Vale só para os indicadores; preço, stop e resultado são sempre os do contrato do dia. Para isso baixamos também o contrato seguinte naquele pregão.
 - A tela continua só em `127.0.0.1` e com senha. O leitor de dados atual basta para os sinais; só o filtro ao vivo de agressores pede mensagem nova da ProfitDLL.
 - `pnpm b3:scalp diario` baixa o dia, refaz os sinais e atualiza o diário. Pode ser agendado no Windows.
