@@ -1,6 +1,7 @@
 # Sinais ao vivo e agente que aprende: mini índice e mini dólar
 
-Data: 27/12/2026. Situação: **aguarda aprovação do dono**. Nada foi programado.
+Data: 27/12/2026. Situação: **aprovado pelo dono em 27/12/2026**, com as três recomendações da seção 12. Nada foi programado.
+A seção 7A, dos marcadores, foi pedida na aprovação e aguarda revisão junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
 Detalha as etapas 2 e 3 do [projeto do scalper](2026-12-27-b3-scalper-design.md). Com **[nossa]** está o que nós decidimos e o dono pode mudar.
 
 ## 1. O que é e por quê
@@ -198,13 +199,65 @@ Os limites da seção 5, os custos, as regras desta seção, a contagem de tenta
 | ProfitDLL | Corretoras e tipo de cada negócio, ao vivo. O significado do tipo será conferido na documentação | Mostrar e filtrar durante o pregão |
 | MT5 | Não traz corretoras | Não serve |
 
-- **Hoje jogamos fora as corretoras** ao guardar os negócios. O primeiro passo é guardá-las: por minuto e corretora, contratos comprados e vendidos na agressão, número e tamanho das ordens. Os arquivos somem da B3 em cerca de um mês.
+- **Hoje jogamos fora as corretoras** ao guardar os negócios. O primeiro passo é guardá-las: a cada 10 segundos e por corretora, contratos comprados e vendidos na agressão, contratos parados que foram agredidos, número de ordens e ordens grandes. Os arquivos somem da B3 em cerca de um mês.
 - **Perfil na tela:** por corretora, parte das agressões, tamanho médio, horários e o que o preço fez 1, 5 e 15 minutos depois.
 - **Duas hipóteses registradas agora**, testadas só em dias novos e contadas como tentativas:
   1. Não comprar quando XP, BTG e Toro, somadas, compram forte nos 5 minutos antes do sinal (e o espelho para venda).
   2. Só entrar se a UBS não estiver agredindo forte no sentido contrário.
 - "Forte" é o saldo entre os 20% maiores dos últimos 20 pregões, no mesmo horário **[nossa]**.
 - Com o MT5 como fonte, o filtro só pode ser avaliado à noite. Para o agente usá-lo ao vivo, é preciso a ProfitDLL.
+
+## 7A. Marcadores e reações do mercado
+
+O dono pediu para usar mais marcadores e indicadores: no **mini índice**, para entender como quem agride move o preço; no **mini dólar**, mais métricas.
+
+### O que medimos antes de escolher
+**Mini dólar, 173 indicadores de direção em 914 pregões de 2017 a 2021.** A primeira parte (548 pregões) escolheu; a segunda conferiu.
+- **Direção:** nenhum passou do que a sorte alcança: em mercados sorteados, o melhor de 692 testes chega a esse resultado em mais de 5% das vezes. Nove pareciam pagar o custo na primeira parte; na segunda, o ganho médio caiu de 2,3 para 0,7 ponto, abaixo do custo de 1,74.
+- **Uma pista:** os nove só funcionavam segurando **até o fim do dia**, e oito apostavam a favor do movimento (Tenkan-Kijun, Alligator, Squeeze Momentum, distância da abertura e outros). Seis continuaram pagando o custo, sem prova.
+- **Tamanho do movimento: isso, sim, dá para prever.** Com o ATR entre os 20% mais altos, a hora seguinte andou **3,2 vezes mais** do que com ele entre os 20% mais baixos, já descontado o horário. Volume relativo ao horário (2,2 vezes) e largura de Bollinger (2,2) também ajudam. Serve para stop, alvo e para evitar horas paradas, não para escolher o lado.
+
+**Mini índice, padrões de agressão em 19 pregões de dezembro.** Movimento a favor do padrão, antes do custo de 17,5 pontos:
+
+| Padrão | Vezes | 1 min | 5 min | 30 min | Leitura |
+|---|---|---|---|---|---|
+| Absorção no topo ou fundo de 30 min, apostando na volta | 77 | 0 | +30 | +69 | O mais interessante; ainda cabe na sorte |
+| Varrida de 6 ou mais níveis, a favor | 97 | −16 | −2 | +34 | O preço devolve no primeiro minuto, menos que o custo |
+| Impulso, a favor | 212 | +7 | −1 | +3 | Quase nada depois do primeiro minuto |
+| Onda da UBS, a favor | 132 | +3 | +12 | +8 | Abaixo do custo |
+| Onda de XP, BTG e Toro, contra | 286 | −2 | +2 | −15 | Nada |
+| Divergência do saldo de agressão, contra | 35 | −23 | −18 | −77 | Falhou |
+
+Nenhum padrão passou do custo com segurança, e um mês é pouco. O caminho é **observar todos os dias**: as reações acontecem várias vezes por pregão, então ensinam mais rápido que os nossos 2 sinais diários.
+
+### O que o diário passa a guardar
+1. **Reações:** cada vez que um padrão de agressão ocorre, em qualquer hora, o que o preço fez 1, 5, 15 e 30 minutos depois. Vale para os dois ativos.
+2. **Fotografia do sinal:** o valor de cada marcador no momento de cada sinal das seis, para comparar os que ganharam com os que perderam.
+
+| Ativo | Marcadores |
+|---|---|
+| **WIN (12)** | Saldo de agressão em 5 min e no dia; esforço (quanto o preço andou para esse saldo); ordens de 100+; varridas; saldo de XP+BTG+Toro; saldo da UBS; peso do maior agressor; volume para o horário; ATR; desvios da VWAP; dólar nos últimos 15 min |
+| **WDO (16)** | *Tamanho:* ATR, volume para o horário, largura de Bollinger. *Tendência:* Volatility Stop, Tenkan-Kijun, Alligator, ADX com direção. *Momento:* Squeeze Momentum, Awesome, IFR 14. *Níveis:* distância da abertura, desvios da VWAP, contagem TD, posição no dia. *Fluxo:* saldo de agressão, índice nos últimos 15 min |
+
+### Reações: definições fixas **[nossa]**
+Avaliadas a cada 10 s, das 9h30 às 17h30, no máximo uma vez a cada 5 min por padrão. "Forte" compara com o próprio dia até ali. O resultado conta a partir do passo seguinte.
+
+| Reação | Quando | Aposta medida |
+|---|---|---|
+| Impulso | Saldo de 5 min entre os 5% maiores e avanço acima do usual | A favor |
+| Absorção | Saldo entre os 20% maiores e avanço de no máximo metade do usual | Contra |
+| Absorção no extremo | Saldo entre os 10% maiores, último minuto sem avanço, no topo ou fundo de 30 min | Contra |
+| Exaustão | Após um impulso, o último minuto agride para o outro lado | Contra |
+| Divergência | Topo ou fundo de 30 min com o saldo já recuado em mais de 40% da faixa | Contra |
+| Varrida | Uma agressão atravessa 6 níveis de preço ou mais | A favor |
+| Onda XP+BTG+Toro | Saldo das três entre os 5% maiores | Contra |
+| Onda UBS | Saldo da UBS entre os 5% maiores | A favor |
+
+### Como isso vira aprendizado, sem enganar
+- Na etapa 1, marcadores e reações são **só observação**: não filtram nem criam sinais.
+- Dezembro já foi visto. As contagens de dezembro aparecem separadas, como "exemplo".
+- Com **60 pregões novos**, um marcador ou uma reação pode virar uma das 5 ideias semanais. A ideia nasce olhando esses dias e **só é provada nos seguintes**.
+- São 28 marcadores e 8 reações, fixos nesta versão. Cada um a mais aumenta a chance de um parecer bom por sorte; trocar a lista cria a versão 2, com contagem própria.
 
 ## 8. Como se encaixa no que existe
 
@@ -215,6 +268,7 @@ Os limites da seção 5, os custos, as regras desta seção, a contagem de tenta
 | `src/b3/scalp/agent.ts` | Posição fictícia, limites e recuperação após queda |
 | `src/b3/scalp/learn.ts` | Ideias, estágio, aposentadoria e vereditos |
 | `src/b3/scalp/flow.ts` | Agressão por corretora |
+| `src/b3/scalp/markers.ts`, `reactions.ts` | Fotografia do sinal; reações |
 | `data/b3/sinais.sqlite` | Banco próprio, separado do laboratório, que pode ser refeito a qualquer momento |
 
 - Reiniciar relê os candles gravados e chega aos mesmos sinais.
@@ -241,11 +295,11 @@ Os limites da seção 5, os custos, as regras desta seção, a contagem de tenta
 
 | Etapa | Entrega | Depende do seu Windows? | Aceite |
 |---|---|---|---|
-| **1. Diário** | Contratos emendados, seis regras congeladas, corretoras guardadas, resultado refeito à noite e resumo na aba Scalper | Não do MT5; só de rodar um comando por dia | Rodar duas vezes dá o mesmo resultado; sem a emenda, dezembro refeito bate com o laboratório; com ela, há sinais também logo após a troca |
+| **1. Diário** | Contratos emendados, seis regras congeladas, corretoras guardadas, marcadores e reações, resultado refeito à noite e resumo na aba Scalper | Não do MT5; só de rodar um comando por dia | Rodar duas vezes dá o mesmo resultado; sem a emenda, dezembro refeito bate com o laboratório; com ela, há sinais também logo após a troca |
 | **2. Tela ao vivo** | Seção 3 | Sim: aceite da fase 1 de dados, previsto a partir de 04/01/2027 | 5 pregões: sinal em até 3 s, nenhum muda, e ao vivo igual ao refeito, com toda diferença explicada |
 | **3. Agente** | Seção 5 e regra de saída | Sim | 5 pregões sem intervenção, nenhuma posição após o fechamento, saldo igual à soma das operações |
 | **4. Aprendizado** | Ideias, estágio e vereditos | Não | Com dados sorteados, sem vantagem nenhuma, o processo completo declara "comprovada" em menos de 5% das simulações |
-| **5. Agressores** | Perfil na tela e as duas hipóteses | Só o uso ao vivo, com ProfitDLL | Deduções da B3 conferidas com a ProfitDLL em 1 pregão |
+| **5. Agressores** | Perfil por corretora na tela e as duas hipóteses como filtro | Só o uso ao vivo, com ProfitDLL | Deduções da B3 conferidas com a ProfitDLL em 1 pregão |
 
 Cada etapa tem plano próprio e só começa com a anterior aceita, menos a 1, que pode começar já. **Quanto antes o diário começar, antes chega o veredito.**
 
@@ -258,7 +312,9 @@ Cada etapa tem plano próprio e só começa com a anterior aceita, menos a 1, qu
 | IA criando regras ou decidindo operações | Mais ideias | Custo por uso; pode já conhecer o passado; difícil de provar. Pode ser reavaliada depois |
 | Só a tela, sem agente | Mais curto | Ninguém mede o resultado |
 
-## 12. A confirmar pelo dono
+## 12. Confirmado pelo dono em 27/12/2026
+
+As três recomendações abaixo foram aceitas: seis "em teste", R$ 150 por dia também no dólar, MT5 ao vivo.
 
 1. **As seis podem entrar no agente "em teste"**, mesmo com poucos dados em dezembro? *Recomendamos sim: é dinheiro fictício.*
 2. **Limite diário no mini dólar:** manter R$ 150, que na prática para após a primeira perda, ou subir para R$ 400? *Recomendamos manter. O diário mede todos os sinais de qualquer forma.*

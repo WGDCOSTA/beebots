@@ -146,7 +146,7 @@ reprovação, resultado por dia, por hora, com o dobro dos custos, comparação 
 **Etapa 2, sinais:** método, ativo, tempo, direção, entrada, stop, alvo, validade em segundos, selo e resultado histórico. Som desligado de início. Sinal
 confirmado não muda. Cinza se a cotação parar por 10 s.
 
-As etapas 2 e 3 estão detalhadas em [Sinais ao vivo e agente que aprende](2026-12-27-b3-sinais-agente-design.md), que aguarda aprovação.
+As etapas 2 e 3 estão detalhadas em [Sinais ao vivo e agente que aprende](2026-12-27-b3-sinais-agente-design.md).
 
 **Etapa 3, agente:** 1 contrato fictício por ativo; só regras fixas. Usa os aprovados; sem nenhum, até 3 promissores, marcados "em teste". Reprovado
 nunca entra. Para no dia ao perder R$ 150 por ativo ou após 3 stops seguidos **[nossa]**; no máximo 20 operações por dia **[nossa]**.
