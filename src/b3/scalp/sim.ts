@@ -28,6 +28,10 @@ export interface Method {
   name: string;
   /** Candles of the same contract to see before the first order. */
   warmup: number;
+  /** Candles that a trade may last, except in surf. Without it, 20. */
+  hold?: number | undefined;
+  /** Made by looking at the old years, which then prove nothing about it. */
+  fromOld?: boolean | undefined;
   /** A new session. `past`: earlier candles of the same contract. */
   start(past: C[], tick: number): Step;
 }
@@ -55,6 +59,7 @@ export interface Run {
   trades: Trade[];
   orders: Array<{ at: number; order: Order }>;
   skippedCost: number;
+  hold: number;
 }
 
 /** `point` in reais; `fee` in reais per contract, each way. WIN's was checked on brokerage notes; WDO's is an estimate. */
@@ -315,7 +320,7 @@ export function single(day: Day, at: number, o: Order, target: Target, until: nu
 }
 
 export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 1): Run {
-  const run: Run = { trades: [], orders: [], skippedCost: 0 };
+  const run: Run = { trades: [], orders: [], skippedCost: 0, hold: m.hold ?? HOLD };
   let past: C[] = [];
   let symbol = "";
   for (const day of days) {
@@ -360,7 +365,7 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
       if (p.at < c.end) held++;
       if (now >= flatAt) leave(atMarket(path, flatAt, "fechamento"));
       else if (!surf && step.exit?.(c, p.side) && busy) leave(atMarket(path, now, "regra"));
-      else if (!surf && held >= HOLD) leave(atMarket(path, now, "tempo"));
+      else if (!surf && held >= run.hold) leave(atMarket(path, now, "tempo"));
       else if (surf && busy) trail(p, day.candles, i, tick);
     } else if (!busy) {
       if (said !== undefined) {

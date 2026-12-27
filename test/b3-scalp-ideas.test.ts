@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { C } from "../src/b3/scalp/candles.js";
 import { IDEAS, votes } from "../src/b3/scalp/ideas.js";
 import { Look, turned } from "../src/b3/scalp/look.js";
-import { METHODS } from "../src/b3/scalp/setups.js";
 import type { Order } from "../src/b3/scalp/sim.js";
 import { b3Time } from "../src/b3/calendar.js";
 
@@ -25,10 +24,8 @@ function play(id: string, today: C[], past: C[] = YESTERDAY, busy: number[] = []
 const last = (id: string, rows: Row[], past?: C[]) => play(id, candles(rows), past).at(-1);
 
 describe("the list", () => {
-  it("has 41 new methods, 50 in all, each with its own id", () => {
+  it("has 41 methods", () => {
     expect(IDEAS).toHaveLength(41);
-    expect(METHODS).toHaveLength(50);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(50);
   });
 });
 

@@ -9,13 +9,15 @@ Abra o PowerShell na pasta do projeto e rode, um de cada vez:
 
 ```
 pnpm b3:scalp baixar
+pnpm b3:scalp antigos
 pnpm b3:scalp testar
 ```
 
 Depois abra o atalho **Beebots B3** e entre na aba **Scalper**.
 
 O `baixar` pode levar meia hora ou mais: a B3 recusa pedidos rápidos, então ele espera entre um arquivo e outro. Se parar no meio, rode de
-novo; o que já veio está guardado. O `testar` leva cerca de 4 minutos.
+novo; o que já veio está guardado. O `antigos` leva menos de um minuto e só precisa
+rodar uma vez. O `testar` leva cerca de 7 minutos.
 
 ## Toda noite: não pule
 
@@ -26,7 +28,7 @@ prazo se perde. Quando quiser ver o resultado atualizado, rode `pnpm b3:scalp te
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 50 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 56 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -43,10 +45,25 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 | Situação | Significa |
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
-| ○ Reprovado | Perdeu dinheiro depois dos custos, ou não ganhou das entradas aleatórias |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 1.500 testes, alguns passam só por sorte |
+| ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 1.680 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
+
+## A prova dos anos antigos
+
+Um mês engana. Por isso o que não foi reprovado no mês é repetido em candles de anos passados, publicados por outras pessoas:
+
+| | Período | Candles | Origem |
+|---|---|---|---|
+| Mini dólar | mai/2017 a jan/2021, 914 pregões | 5 min | [iltonornelas](https://www.kaggle.com/datasets/iltonornelas/wdonm5) |
+| Mini índice | jun/2021 a out/2023, com falhas, cerca de 400 pregões | 2 e 5 min | [rafaelgeder](https://www.kaggle.com/datasets/rafaelgeder/mini-index-futures-win-dataset), licença só para uso não comercial |
+
+- Com 100 operações ou mais e prejuízo nesses anos, o teste é **reprovado**.
+- Os candles escondem a ordem dos preços dentro deles, o que prejudica alvos pequenos. O programa mede esse erro no mês atual. Se a perda
+  antiga for menor que ele, o teste fica em **Poucos dados**.
+- Lucro nos anos antigos **não aprova** nada, só aparece na coluna **Anos antigos**. Para aprovar continuam valendo os 12 meses e o cofre.
+- Não há candles antigos de 1 minuto, nem de 2 minutos no mini dólar: ali a coluna mostra "—" e um "Promissor" é mais fraco.
 
 ## Conferir no Profit (faça uma vez)
 
@@ -158,6 +175,25 @@ A venda é sempre a mesma regra de cabeça para baixo.
 | Método | Ideia |
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
+
+### Os 6 criados aqui
+
+Saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
+cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
+
+| Método | Pensado para | Ideia |
+|---|---|---|
+| Recuo à média de 21 após dia estreito | Mini índice | Entre 11 h e 14 h, toque na média de 21 e volta acima da de 9 |
+| Varrida de ontem após dia de queda | Mini índice | Perdeu a mínima de ontem e voltou, com ontem em queda |
+| Engolfo da manhã em dia curto | Mini índice | Candle que cobre o anterior, antes das 11 h, abaixo do fechamento de ontem |
+| Varrida de ontem com o dia subindo | Mini dólar | A mesma varrida, já acima da abertura e ainda abaixo do fechamento de ontem |
+| IFR2 perto do topo do dia | Mini dólar | IFR de 2 abaixo de 10, perto da máxima do dia, com ontem em queda |
+| MACD da manhã após dia estreito | Mini dólar | Virada do MACD antes das 11 h, perto da máxima do dia |
+
+O stop é uma parte da amplitude média dos últimos dias (20% ou 35%), e a operação pode durar até o fim do pregão. **São candidatos, não
+estratégias aprovadas.** Os seis lucraram também nos anos que a busca não viu, mas foram escolhidos por isso. O grupo inteiro de finalistas
+ganhou pouco nesses anos, menos do que o necessário para descartar sorte, e perdeu em dezembro de 2026. A coluna **Anos antigos** deles leva
+um asterisco: foi de lá que saíram. O código está em `src/b3/scalp/own.ts`.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

@@ -29,7 +29,7 @@ export interface Day {
   /** Every price, when it is known... */
   ts: Float64Array;
   price: Float64Array;
-  /** ...or one-minute bars, which hide the order of the prices inside them. */
+  /** ...or bars, of one minute except in the old years, which hide the order of the prices inside them. */
   bars: Bar[] | null;
 }
 
@@ -78,8 +78,9 @@ export function fromTicks(t: Ticks, asset: Asset, minutes: Minutes): Day {
   return { date: t.date, symbol: t.symbol, asset, closeMs: close, candles: b.candles, ts: t.ts.subarray(from, to), price: t.price.subarray(from, to), bars: null };
 }
 
-export function fromBars(symbol: string, date: string, bars: Bar[], asset: Asset, minutes: Minutes): Day {
-  const { open, close } = hours(asset, date, bars[bars.length - 1]?.ts ?? 0);
+/** `length`: minutes in each bar. */
+export function fromBars(symbol: string, date: string, bars: Bar[], asset: Asset, minutes: Minutes, length: Minutes = 1): Day {
+  const { open, close } = hours(asset, date, (bars[bars.length - 1]?.ts ?? 0) + (length - 1) * MINUTE);
   const kept = bars.filter((x) => x.ts >= open && x.ts < close);
   const b = new Builder(minutes * MINUTE, close);
   for (const x of kept) b.add(x.ts, x.o, x.h, x.l, x.c, x.vol, (x.h + x.l + x.c) / 3);

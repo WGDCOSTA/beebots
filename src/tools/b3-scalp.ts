@@ -5,12 +5,14 @@ import { createInterface } from "node:readline/promises";
 import { loadB3Config } from "../b3/config.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
 import { approveAll, checklist, fromStore, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
+import { collectOld } from "../b3/scalp/old.js";
 import { ScalpStore } from "../b3/scalp/store.js";
 import { B3Store } from "../b3/store.js";
 
 const HELP = `Uso:
   pnpm b3:scalp baixar                   guarda os negócios do mini índice e do mini dólar que a B3 ainda tem no ar
                                          (rode todo dia à noite: a B3 só mantém cerca de um mês)
+  pnpm b3:scalp antigos                  guarda candles de 2017 a 2023, para reprovar o que perdeu nesses anos (uma vez só)
   pnpm b3:scalp testar                   testa os métodos com esses negócios; só reprova ou marca como promissor
   pnpm b3:scalp sortear                  grava 5 operações em data/b3/scalp-conferencia.csv, para conferir no Profit
   pnpm b3:scalp aprovar                  testa com 12 meses de candles do leitor; o cofre fica de fora
@@ -23,11 +25,11 @@ const pct = (x: number) => `${Math.round(100 * x)}%`;
 
 function table(r: ScalpReport): void {
   log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos e antes do imposto.\nO melhor teste de cada método em cada ativo. Todos os ${r.rows.length} estão na aba Scalper.\n`);
-  log(`${"Ativo".padEnd(6)}${"Método".padEnd(47)}${"Tempo".padEnd(7)}${"Saída".padEnd(16)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
+  log(`${"Ativo".padEnd(6)}${"Método".padEnd(47)}${"Tempo".padEnd(7)}${"Saída".padEnd(16)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}${"Anos antigos".padStart(15)}  Situação`);
   // The best come first: a method's first row is its best.
   for (const x of r.rows.filter((x, i) => r.rows.findIndex((y) => y.method === x.method && y.asset === x.asset) === i)) {
     const s = x.stats;
-    log(`${x.asset.padEnd(6)}${x.name.padEnd(47)}${`${x.minutes}m`.padEnd(7)}${targetName(x.target).padEnd(16)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
+    log(`${x.asset.padEnd(6)}${x.name.padEnd(47)}${`${x.minutes}m`.padEnd(7)}${targetName(x.target).padEnd(16)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}${(x.old?.trades ? reais(x.old.perTrade) : "-").padStart(15)}  ${x.status}`);
   }
 }
 
@@ -47,6 +49,11 @@ async function main(): Promise<number> {
         const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, now: Date.now() });
         log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Faltam: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
         return 0;
+      }
+      case "antigos": {
+        const r = await collectOld({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir });
+        log(`Pronto: ${r.saved} arquivos novos.${r.missing.length ? ` Faltam ${r.missing.length}; rode de novo mais tarde.` : " Agora rode: pnpm b3:scalp testar"}`);
+        return r.missing.length ? 1 : 0;
       }
       case "testar":
         table(screenAll({ dir, store, log, now }));

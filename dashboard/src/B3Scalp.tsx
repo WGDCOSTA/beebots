@@ -18,6 +18,8 @@ interface Row {
   withoutBest: number;
   total2x: number;
   fromBars: number | null;
+  /** Absent in results from before the old years existed. */
+  old?: { from: string; until: string; sessions: number; trades: number; perTrade: number; total: number; hidden: number; seen: boolean } | null;
   control: number | null;
   skippedCost: number;
   status: "Reprovado" | "Poucos dados" | "Promissor" | "Pronto para o cofre" | "Aprovado";
@@ -186,6 +188,7 @@ function lead(source: Source, rows: Row[]): string {
 
 function Ranking({ rows, source, asset, surf }: { rows: Row[]; source: Source; asset: Asset; surf: boolean }) {
   const [all, setAll] = useState(false);
+  const past = rows.some((r) => r.old);
   // The best come first: a method's first row is its best.
   const best = rows.filter((r, i) => rows.findIndex((x) => x.method === r.method) === i);
   return (
@@ -194,7 +197,7 @@ function Ranking({ rows, source, asset, surf }: { rows: Row[]; source: Source; a
       <div className="b3-choices">
         <Choice label="Linhas" options={[["best", `O melhor de cada método (${best.length})`], ["all", `Todos os testes (${rows.length})`]]} value={all ? "all" : "best"} onChange={(v) => setAll(v === "all")} />
       </div>
-      <Table head={["Método", "Operações", "Acerto", "Empata em", ...(surf ? [] : ["Por operação"]), "Total", ...(surf ? ["Sem as 3 melhores"] : []), "Situação"]} caption={`1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.${asset === "WDO" ? " A taxa do mini dólar, R$ 1,20 na entrada e na saída, é uma estimativa." : ""}`}>
+      <Table head={["Método", "Operações", "Acerto", "Empata em", ...(surf ? [] : ["Por operação"]), "Total", ...(surf ? ["Sem as 3 melhores"] : []), ...(past ? ["Anos antigos"] : []), "Situação"]} caption={`1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.${past ? " “Anos antigos” é o resultado por operação em candles de 2017 a 2023; o * marca método criado a partir desses anos." : ""}${asset === "WDO" ? " A taxa do mini dólar, R$ 1,20 na entrada e na saída, é uma estimativa." : ""}`}>
         {(all ? rows : best).map((r) => (
           <tr key={r.id} className="b3-row">
             <th scope="row">
@@ -209,6 +212,7 @@ function Ranking({ rows, source, asset, surf }: { rows: Row[]; source: Source; a
             {!surf && <Num label="Por operação">{r.stats.trades ? money(r.stats.perTrade) : "—"}</Num>}
             <Num label="Total">{r.stats.trades ? money(r.stats.total) : "—"}</Num>
             {surf && <Num label="Sem as 3 melhores">{r.stats.trades > 3 ? money(r.withoutBest) : "—"}</Num>}
+            {past && <Num label="Anos antigos">{r.old?.trades ? `${money(r.old.perTrade)}${r.old.seen ? " *" : ""}` : "—"}</Num>}
             <Num label="Situação">
               <Status row={r} />
             </Num>
@@ -242,7 +246,7 @@ function Detail({ row }: { row: Row }) {
           </ul>
         </>
       )}
-      {row.status === "Promissor" && <p>Passou na triagem de um mês. Isso não prova que funciona: falta o teste com 12 meses de candles.</p>}
+      {row.status === "Promissor" && <p>Passou na triagem de um mês. Isso não prova que funciona: falta o teste com 12 meses de candles.{row.old === null && ` Também não há candles antigos de ${row.minutes} min neste ativo para conferir: veja como o método foi em 5 min.`}</p>}
       {row.status === "Pronto para o cofre" && (
         <p>
           Passou nas provas. O teste final só pode ser feito <strong>uma vez</strong>:{" "}
@@ -252,6 +256,7 @@ function Detail({ row }: { row: Row }) {
         </p>
       )}
       {row.status === "Aprovado" && <p>Passou também no cofre. Aprovado não significa recomendado: o próximo passo é acompanhar ao vivo, sem dinheiro.</p>}
+      {row.old?.seen && <p>Este método foi criado a partir dos anos antigos. O resultado neles não prova nada: só vale o que ele fizer daqui para a frente.</p>}
       <dl className="b3-facts">
         <div>
           <dt>Acerto</dt>
@@ -277,6 +282,14 @@ function Detail({ row }: { row: Row }) {
           <div>
             <dt>Total se só houvesse candles de 1 min</dt>
             <dd>{money(row.fromBars)}</dd>
+          </div>
+        )}
+        {row.old && (
+          <div>
+            <dt>
+              Anos antigos, {date(row.old.from)} a {date(row.old.until)}
+            </dt>
+            <dd>{row.old.trades ? `${money(row.old.total)} em ${number(row.old.trades)} operações (${money(row.old.perTrade)} cada)` : "nenhuma operação"}</dd>
           </div>
         )}
         <div>

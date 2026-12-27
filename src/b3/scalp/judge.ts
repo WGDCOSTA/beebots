@@ -1,6 +1,6 @@
 // Is a method better than chance, after its costs? A month of trades can only reject; a year of candles can approve.
 import type { Day } from "./candles.js";
-import { HOLD, COST, lastEntry, single, type Run, type Target } from "./sim.js";
+import { COST, lastEntry, single, type Run, type Target } from "./sim.js";
 
 export interface Stats {
   trades: number;
@@ -73,7 +73,7 @@ export function beatsControl(run: Run, days: Day[], target: Target, seed: number
       const day = open[Math.floor(random() * open.length)]!;
       const wanted = midnight(day.date) + clock + (random() - 0.5) * 3_600_000;
       const at = Math.max(day.candles[0]!.end, Math.min(wanted, lastEntry(day) - 1));
-      const t = single(day, at, { ...order, side: random() < 0.5 ? 1 : -1 }, target, target === "surf" ? Infinity : at + HOLD * length);
+      const t = single(day, at, { ...order, side: random() < 0.5 ? 1 : -1 }, target, target === "surf" ? Infinity : at + run.hold * length);
       if (!t) continue;
       sum += t.reais;
       count++;
@@ -94,6 +94,31 @@ export function screen(s: Stats, control: number): { status: "Reprovado" | "Pouc
   if (s.total <= 0) reasons.push("deu prejuízo depois dos custos");
   if (control < MIN_CONTROL) reasons.push(CONTROL(control));
   return { status: reasons.length ? "Reprovado" : "Promissor", reasons };
+}
+
+/** The same combination in the candles of past years. */
+export interface Old {
+  from: string;
+  until: string;
+  sessions: number;
+  trades: number;
+  perTrade: number;
+  total: number;
+  /** Reais per trade that candles this long took from this month's result, against the same days with every trade. */
+  hidden: number;
+  /** The method was made by looking at these years. */
+  seen: boolean;
+}
+
+const MIN_OLD = 100;
+type Screened = ReturnType<typeof screen>;
+
+/** The old years can only take away. */
+export function judgeOld(now: Screened, old: Old | null): Screened {
+  if (now.status === "Reprovado" || !old || old.trades < MIN_OLD || old.perTrade > 0) return now;
+  const lost = `perdeu nos anos antigos: R$ ${Math.abs(old.perTrade).toFixed(2).replace(".", ",")} por operação, em ${old.trades} operações de ${old.from.slice(0, 4)} a ${old.until.slice(0, 4)}`;
+  if (old.perTrade + old.hidden <= 0) return { status: "Reprovado", reasons: [lost] };
+  return now.status === "Promissor" ? { status: "Poucos dados", reasons: [`${lost}. Mas os candles escondem parte do resultado deste teste, e a perda pode vir disso`] } : now;
 }
 
 export interface Verdict {

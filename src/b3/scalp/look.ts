@@ -78,9 +78,9 @@ export class Look {
   get yesterday(): Session | undefined {
     return this.days[this.days.length - 1];
   }
-  /** Mean range of the earlier sessions, at least `min` of them. */
-  dayRange(min = 1): number {
-    const d = this.days.slice(-14);
+  /** Mean range of the last `most` sessions, today's aside, if there are at least `min`. */
+  dayRange(min = 1, most = 14): number {
+    const d = this.days.slice(-most);
     return d.length < min ? NaN : d.reduce((a, x) => a + x.h - x.l, 0) / d.length;
   }
 

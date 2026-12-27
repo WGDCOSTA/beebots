@@ -5,12 +5,14 @@ import type { C } from "./candles.js";
 import { Look, turned } from "./look.js";
 import type { Method, Order } from "./sim.js";
 
-interface Want {
+export interface Want {
   /** null = at the market. Otherwise buys when the price rises to it. */
   level: number | null;
   stop: number;
   /** Price of the author's own target; without it, once and twice the risk. */
   goal?: number;
+  /** Price of the long target; without it, twice the risk or `goal`. The stop then goes to the entry only there. */
+  far?: number;
 }
 type Rule = (x: Look) => Want | null | false | undefined;
 interface More {
@@ -21,14 +23,16 @@ interface More {
   /** While true, an order that was not filled moves to each new candle. */
   roll?: (x: Look) => boolean;
   exit?: (x: Look) => boolean;
+  hold?: number;
+  fromOld?: boolean;
 }
 const ROLLS = 5;
 /** More candles than any rule reads one by one. */
 const LOOK_BACK = 30;
 
-function idea(id: string, name: string, rule: Rule, { warmup = 100, once = false, roll, exit }: More = {}): Method {
+export function idea(id: string, name: string, rule: Rule, { warmup = 100, once = false, roll, exit, hold, fromOld }: More = {}): Method {
   return {
-    id, name, warmup,
+    id, name, warmup, hold, fromOld,
     start(past, tick) {
       const up = new Look(past, tick);
       const looks = [up, up.upsideDown()] as const;
@@ -68,8 +72,9 @@ function idea(id: string, name: string, rule: Rule, { warmup = 100, once = false
           const from = w.level ?? c.c * side;
           const risk = from - w.stop;
           const own = w.goal === undefined ? risk : w.goal - from;
+          const long = w.far === undefined ? Math.max(own, 2 * risk) : w.far - from;
           if (!(risk > 0) || !(own > 0) || !Number.isFinite(risk + own)) return null;
-          asked = { side, level: w.level === null ? null : w.level * side, stop: w.stop * side, target: { short: own, long: Math.max(own, 2 * risk) }, breakeven: risk, candles: 1 };
+          asked = { side, level: w.level === null ? null : w.level * side, stop: w.stop * side, target: { short: own, long }, breakeven: w.far === undefined ? risk : long, candles: 1 };
           return asked;
         },
       };

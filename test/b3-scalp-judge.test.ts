@@ -5,7 +5,7 @@ import { approve, approveVault, beatsControl, screen, stats } from "../src/b3/sc
 import { simulate, type Method, type Run, type Trade } from "../src/b3/scalp/sim.js";
 
 const trade = (reais: number, date = "2026-12-01"): Trade => ({ date, side: 1, in: 0, out: 1, entry: 1, exit: 1, points: 0, reais, why: "stop" });
-const run = (trades: Trade[]): Run => ({ trades, orders: [], skippedCost: 0 });
+const run = (trades: Trade[]): Run => ({ trades, orders: [], skippedCost: 0, hold: 20 });
 const DATES = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-14"];
 /** 200 trades, 60% of +10 and 40% of -10, spread over the dates. */
 const good = Array.from({ length: 200 }, (_, i) => trade(i % 5 < 3 ? 10 : -10, DATES[Math.floor(i / 20)]));

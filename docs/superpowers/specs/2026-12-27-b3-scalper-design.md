@@ -90,7 +90,7 @@ Duas outras saídas para as mesmas entradas, só no mini índice; no mini dólar
 
 ### Mais 41 métodos (pedidos e aprovados em 27/12/2026)
 O dono pediu uma pesquisa de estratégias e a simulação das 50 melhores. As 9 existentes ficam; entram 41, com as mesmas entradas, custos e provas.
-São 50 métodos × 3 tempos × 8 saídas no WIN e 2 no WDO = **1.500 combinações** (1.200 WIN, 300 WDO).
+São 50 métodos × 3 tempos × 8 saídas no WIN e 2 no WDO = **1.500 combinações** (1.200 WIN, 300 WDO). Com os 6 métodos criados aqui, são 56 métodos e **1.680**; a prova dos anos antigos está em [B3_SCALPER.md](../../B3_SCALPER.md#a-prova-dos-anos-antigos).
 
 - **Critério:** regra pública, que se escreve sem interpretação e cabe em um mês de dados. Ficaram de fora as que precisam de 10 a 20 pregões anteriores do mesmo contrato, de ordens limitadas, do livro de ofertas ou de leitura visual (Elliott, Gann, harmônicos).
 - **Alvo próprio do autor** (média, VWAP, fechamento de ontem) vira o alvo curto; o longo é o maior entre ele e 2 vezes o risco. Sem alvo do autor, vale a regra acima.

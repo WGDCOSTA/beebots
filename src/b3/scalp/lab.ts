@@ -7,7 +7,8 @@ import type { B3Store } from "../store.js";
 import type { Bar } from "../types.js";
 import { fromBars, fromTicks, type Day, type Minutes } from "./candles.js";
 import { ASSETS, contractOn, days as savedDays, type Asset } from "./download.js";
-import { approve, approveVault, beatsControl, screen, stats, type Stats, type Verdict } from "./judge.js";
+import { approve, approveVault, beatsControl, judgeOld, screen, stats, type Old, type Stats, type Verdict } from "./judge.js";
+import { oldDays } from "./old.js";
 import { METHODS } from "./setups.js";
 import { PROFITS, simulate, type Method, type Run, type Target, type Trade } from "./sim.js";
 import type { Period, ScalpStore } from "./store.js";
@@ -30,6 +31,8 @@ export interface ScalpRow {
   total2x: number;
   /** Trades only: the same days simulated from one-minute bars, to show how much the candles hide. */
   fromBars: number | null;
+  /** Trades only: the same test in past years. Null = without candles of this size, or already rejected. */
+  old: Old | null;
   /** Share of random versions beaten. Null = not measured, because the method had already failed. */
   control: number | null;
   skippedCost: number;
@@ -139,12 +142,16 @@ export function screenAll(d: Common & { dir: string }): ScalpReport {
     for (const minutes of MINUTES) {
       d.log(`${asset}, candles de ${minutes} min: ${ticks.length} pregões...`);
       const days = ticks.map((t) => fromTicks(t, asset, minutes));
+      const past = oldDays(d.dir, asset, minutes);
+      const coarse = past.length ? days.map((x) => fromBars(x.symbol, x.date, x.candles.map((c) => ({ ...c, trades: 0 })), asset, minutes, minutes)) : [];
       const bars = ticks.map((t, i) => fromBars(t.symbol, t.date, minuteBars(days[i]!), asset, minutes));
       for (const c of all.filter((x) => x.minutes === minutes)) {
         const run = simulate(c.m, days, c.target);
         const s = stats(run, days.length);
         const control = beatsControl(run, days, c.target, 1);
-        const row = { ...base(c, "negocios"), stats: s, withoutBest: withoutBest(run), total2x: total(simulate(c.m, days, c.target, 2)), fromBars: total(simulate(c.m, bars, c.target)), control, skippedCost: run.skippedCost, ...screen(s, control) };
+        const first = screen(s, control);
+        const old = first.status === "Reprovado" ? null : inThePast(c, past, coarse, s);
+        const row = { ...base(c, "negocios"), stats: s, withoutBest: withoutBest(run), total2x: total(simulate(c.m, days, c.target, 2)), fromBars: total(simulate(c.m, bars, c.target)), control, skippedCost: run.skippedCost, old, ...judgeOld(first, old) };
         rows.push(row);
         details.set(row.id, detail(run, days.map((x) => x.date)));
       }
@@ -153,6 +160,14 @@ export function screenAll(d: Common & { dir: string }): ScalpReport {
   const report: ScalpReport = { source: "negocios", created: d.now, from: dates[0]!, until: dates[dates.length - 1]!, sessions: dates.length, attempts: d.store.attempts(), rows: sorted(rows) };
   d.store.putReport(report, details);
   return report;
+}
+
+/** `coarse`: this month's sessions, as if only candles of the old years' size were known. */
+function inThePast(c: Combination, past: Day[], coarse: Day[], now: Stats): Old | null {
+  if (!past.length) return null;
+  const { trades, perTrade, total } = stats(simulate(c.m, past, c.target), past.length);
+  const month = stats(simulate(c.m, coarse, c.target), coarse.length);
+  return { from: past[0]!.date, until: past[past.length - 1]!.date, sessions: past.length, trades, perTrade, total, hidden: month.trades ? Math.max(0, now.perTrade - month.perTrade) : 0, seen: c.m.fromOld ?? false };
 }
 
 /** What MT5 would have given for the same day. */
@@ -235,7 +250,7 @@ export function approveAll(d: ApproveDeps): ScalpReport {
     const quick = approve({ run, run2x, control: null, luck: null, dates: own });
     const control = quick.passed ? beatsControl(run, days, c.target, 1) : null;
     const { passed, reasons } = quick.passed ? approve({ run, run2x, control, luck: luck(daily, i, { block: 5 }), dates: own }) : quick;
-    const row: ScalpRow = { ...base(c, "candles"), stats: stats(run, own.length), withoutBest: withoutBest(run), total2x: total(run2x), fromBars: null, control, skippedCost: run.skippedCost, status: passed ? "Pronto para o cofre" : "Reprovado", reasons };
+    const row: ScalpRow = { ...base(c, "candles"), stats: stats(run, own.length), withoutBest: withoutBest(run), total2x: total(run2x), fromBars: null, old: null, control, skippedCost: run.skippedCost, status: passed ? "Pronto para o cofre" : "Reprovado", reasons };
     rows.push(withVault(row, d.store));
     details.set(row.id, detail(run, own));
   });

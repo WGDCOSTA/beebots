@@ -1,6 +1,6 @@
 // Reads the file with every trade of a contract in one session, as B3 publishes it, and keeps only what a chart needs.
 import { Readable } from "node:stream";
-import { crc32, createInflateRaw, gunzipSync, gzipSync } from "node:zlib";
+import { crc32, createInflateRaw, gunzipSync, gzipSync, inflateRawSync } from "node:zlib";
 import { b3Time } from "../calendar.js";
 
 /** One entry per price change, and one more at the start of each minute; vol sums the contracts until the next entry. */
@@ -53,6 +53,14 @@ function entry(zip: Buffer): Entry {
   } catch {
     throw incomplete("índice do ZIP inválido");
   }
+}
+
+/** A small archive's only file. */
+export function unzip(zip: Buffer): Buffer {
+  const e = entry(zip);
+  const data = inflateRawSync(e.data);
+  if (data.length !== e.size || crc32(data) !== e.crc) throw incomplete("o conteúdo não confere");
+  return data;
 }
 
 /** The text is over 400 MB on a busy day, so it is read in pieces. */

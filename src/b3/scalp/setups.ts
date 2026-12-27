@@ -5,6 +5,7 @@ import { adx } from "../../lab/series.js";
 import type { C } from "./candles.js";
 import { classic, pcm } from "./fimathe.js";
 import { IDEAS } from "./ideas.js";
+import { OWN } from "./own.js";
 import { turned } from "./look.js";
 import type { Method, Order } from "./sim.js";
 
@@ -251,4 +252,4 @@ const vwapPullback = setup(
 );
 
 export const SETUPS: Method[] = [setup91, setup92, pontoContinuo, holyGrail, secondEntry, openingRange, vwapPullback];
-export const METHODS: Method[] = [classic, pcm, ...SETUPS, ...IDEAS];
+export const METHODS: Method[] = [classic, pcm, ...SETUPS, ...IDEAS, ...OWN];
