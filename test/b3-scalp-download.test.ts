@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { collect, contractOn, days, flowOf, gapBefore, nextSession } from "../src/b3/scalp/download.js";
-import { unpack } from "../src/b3/scalp/trades.js";
+import { pack, unpack } from "../src/b3/scalp/trades.js";
 import { trade, tradesZip } from "./b3-scalp-util.js";
 
 type Reply = { status: number; body?: Buffer };
@@ -178,6 +178,24 @@ describe("collecting trades", () => {
     expect(asked.filter((x) => x.endsWith("-15") || x.endsWith("-16"))).toEqual([]);
     rmSync(join(d.dir, "emendas"), { recursive: true });
     expect(gapBefore(d.dir, "WIN", "2026-12-16")).toBeNull();
+  });
+
+  it("one stray trade at the end does not move the averages", () => {
+    const dir = mkdtempSync(join(tmpdir(), "scalp-"));
+    const put = (folder: string, symbol: string, list: Array<[string, number]>) => {
+      mkdirSync(join(dir, folder), { recursive: true });
+      const of = (f: (x: [string, number]) => number) => Float64Array.from(list, f);
+      writeFileSync(join(dir, folder, `${symbol}_2026-11-27.gz`), pack({ symbol, date: "2026-11-27", ts: of(([t]) => b3Time("2026-11-27", t)), price: of(([, p]) => p), vol: of(() => 1) }));
+    };
+    // 40 points apart at noon, 33 at the end, and the old one's last trade is ten points out.
+    put("negocios", "WDOZ26", [["12:00", 5500], ["18:20", 5560], ["18:22", 5562], ["18:24", 5566], ["18:26", 5568], ["18:28", 5570], ["18:29", 5580]]);
+    put("emendas", "WDOF27", [["12:01", 5540], ["18:21", 5593], ["18:23", 5595], ["18:25", 5599], ["18:27", 5601], ["18:29", 5603]]);
+    expect(gapBefore(dir, "WDO", "2026-11-30")).toBe(33);
+    // One trade is enough when there is no other, and none before it means that there is nothing to compare.
+    put("emendas", "WDOF27", [["12:01", 5540]]);
+    expect(gapBefore(dir, "WDO", "2026-11-30")).toBe(40);
+    put("emendas", "WDOF27", [["11:00", 5540]]);
+    expect(gapBefore(dir, "WDO", "2026-11-30")).toBeNull();
   });
 
   it("knows the next session", () => {

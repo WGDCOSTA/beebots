@@ -6,7 +6,7 @@ import { b3Date, b3Time, sessionOn } from "../calendar.js";
 import { CLOSED } from "../calendar-data.js";
 import type { Net } from "../daily/download.js";
 import { FlowBuilder, packFlow, unpackFlow, type Flow } from "./flow.js";
-import { HeaderOnly, pack, readTrades, unpack } from "./trades.js";
+import { HeaderOnly, pack, readTrades, unpack, type Ticks } from "./trades.js";
 
 export type Asset = "WIN" | "WDO";
 export const ASSETS: readonly Asset[] = ["WIN", "WDO"];
@@ -71,22 +71,33 @@ export function flowOf(dir: string, symbol: string, date: string): Flow | null {
   return existsSync(path) ? unpackFlow(readFileSync(path)) : null;
 }
 
-/** The last price inside the session. */
-function closing(path: string, asset: Asset): number {
-  const t = unpack(readFileSync(path));
+/** How many of the day's trades came before the session closed. */
+function inSession(t: Ticks, asset: Asset): number {
   const s = sessionOn(asset === "WIN" ? "win" : "wdo", t.date);
-  let i = t.ts.length - 1;
-  while (i > 0 && s.status === "open" && t.ts[i]! >= s.closeMs) i--;
-  return t.price[i]!;
+  let n = t.ts.length;
+  while (n > 1 && s.status === "open" && t.ts[n - 1]! >= s.closeMs) n--;
+  return n;
 }
 
-/** On the first session of a contract: how much higher it was than the one it replaced, at the last close of that one.
+/** The end of the day, for comparing two contracts. */
+const END_MS = 10 * 60_000;
+
+/** On the first session of a contract: how much higher it was than the one it replaced, at the last close of that one. The
+ * middle of the last minutes, trade by trade: a single stray trade at the end would move every average.
  * Null when the contract did not change, or when one of the two prices is missing. */
 export function gapBefore(dir: string, asset: Asset, date: string): number | null {
   const eve = lastSession(date);
   const [old, now] = [contractOn(asset, eve), contractOn(asset, date)];
   const [from, to] = [join(folder(dir), `${old}_${eve}.gz`), nextFile(dir, now, eve)];
-  return old === now || !existsSync(from) || !existsSync(to) ? null : closing(to, asset) - closing(from, asset);
+  if (old === now || !existsSync(from) || !existsSync(to)) return null;
+  const [a, b] = [unpack(readFileSync(from)), unpack(readFileSync(to))];
+  const [ends, last] = [inSession(a, asset), inSession(b, asset) - 1];
+  const apart: number[] = [];
+  for (let i = last, j = ends - 1; i >= 0 && b.ts[i]! >= b.ts[last]! - END_MS; i--) {
+    while (j >= 0 && a.ts[j]! > b.ts[i]!) j--;
+    if (j >= 0) apart.push(b.price[i]! - a.price[j]!);
+  }
+  return apart.length ? apart.sort((x, y) => x - y)[apart.length >> 1]! : null;
 }
 
 function write(path: string, body: Buffer): void {
