@@ -101,7 +101,7 @@ Os valores e textos acima são só ilustração.
 - **Candle completo ou nada.** O sinal espera o último minuto do candle chegar, em vez de decidir sem ele depois de 3 s. Passando de 10 s do fechamento, entra como atrasado. O atraso de cada candle fica gravado, para conferir o aceite dos 3 s.
 - **Mais de 5 minutos faltando hoje**, ou o último pregão ausente: nenhum sinal, com o motivo na tela.
 - **O fim da operação** vem das cotações de cada segundo e, quando o minuto fecha, da máxima e da mínima dele: um toque rápido no alvo ou no stop pode cair entre duas cotações.
-- **As quatro regras em observação** também são gravadas ao vivo, sem convite nem som.
+- **As regras em observação** (cinco, desde a versão 3) também são gravadas ao vivo, sem convite nem som.
 - **Contrato diferente:** se o leitor acompanhar outro contrato que não o do diário, não há sinais daquele ativo no dia. Pode ocorrer no último dia de um contrato do dólar.
 - **Arquivos:** `live.ts` (motor e conferência), `follow.ts` (saída), `live-store.ts` (banco), `reasons.ts` (textos), `dashboard/src/B3Live.tsx` (tela).
 
@@ -154,6 +154,7 @@ aberta: nos anos antigos, com as três regras do dólar e uma posição por vez,
 **O stop de cada operação não muda.** Com alvo igual e stop de 1,5 a 3 vezes mais longe, ou fixo em R$ 500, R$ 1.000 e R$ 2.000, a taxa de acerto das
 seis subiu (WIN: de 50% para até 64%), mas a maior queda acumulada quase sempre cresceu (WIN: de R$ 1.395 para até R$ 2.994; WDO: de R$ 3.126 para até
 R$ 6.174). O total do WDO caiu em todos os casos; o do WIN ficou entre −22% e +10%. São os mesmos dados em que as regras foram escolhidas.
+A `varrida-queda` com stop de R$ 1.000 foi a exceção e entrou no diário **só em observação**, a pedido do dono (`varrida-queda-larga`, limite de queda R$ 1.950).
 
 ## 6. Como ele aprende
 

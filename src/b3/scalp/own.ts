@@ -1,10 +1,10 @@
-// Ten methods made here. The first six are from a search over about a million combinations of entry, filters and exit in the mini index of
+// Eleven methods made here. The first six are from a search over about a million combinations of entry, filters and exit in the mini index of
 // 2021-22, the full index of 2009-13 and the mini dollar of 2017-19. Of what was chosen there, these gained in the last part
 // of the years too, which the search did not see; as a group, though, by no more than luck could give. They are candidates to
 // watch, not proven. The numbers are the search's: changing them to fit a new month would undo what little they prove.
 import { idea, type Want } from "./ideas.js";
 import type { Look } from "./look.js";
-import type { Method } from "./sim.js";
+import { COST, type Method } from "./sim.js";
 
 const HOUR = 3_600_000;
 const OPTIONS = { hold: Infinity, fromOld: true };
@@ -33,13 +33,17 @@ const pointingDown = (x: Look) => x.ema(20) < x.ema(80) && x.at().c < x.ema(80);
 const swept = (x: Look) => x.n > 1 && !!x.yesterday && x.low(x.n) < x.yesterday.l && x.at().c > x.yesterday.l && x.at(1).c <= x.yesterday.l;
 const turnedUp = (x: Look, back = 0) => x.macd(back).line > x.macd(back).signal;
 
+/** The points that lose this much with one contract. */
+const pointsOf = (x: Look, reais: number) => reais / Object.values(COST).find((c) => c.tick === x.tick)!.point;
+const sweptAfterFall = (x: Look) => swept(x) && fell(x) && x.ema(80) < x.ema(80, 6) && want(x, 0.2, 2, 4);
+
 const QUICK = [6, 19, 9] as const;
 
 export const OWN: Method[] = [
   // Mini index.
   idea("recuo-dia-estreito", "Recuo à média de 21 após dia estreito (nosso)", (x) =>
     narrow(x) && midday(x) && turnedUp(x) && x.at().l <= x.ema(21) && x.at().c > x.ema(9) && x.rising(21) && want(x, 0.2, 4, Infinity), OPTIONS),
-  idea("varrida-queda", "Varrida de ontem após dia de queda (nosso)", (x) => swept(x) && fell(x) && x.ema(80) < x.ema(80, 6) && want(x, 0.2, 2, 4), OPTIONS),
+  idea("varrida-queda", "Varrida de ontem após dia de queda (nosso)", sweptAfterFall, OPTIONS),
   idea("engolfo-manha", "Engolfo da manhã em dia curto (nosso)", (x) =>
     morning(x) && underYesterday(x) && x.n > 1 && x.high(x.n) - x.low(x.n) < 0.6 * range(x) && x.at(1).c < x.at(1).o && x.at().c > x.at(1).h && want(x, 0.35, 1, 4), OPTIONS),
   // Mini dollar.
@@ -60,4 +64,11 @@ export const OWN: Method[] = [
   }, OPTIONS),
   idea("di-contra", "Contra a virada do DI acima da VWAP (nosso)", (x) =>
     pointingDown(x) && x.at().c > x.at().vwap && x.n > 1 && x.adx(8).ahead < 0 && x.adx(8, 1).ahead >= 0 && want(x, 0.4, 2, Infinity), OPTIONS),
+
+  // The owner accepts losses of R$ 500 to 2.000. Of ten rules and six wider stops tried on the years they came from, this one
+  // gained most over the rule's own stop: it may well be luck. Same entry and targets as varrida-queda. Only watched.
+  idea("varrida-queda-larga", "Varrida de ontem após dia de queda, stop de R$ 1.000 (nosso)", (x) => {
+    const w = sweptAfterFall(x);
+    return w && { ...w, stop: x.at().c - pointsOf(x, 1000) };
+  }, OPTIONS),
 ];

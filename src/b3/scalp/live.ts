@@ -9,7 +9,7 @@ import { fromBars, type C } from "./candles.js";
 import type { DiaryDay } from "./diary-store.js";
 import { BEFORE, Days, methodOf, MINUTES, SIGNAL_MS } from "./diary.js";
 import { ASSETS, contractOn, lastSession, type Asset } from "./download.js";
-import { Follow, reaisAt, type Exit } from "./follow.js";
+import { contractsFor, Follow, reaisAt, type Exit } from "./follow.js";
 import { FROZEN } from "./frozen.js";
 import { fromStore } from "./lab.js";
 import type { LiveSignal, LiveStore, Result } from "./live-store.js";
@@ -97,6 +97,9 @@ interface Side {
   until: number;
 }
 
+/** Reais: the loss a day for each asset in the agent's design, inside the R$ 500 to 2.000 that the owner accepts. */
+const LOSS = 500;
+
 export interface SignalView {
   side: 1 | -1;
   signalAt: number;
@@ -105,6 +108,11 @@ export interface SignalView {
   entry: number | null;
   stop: number;
   target: number | null;
+  /** From the entry, negative against. Times the value of a point, the result before costs. */
+  stopPoints: number | null;
+  targetPoints: number | null;
+  /** Contracts that fit in LOSS, by the signal's own stop. The simulation always has one. */
+  size: { loss: number; contracts: number } | null;
   /** Reais, fees paid. The stop also slips a tick. */
   atStop: number | null;
   atTarget: number | null;
@@ -359,6 +367,8 @@ export class LiveSignals {
     if (!s.late && !this.fresh(s, entering, now)) side.passed.add(key);
     return {
       side: s.side, signalAt: s.signalAt, shownAt: s.shownAt, late: s.late, entry: base, stop, target,
+      stopPoints: base === null ? null : (stop - base) * s.side, targetPoints: base === null || target === null ? null : (target - base) * s.side,
+      size: base === null ? null : { loss: LOSS, contracts: contractsFor(asset, (base - s.stop) * s.side, LOSS) },
       atStop: base === null ? null : reaisAt(asset, s.side, base, stop) - EXIT_TICKS * tick * point, atTarget: base === null || target === null ? null : reaisAt(asset, s.side, base, target),
       moved: base === null || price === null ? null : (price - base) * s.side, now: result || base === null || price === null ? null : reaisAt(asset, s.side, base, price),
       invite: !s.late && !result && !!quote && !side.passed.has(key), why: reasonOf(s.method)[s.side > 0 ? "buy" : "sell"], result,

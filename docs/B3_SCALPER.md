@@ -58,13 +58,14 @@ Para funcionar, precisa de duas coisas:
 | ■ **Cotação parada**, **Em leilão**, **Leitor parado** | Sem direção e sem sinal novo até os preços voltarem |
 | **estimado** | O fim da operação foi refeito com os candles de 1 minuto, porque a tela não viu os preços |
 
-- Entrada, stop e alvo já vêm em reais, para 1 contrato e com as taxas.
+- Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
+- **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
 - O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As quatro regras em observação ficam recolhidas, sem convite e sem som.
+- As cinco regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
-Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: os 37 sinais foram os mesmos do diário da noite. **Ainda falta conferir com o MetaTrader 5 de verdade.**
+Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: os 40 sinais foram os mesmos do diário da noite. **Ainda falta conferir com o MetaTrader 5 de verdade.**
 
 ## O diário dos sinais
 
@@ -72,7 +73,7 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras quatro regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras cinco regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -90,7 +91,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 61 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 62 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -110,7 +111,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.562 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.604 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -253,7 +254,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
 
-### Os 10 criados aqui
+### Os 11 criados aqui
 
 Os seis primeiros saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
 cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
@@ -298,6 +299,18 @@ Das que lucraram nos anos guardados também com o dobro dos custos, ficou a mais
 | Contra a virada do DI acima da VWAP | Mini dólar | O DI de 8 vira para baixo acima da VWAP, com as médias caindo: compra |
 
 **Não estão aprovadas.** O grupo não passou no limite que tínhamos fixado, por isso ficam só em observação.
+
+#### A varrida com stop de R$ 1.000
+
+É a **Varrida de ontem após dia de queda**, com a mesma entrada e os mesmos alvos, mas com stop de R$ 1.000 (5.000 pontos no mini índice). Veio do teste de
+stops mais largos em dez regras; esta foi a que mais ganhou com a mudança, então pode ser sorte. Também fica só em observação.
+
+| Mini índice, anos antigos | Operações | Acerto | Total | Maior queda | Pior operação |
+|---|---|---|---|---|---|
+| Stop da regra | 212 | 44% | +R$ 2.679 | R$ 736 | −R$ 131 |
+| Stop de R$ 1.000 | 154 | 65% | +R$ 4.577 | R$ 881 | −R$ 466 |
+
+Nesses anos o stop de R$ 1.000 nunca foi atingido: a operação saiu no alvo ou no fim do dia. Uma perda de R$ 1.000 é possível.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

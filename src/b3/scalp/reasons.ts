@@ -7,16 +7,18 @@ interface Reason {
   until?: number;
 }
 
+const SWEPT_AFTER_FALL: Reason = {
+  buy: "Ontem caiu. O preço furou a mínima de ontem e fechou de volta acima dela, com a média de 80 caindo.",
+  sell: "Ontem subiu. O preço furou a máxima de ontem e fechou de volta abaixo dela, com a média de 80 subindo.",
+};
 const REASONS: Record<string, Reason> = {
   "recuo-dia-estreito": {
     from: 11, until: 14,
     buy: "Ontem foi estreito. O preço encostou na média de 21, que sobe, e fechou acima da de 9, com o MACD para cima.",
     sell: "Ontem foi estreito. O preço encostou na média de 21, que cai, e fechou abaixo da de 9, com o MACD para baixo.",
   },
-  "varrida-queda": {
-    buy: "Ontem caiu. O preço furou a mínima de ontem e fechou de volta acima dela, com a média de 80 caindo.",
-    sell: "Ontem subiu. O preço furou a máxima de ontem e fechou de volta abaixo dela, com a média de 80 subindo.",
-  },
+  "varrida-queda": SWEPT_AFTER_FALL,
+  "varrida-queda-larga": SWEPT_AFTER_FALL,
   "engolfo-manha": {
     until: 11,
     buy: "O dia ainda é curto e está abaixo do fechamento de ontem. Depois de um candle de baixa, este fechou acima da máxima dele.",

@@ -113,6 +113,10 @@ describe("live signals", () => {
     expect(signal!.atStop).toBeCloseTo((signal!.stop - signal!.entry!) * w.side * 0.2 - 0.5 - 1);
     if (signal!.target !== null) expect(signal!.atTarget).toBeCloseTo((signal!.target - signal!.entry!) * w.side * 0.2 - 0.5);
     expect(signal!.why.length).toBeGreaterThan(20);
+    const lost = Math.abs(signal!.entry! - signal!.stop);
+    expect(signal!.stopPoints).toBe(-lost);
+    if (signal!.target !== null) expect(signal!.targetPoints).toBe(Math.abs(signal!.target - signal!.entry!));
+    for (const x of [signal!.entry!, signal!.stop, signal!.target ?? 0]) expect(x % 5).toBe(0);
   });
 
   it("invites for a minute, while the price is near", async () => {

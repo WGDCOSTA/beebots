@@ -37,6 +37,9 @@ export interface SignalView {
   entry: number | null;
   stop: number;
   target: number | null;
+  stopPoints: number | null;
+  targetPoints: number | null;
+  size: { loss: number; contracts: number } | null;
   atStop: number | null;
   atTarget: number | null;
   moved: number | null;

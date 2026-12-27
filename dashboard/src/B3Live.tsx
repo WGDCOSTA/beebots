@@ -8,6 +8,8 @@ import { playOrder, unlockAudio } from "./sound";
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const price = (a: Asset, x: number) => number(x, a === "WIN" ? 0 : 1);
 const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
+/** Reais a point, one contract. */
+const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
 const SIDE = { "1": "▲ COMPRA", "-1": "▼ VENDA" } as const;
 
 function left(ms: number): string {
@@ -55,6 +57,7 @@ export function B3Live() {
 
 function Board({ s, now, records }: { s: Signals; now: number; records: Past["rules"] }) {
   const grayOf = (a: Asset) => s.assets.find((x) => x.asset === a)!.gray;
+  const watched = s.rules.filter((r) => r.watch);
   const open = s.rules.filter((r) => !r.watch && r.signal && !r.signal.result).sort((a, b) => b.signal!.signalAt - a.signal!.signalAt);
   return (
     <>
@@ -84,8 +87,8 @@ function Board({ s, now, records }: { s: Signals; now: number; records: Past["ru
       </div>
       <Situation rows={s.rules.filter((r) => !r.watch)} grayOf={grayOf} caption="Candidatas, ainda sem prova. Simulação de 1 contrato, já com custos: nada é enviado à corretora." />
       <details>
-        <summary>Em observação: outras 4 regras, só anotadas</summary>
-        <Situation rows={s.rules.filter((r) => r.watch)} grayOf={grayOf} caption="Não viram convite nem tocam som." />
+        <summary>Em observação: outras {watched.length} regras, só anotadas</summary>
+        <Situation rows={watched} grayOf={grayOf} caption="Não viram convite nem tocam som." />
       </details>
     </>
   );
@@ -109,11 +112,13 @@ function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: nu
         </p>
       </article>
     );
-  const facts: Array<[string, string, string | null]> = [
-    ["Entrada", x.entry === null ? "—" : price(a, x.entry), "a mercado"],
-    ["Stop", price(a, x.stop), x.atStop === null ? null : money(x.atStop)],
-    ["Alvo", x.target === null ? "Fim do pregão" : price(a, x.target), x.atTarget === null ? null : money(x.atTarget)],
-    ["Agora", x.now === null ? "—" : money(x.now), x.moved === null ? null : `${x.moved < 0 ? "−" : "+"}${price(a, Math.abs(x.moved))} pontos`],
+  const points = (n: number) => `${n < 0 ? "−" : "+"}${price(a, Math.abs(n))} pontos`;
+  const ends = (n: number | null, net: number | null) => (n === null || net === null ? [] : [points(n), `${money(n * POINT[a])} bruto`, `${money(net)} com custos`]);
+  const facts: Array<[string, string, string[]]> = [
+    ["Entrada", x.entry === null ? "—" : price(a, x.entry), ["a mercado", "1 contrato"]],
+    ["Stop", price(a, x.stop), ends(x.stopPoints, x.atStop)],
+    ["Alvo", x.target === null ? "Fim do pregão" : price(a, x.target), ends(x.targetPoints, x.atTarget)],
+    ["Agora", x.now === null ? "—" : money(x.now), x.moved === null ? [] : [points(x.moved), "com custos"]],
   ];
   return (
     <article className={`b3-signal${x.invite ? " b3-new" : ""}`}>
@@ -127,11 +132,20 @@ function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: nu
             <dt>{label}</dt>
             <dd>
               {value}
-              {under && <span className="b3-muted b3-sub">{under}</span>}
+              {under.map((line) => (
+                <span key={line} className="b3-muted b3-sub">
+                  {line}
+                </span>
+              ))}
             </dd>
           </div>
         ))}
       </dl>
+      {x.invite && x.size && (
+        <p>
+          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. A simulação usa 1.
+        </p>
+      )}
       <p>Por quê: {x.why}</p>
       <p className="b3-muted">
         Candidata · dias novos: {record?.trades ? `${plural(record.trades, "operação", "operações")}, ${money(record.total)}` : "nenhuma operação"}

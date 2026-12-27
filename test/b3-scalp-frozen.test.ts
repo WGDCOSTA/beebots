@@ -36,8 +36,11 @@ vi.setConfig({ testTimeout: 60_000 });
 const HASH = "639aa6ceadd0e5e7f3f7e50f56955f557932ecef17f664aeb4e686cec05b944e";
 const HASH_WATCHED = "49a7154f84dabf739e09d14fd4f2805cc15dc6ef0831ae316ceb35dd1c4b504f";
 
+const HASH_WIDE = "31a74250b1ff30c300a40afc308d5667155aa84397e04c78430733718f6d85d7";
+
 const SIX = FROZEN.rules.filter((r) => !r.watch);
-const WATCHED = FROZEN.rules.filter((r) => r.watch);
+const WATCHED = FROZEN.rules.filter((r) => r.watch).slice(0, 4);
+const WIDE = FROZEN.rules.filter((r) => r.watch).slice(4);
 
 describe("the rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
@@ -46,14 +49,15 @@ describe("the rules of the diary", () => {
       "WDO varrida-abaixo longo 2100", "WDO macd-manha longo 2800", "WDO ifr2-topo curto 2750",
     ]);
     for (const r of FROZEN.rules) expect(METHODS.filter((m) => m.id === r.method)).toHaveLength(1);
-    expect(FROZEN).toMatchObject({ version: 2, from: "2027-01-04" });
+    expect(FROZEN).toMatchObject({ version: 3, from: "2027-01-04" });
   });
 
-  it("four more are only watched", () => {
+  it("five more are only watched", () => {
     expect(WATCHED.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN di-meio-dia longo 1450", "WIN vwap-contra curto 1550", "WDO macd-topo curto 3200", "WDO di-contra longo 3250"]);
+    expect(WIDE.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN varrida-queda-larga curto 1950"]);
   });
 
-  it.each([["six", SIX, HASH], ["watched", WATCHED, HASH_WATCHED]] as const)("%s: have not changed", (_name, rules, expected) => {
+  it.each([["six", SIX, HASH], ["watched", WATCHED, HASH_WATCHED], ["wide", WIDE, HASH_WIDE]] as const)("%s: have not changed", (_name, rules, expected) => {
     const days = { WIN: made("WIN", 600), WDO: made("WDO", 600) };
     const hash = createHash("sha256");
     for (const r of rules) {

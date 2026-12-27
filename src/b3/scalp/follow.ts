@@ -32,6 +32,9 @@ export function plan(o: Order, target: Target, asset: Asset, entry: number): Pla
 /** What a price would leave, with the fees of both ways. */
 export const reaisAt = (asset: Asset, side: 1 | -1, entry: number, price: number): number => (price - entry) * side * COST[asset].point - 2 * COST[asset].fee;
 
+/** Whole contracts whose loss at the stop, before costs, fits in the reais accepted. */
+export const contractsFor = (asset: Asset, points: number, reais: number): number => (points > 0 ? Math.floor(reais / (points * COST[asset].point) + 1e-9) : 0);
+
 export class Follow {
   stop: number;
   private breakeven: number | null;

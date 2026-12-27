@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromBars } from "../src/b3/scalp/candles.js";
 import { Follow, plan } from "../src/b3/scalp/follow.js";
+import { contractsFor } from "../src/b3/scalp/follow.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { flatAt, simulate } from "../src/b3/scalp/sim.js";
@@ -49,5 +50,14 @@ describe("following a signal", () => {
       });
     }
     expect(n).toBeGreaterThan(20);
+  });
+});
+
+describe("size of a position", () => {
+  it("is the loss accepted over the loss at the stop, always rounded down", () => {
+    expect(contractsFor("WIN", 755, 500)).toBe(3); // R$ 151 each
+    expect(contractsFor("WIN", 250, 500)).toBe(10); // R$ 50 each, exactly
+    expect(contractsFor("WIN", 5000, 500)).toBe(0);
+    expect(contractsFor("WDO", 28.5, 500)).toBe(1); // R$ 285 each
   });
 });

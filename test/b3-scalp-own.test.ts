@@ -21,18 +21,18 @@ const ROSE = past(session("2026-12-21", 9950, 10900, 9900, 10000));
 /** The same, but only 500 points from top to bottom. */
 const NARROW = past(session("2026-12-21", 10200, 10400, 9900, 10000));
 
-function play(id: string, rows: Row[], before: C[], from = "09:00"): Order | null | undefined {
-  const s = OWN.find((m) => m.id === id)!.start(before, 1);
+function play(id: string, rows: Row[], before: C[], from = "09:00", tick = 1): Order | null | undefined {
+  const s = OWN.find((m) => m.id === id)!.start(before, tick);
   return make("2026-12-22", rows, from).map((c, i) => s.next(c, i, true)).at(-1);
 }
 
 describe("methods made here", () => {
-  it("are ten, known to come from the old years, and held until their stop, target or the close", () => {
-    expect(OWN).toHaveLength(10);
-    expect(METHODS).toHaveLength(61);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(61);
+  it("are eleven, known to come from the old years, and held until their stop, target or the close", () => {
+    expect(OWN).toHaveLength(11);
+    expect(METHODS).toHaveLength(62);
+    expect(new Set(METHODS.map((m) => m.id)).size).toBe(62);
     expect(OWN.every((m) => m.fromOld && m.hold === Infinity)).toBe(true);
-    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(10);
+    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(11);
   });
   it("wait for five sessions of the same contract", () => {
     const sweep: Row[] = [[9950, 9960, 9850, 9880], [9880, 9960, 9870, 9950]];
@@ -49,6 +49,13 @@ describe("methods made here", () => {
     expect(o.breakeven).toBe(800);
     expect(play("varrida-queda", SWEEP, ROSE)).toBeNull();
     expect(play("varrida-queda", [...flat(3, 9950), [9950, 9960, 9905, 9940], [9940, 9960, 9930, 9950]], FELL)).toBeNull();
+  });
+  it("varrida-queda-larga: the same entry and targets, with a stop of R$ 1.000", () => {
+    const wide = (before: C[], tick: number) => play("varrida-queda-larga", SWEEP, before, "09:00", tick);
+    expect(wide(FELL, 5)).toEqual({ ...play("varrida-queda", SWEEP, FELL, "09:00", 5)!, stop: 9950 - 5000 });
+    expect(wide(ROSE, 5)).toBeNull();
+    // The mini dollar pays R$ 10 a point.
+    expect(wide(FELL, 0.5)!.stop).toBe(9950 - 100);
   });
   it("varrida-abaixo: the same sweep, in a day that rises and is still under yesterday's close", () => {
     const rows: Row[] = [[9890, 9895, 9850, 9880], [9880, 9960, 9870, 9950]];
