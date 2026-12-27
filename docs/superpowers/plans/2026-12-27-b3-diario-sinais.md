@@ -172,7 +172,7 @@ export function reactions(day: Day, flow: Flow): Reaction[]
 | `td` | WDO | candles seguidos fechando acima (+) ou abaixo (−) do fechamento de 4 antes |
 | `posicao` | WDO | posição na faixa do dia, de −1 (mínima) a +1 (máxima) |
 
-`atr`, `volume-hora`, `bollinger` e `maior` não têm lado.
+`atr`, `volume-hora`, `bollinger`, `maior` e `esforco` não têm lado.
 
 **Reações.** Definições da tabela da seção 7A. Preço de cada passo = último negócio dele. "Forte" = |valor| maior ou igual ao quantil 95, 90 ou 80 dos valores **anteriores** do dia, com pelo menos 180 passos. Avanço usual = média de |avanço de 5 min| dos passos anteriores. Topo ou fundo de 30 min = 180 passos. `after` = (preço em `at` + 10 s + N min − preço em `at` + 10 s) × `side`; `null` se passar do fechamento.
 
