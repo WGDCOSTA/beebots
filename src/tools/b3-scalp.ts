@@ -23,7 +23,7 @@ const reais = (x: number) => `${x < 0 ? "−" : "+"}R$ ${Math.abs(x).toFixed(2).
 const pct = (x: number) => `${Math.round(100 * x)}%`;
 
 function table(r: ScalpReport): void {
-  log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos:\n`);
+  log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos e antes do imposto:\n`);
   log(`${"Ativo".padEnd(6)}${"Método".padEnd(36)}${"Tempo".padEnd(7)}${"Alvo".padEnd(7)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
   for (const x of r.rows) {
     const s = x.stats;

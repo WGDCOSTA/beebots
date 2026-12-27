@@ -1,0 +1,318 @@
+// #/b3/scalper: how the short-term methods did, after costs. The lab runs on the command line; this shows its results.
+import { useEffect, useState } from "react";
+import { Head, Login, Num, Table, useAnswer } from "./B3Shell";
+
+type Asset = "WIN" | "WDO";
+type Source = "negocios" | "candles";
+
+interface Row {
+  id: string;
+  method: string;
+  name: string;
+  asset: Asset;
+  minutes: number;
+  target: "curto" | "longo";
+  stats: { trades: number; hit: number; breakEven: number; perTrade: number; total: number; factor: number; days: number };
+  total2x: number;
+  fromBars: number | null;
+  control: number | null;
+  skippedCost: number;
+  status: "Reprovado" | "Poucos dados" | "Promissor" | "Pronto para o cofre" | "Aprovado";
+  reasons: string[];
+}
+
+interface Report {
+  source: Source;
+  from: string;
+  until: string;
+  sessions: number;
+  attempts: number;
+  rows: Row[];
+}
+
+interface Trade {
+  date: string;
+  side: 1 | -1;
+  in: number;
+  out: number;
+  entry: number;
+  exit: number;
+  points: number;
+  reais: number;
+  why: string;
+}
+interface Details {
+  days: Array<{ date: string; reais: number }>;
+  hours: Array<{ hour: number; trades: number; reais: number }>;
+  trades: Trade[];
+}
+
+const STATUS: Record<Row["status"], { icon: string; tone: string }> = {
+  Aprovado: { icon: "●", tone: "good" },
+  "Pronto para o cofre": { icon: "◆", tone: "ready" },
+  Promissor: { icon: "◆", tone: "ready" },
+  "Poucos dados": { icon: "·", tone: "few" },
+  Reprovado: { icon: "○", tone: "bad" },
+};
+const NAME: Record<Asset, string> = { WIN: "Mini índice (WIN)", WDO: "Mini dólar (WDO)" };
+const SOURCE: Record<Source, string> = { negocios: "Triagem, negócios da B3", candles: "Aprovação, 12 meses" };
+const FIRST = 30;
+
+const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
+const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
+const money = (x: number) => `${x < 0 ? "−" : "+"}R$ ${number(Math.abs(x), 2)}`;
+const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+function Status({ row }: { row: Row }) {
+  const s = STATUS[row.status];
+  return (
+    <span className={`b3-verdict b3-${s.tone}`}>
+      <span aria-hidden>{s.icon}</span> {row.status}
+    </span>
+  );
+}
+
+function Choice<T extends string>({ label, options, value, onChange }: { label: string; options: Array<[T, string]>; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="b3-choice" role="group" aria-label={label}>
+      {options.map(([v, text]) => (
+        <button key={v} type="button" aria-pressed={v === value} onClick={() => onChange(v)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function B3Scalp({ id }: { id: string | null }) {
+  const [answer, again] = useAnswer<{ reports: Report[] }>("/b3/scalp");
+  const [asset, setAsset] = useState<Asset>("WIN");
+  const [source, setSource] = useState<Source | null>(null);
+  useEffect(() => {
+    document.title = "Beebots B3 · Scalper";
+  }, []);
+
+  if (answer.kind === "login")
+    return (
+      <main className="b3">
+        <Login onDone={again} />
+      </main>
+    );
+  const reports = answer.kind === "ok" ? answer.data.reports : [];
+  const row = reports.flatMap((r) => r.rows).find((r) => r.id === id);
+  const report = id === null ? (reports.find((r) => r.source === source) ?? reports[reports.length - 1]) : reports.find((r) => r.rows.includes(row!));
+  return (
+    <main className="b3">
+      <Head tab="scalper" onLeft={answer.kind === "ok" ? again : undefined}>
+        {report && (
+          <p>
+            {report.source === "negocios" ? "negócios" : "candles"} de {date(report.from)} a {date(report.until)} · {number(report.sessions)} pregões · {number(report.attempts)} testes feitos
+          </p>
+        )}
+      </Head>
+      {answer.kind === "offline" && (
+        <p className="b3-warning" role="alert">
+          ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3. <button onClick={again}>Tentar de novo</button>
+        </p>
+      )}
+      {answer.kind === "ok" && !reports.length && (
+        <section className="b3-empty">
+          <h2>Ainda não há testes</h2>
+          <p>Na pasta do projeto, rode estes dois comandos, um de cada vez. O primeiro pode levar meia hora ou mais, porque a B3 recusa pedidos rápidos:</p>
+          <pre>pnpm b3:scalp baixar{"\n"}pnpm b3:scalp testar</pre>
+          <button onClick={again}>Já rodei</button>
+        </section>
+      )}
+      {report && id === null && (
+        <>
+          <div className="b3-choices">
+            <Choice label="Ativo" options={[["WIN", NAME.WIN], ["WDO", NAME.WDO]]} value={asset} onChange={setAsset} />
+            {reports.length > 1 && <Choice label="Prova" options={reports.map((r) => [r.source, SOURCE[r.source]])} value={report.source} onChange={setSource} />}
+          </div>
+          <Ranking report={report} asset={asset} />
+        </>
+      )}
+      {answer.kind === "ok" && reports.length > 0 && id !== null && (row ? <Detail key={id} row={row} /> : <Missing />)}
+      <footer className="b3-muted">Simulação com dados passados. Não é recomendação de compra ou venda.</footer>
+    </main>
+  );
+}
+
+const Back = () => (
+  <a className="b3-back" href="#/b3/scalper">
+    ← Todos os métodos
+  </a>
+);
+
+const Missing = () => (
+  <section>
+    <Back />
+    <p>Este teste não está no último resultado.</p>
+  </section>
+);
+
+function lead(report: Report, rows: Row[]): string {
+  const n = (s: Row["status"]) => rows.filter((r) => r.status === s).length;
+  if (report.source === "candles") {
+    const ok = n("Aprovado") + n("Pronto para o cofre");
+    return ok ? `${ok} de ${rows.length} testes passaram nas provas.` : `Nenhum dos ${rows.length} testes passou nas provas. Isso é comum em operações curtas: o custo consome o ganho.`;
+  }
+  const good = n("Promissor");
+  const few = n("Poucos dados");
+  return `${good ? `${good} de ${rows.length} testes são promissores.` : `Nenhum dos ${rows.length} testes é promissor.`} ${n("Reprovado")} foram reprovados${few ? ` e ${few} têm poucos dados para julgar` : ""}. Um mês serve para reprovar, não para aprovar.`;
+}
+
+function Ranking({ report, asset }: { report: Report; asset: Asset }) {
+  const rows = report.rows.filter((r) => r.asset === asset);
+  return (
+    <>
+      <p className="b3-lead">{lead(report, rows)}</p>
+      <Table head={["Método", "Operações", "Acerto", "Empata em", "Por operação", "Total", "Situação"]} caption="1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.">
+        {rows.map((r) => (
+          <tr key={r.id} className="b3-row">
+            <th scope="row">
+              <a href={`#/b3/scalper/${encodeURIComponent(r.id)}`}>{r.name}</a>
+              <span className="b3-muted b3-sub">
+                {r.minutes} min · alvo {r.target}
+              </span>
+            </th>
+            <Num label="Operações">{number(r.stats.trades)}</Num>
+            <Num label="Acerto">{r.stats.trades ? pct(r.stats.hit) : "—"}</Num>
+            <Num label="Empata em">{r.stats.trades ? pct(r.stats.breakEven) : "—"}</Num>
+            <Num label="Por operação">{r.stats.trades ? money(r.stats.perTrade) : "—"}</Num>
+            <Num label="Total">{r.stats.trades ? money(r.stats.total) : "—"}</Num>
+            <Num label="Situação">
+              <Status row={r} />
+            </Num>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}
+
+const WHY: Partial<Record<Row["status"], string>> = { Reprovado: "Por que foi reprovado", "Poucos dados": "O que falta para julgar" };
+
+function Detail({ row }: { row: Row }) {
+  const [state, again] = useAnswer<Details>(`/b3/scalp/${encodeURIComponent(row.id)}`);
+  return (
+    <section>
+      <Back />
+      <h2>
+        {row.name} <Status row={row} />
+      </h2>
+      <p className="b3-muted">
+        {NAME[row.asset]} · candles de {row.minutes} min · alvo {row.target}
+      </p>
+      {row.reasons.length > 0 && (
+        <>
+          <h3>{WHY[row.status]}</h3>
+          <ul className="b3-reasons">
+            {row.reasons.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </>
+      )}
+      {row.status === "Promissor" && <p>Passou na triagem de um mês. Isso não prova que funciona: falta o teste com 12 meses de candles.</p>}
+      {row.status === "Pronto para o cofre" && (
+        <p>
+          Passou nas provas. O teste final só pode ser feito <strong>uma vez</strong>:{" "}
+          <code>
+            pnpm b3:scalp cofre {row.method} {row.asset}
+          </code>
+        </p>
+      )}
+      {row.status === "Aprovado" && <p>Passou também no cofre. Aprovado não significa recomendado: o próximo passo é acompanhar ao vivo, sem dinheiro.</p>}
+      <dl className="b3-facts">
+        <div>
+          <dt>Acerto</dt>
+          <dd>{row.stats.trades ? `${pct(row.stats.hit)} (empata em ${pct(row.stats.breakEven)})` : "—"}</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd>{money(row.stats.total)}</dd>
+        </div>
+        <div>
+          <dt>Com o dobro dos custos</dt>
+          <dd>{money(row.total2x)}</dd>
+        </div>
+        <div>
+          <dt>Ganha de entradas aleatórias</dt>
+          <dd>{row.control === null ? "não medido" : `em ${pct(row.control)} (mínimo: 95%)`}</dd>
+        </div>
+        {row.fromBars !== null && (
+          <div>
+            <dt>Total se só houvesse candles de 1 min</dt>
+            <dd>{money(row.fromBars)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Entradas dispensadas por custo alto</dt>
+          <dd>{number(row.skippedCost)}</dd>
+        </div>
+      </dl>
+      {state.kind === "ok" && <Lists data={state.data} />}
+      {(state.kind === "offline" || state.kind === "login" || state.kind === "missing") && (
+        <p className="b3-warning" role="alert">
+          ■ Não foi possível carregar os detalhes. <button onClick={again}>Tentar de novo</button>
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Lists({ data }: { data: Details }) {
+  const [allDays, setAllDays] = useState(false);
+  const [allTrades, setAllTrades] = useState(false);
+  if (!data.trades.length) return <p>Este método não entrou em nenhuma operação no período.</p>;
+  const days = [...data.days].reverse();
+  const trades = [...data.trades].reverse();
+  return (
+    <>
+      <Table head={["Hora da entrada", "Operações", "Resultado"]} caption="Por hora">
+        {data.hours.map((h) => (
+          <tr key={h.hour} className="b3-row">
+            <th scope="row">{h.hour}h</th>
+            <Num label="Operações">{number(h.trades)}</Num>
+            <Num label="Resultado">{money(h.reais)}</Num>
+          </tr>
+        ))}
+      </Table>
+      <Table head={["Dia", "Resultado"]} caption="Por dia">
+        {(allDays ? days : days.slice(0, FIRST)).map((d) => (
+          <tr key={d.date} className="b3-row">
+            <th scope="row">{date(d.date)}</th>
+            <Num label="Resultado">{money(d.reais)}</Num>
+          </tr>
+        ))}
+      </Table>
+      {!allDays && days.length > FIRST && (
+        <button type="button" onClick={() => setAllDays(true)}>
+          Mostrar todos os dias
+        </button>
+      )}
+      <Table head={["Entrada", "Lado", "Preço", "Saída", "Preço de saída", "Saiu por", "Resultado"]} caption={`Operações, da mais recente para a mais antiga (${number(trades.length)})`}>
+        {(allTrades ? trades : trades.slice(0, FIRST)).map((t) => (
+          <tr key={`${t.in} ${t.out}`} className="b3-row">
+            <th scope="row">
+              {date(t.date)} {clock.format(t.in)}
+            </th>
+            <Num label="Lado">{t.side > 0 ? "compra" : "venda"}</Num>
+            <Num label="Preço">{number(t.entry, t.entry < 20_000 ? 1 : 0)}</Num>
+            <Num label="Saída">{clock.format(t.out)}</Num>
+            <Num label="Preço de saída">{number(t.exit, t.entry < 20_000 ? 1 : 0)}</Num>
+            <Num label="Saiu por">{t.why}</Num>
+            <Num label="Resultado">{money(t.reais)}</Num>
+          </tr>
+        ))}
+      </Table>
+      {!allTrades && trades.length > FIRST && (
+        <button type="button" onClick={() => setAllTrades(true)}>
+          Mostrar todas as operações
+        </button>
+      )}
+    </>
+  );
+}

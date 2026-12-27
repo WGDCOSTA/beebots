@@ -1,7 +1,7 @@
 // #/b3/diario: what the daily lab concluded. The lab runs on the command line; this only shows its last result.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { B3Chart } from "./B3Chart";
-import { Head, Login } from "./B3Shell";
+import { Head, Login, Num, Table, useAnswer } from "./B3Shell";
 
 interface Row {
   family: string;
@@ -61,27 +61,6 @@ const money = (x: number) => `${x < 0 ? "−" : ""}R$ ${number(Math.abs(x), 0)}`
 const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
 const NAMES: Record<string, string> = { n: "janela, em pregões:", curta: "média curta:", longa: "média longa:", x: "limite:", k: "multiplicador:" };
 const settings = (p: Record<string, number>) => Object.entries(p).map(([k, v]) => `${NAMES[k] ?? `${k.replace(/^\w+\.(\w+)\.\d$/, "$1")}:`} ${number(v, Number.isInteger(v) ? 0 : 1)}`).join(" · ");
-
-type State<T> = { kind: "loading" } | { kind: "login" } | { kind: "offline" } | { kind: "missing" } | { kind: "ok"; data: T };
-
-function useAnswer<T>(url: string): [State<T>, () => void] {
-  const [state, setState] = useState<State<T>>({ kind: "loading" });
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    const stop = new AbortController();
-    setState({ kind: "loading" });
-    fetch(url, { cache: "no-store", signal: stop.signal })
-      .then(async (r) => {
-        if (r.status === 401) setState({ kind: "login" });
-        else if (r.status === 404) setState({ kind: "missing" });
-        else if (r.ok) setState({ kind: "ok", data: (await r.json()) as T });
-        else setState({ kind: "offline" });
-      })
-      .catch(() => !stop.signal.aborted && setState({ kind: "offline" }));
-    return () => stop.abort();
-  }, [url, turn]);
-  return [state, useCallback(() => setTurn((t) => t + 1), [])];
-}
 
 function Status({ row }: { row: Row }) {
   const s = STATUS[row.status];
@@ -146,30 +125,6 @@ const Missing = () => (
     <Back />
     <p>Esta estratégia não está no último resultado.</p>
   </section>
-);
-
-function Table({ head, caption, children }: { head: string[]; caption?: string; children: ReactNode }) {
-  return (
-    <table className="b3-table">
-      {caption && <caption>{caption}</caption>}
-      <thead>
-        <tr>
-          {head.map((h, i) => (
-            <th key={h} scope="col" className={i ? "b3-num" : undefined}>
-              {h}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
-  );
-}
-
-const Num = ({ label, children }: { label: string; children: ReactNode }) => (
-  <td data-label={label} className="b3-num">
-    {children}
-  </td>
 );
 
 function Ranking({ rows }: { rows: Row[] }) {

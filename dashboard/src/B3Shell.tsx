@@ -1,5 +1,5 @@
-// What the tabs of #/b3 share: the owner's sign-in and the header.
-import { useState, type FormEvent, type ReactNode } from "react";
+// What the tabs of #/b3 share: the owner's sign-in, the header, the tables and how they ask the engine.
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -38,7 +38,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "dados" | "diario"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -53,6 +53,9 @@ export function Head({ tab, onLeft, children }: { tab: "dados" | "diario"; onLef
         <a href="#/b3/diario" aria-current={tab === "diario" ? "page" : undefined}>
           Diário
         </a>
+        <a href="#/b3/scalper" aria-current={tab === "scalper" ? "page" : undefined}>
+          Scalper
+        </a>
       </nav>
       {children}
       {onLeft && (
@@ -63,3 +66,48 @@ export function Head({ tab, onLeft, children }: { tab: "dados" | "diario"; onLef
     </header>
   );
 }
+
+type State<T> = { kind: "loading" } | { kind: "login" } | { kind: "offline" } | { kind: "missing" } | { kind: "ok"; data: T };
+
+export function useAnswer<T>(url: string): [State<T>, () => void] {
+  const [state, setState] = useState<State<T>>({ kind: "loading" });
+  const [turn, setTurn] = useState(0);
+  useEffect(() => {
+    const stop = new AbortController();
+    setState({ kind: "loading" });
+    fetch(url, { cache: "no-store", signal: stop.signal })
+      .then(async (r) => {
+        if (r.status === 401) setState({ kind: "login" });
+        else if (r.status === 404) setState({ kind: "missing" });
+        else if (r.ok) setState({ kind: "ok", data: (await r.json()) as T });
+        else setState({ kind: "offline" });
+      })
+      .catch(() => !stop.signal.aborted && setState({ kind: "offline" }));
+    return () => stop.abort();
+  }, [url, turn]);
+  return [state, useCallback(() => setTurn((t) => t + 1), [])];
+}
+
+export function Table({ head, caption, children }: { head: string[]; caption?: string; children: ReactNode }) {
+  return (
+    <table className="b3-table">
+      {caption && <caption>{caption}</caption>}
+      <thead>
+        <tr>
+          {head.map((h, i) => (
+            <th key={h} scope="col" className={i ? "b3-num" : undefined}>
+              {h}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  );
+}
+
+export const Num = ({ label, children }: { label: string; children: ReactNode }) => (
+  <td data-label={label} className="b3-num">
+    {children}
+  </td>
+);

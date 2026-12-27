@@ -8,6 +8,8 @@ import { readAuth, writeAuth, type B3Auth } from "../src/b3/auth.js";
 import { loadB3Config } from "../src/b3/config.js";
 import { DailyStore } from "../src/b3/daily/store.js";
 import type { Curve, Report } from "../src/b3/daily/lab.js";
+import type { ScalpReport } from "../src/b3/scalp/lab.js";
+import { ScalpStore } from "../src/b3/scalp/store.js";
 import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { startB3Server } from "../src/b3/server.js";
@@ -197,6 +199,47 @@ describe("B3 server", () => {
       s.close();
       expect((await call("GET", "/b3/daily/nada", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/daily/%E0%A4%A", cookie)).status).toBe(404);
+    });
+  });
+
+  describe("scalper's lab", () => {
+    const report = (source: "negocios" | "candles"): ScalpReport => ({ source, created: "2026-12-27T00:00:00Z", from: "2026-12-01", until: "2026-12-23", sessions: 17, attempts: 108, rows: [] });
+    const scalp = () => new ScalpStore(join(dir, "scalp.sqlite"));
+    const ID = "negocios-WIN-9.1-5m-curto";
+
+    it("scalp needs a session", async () => {
+      expect((await call("GET", "/b3/scalp")).status).toBe(401);
+      expect((await call("GET", `/b3/scalp/${ID}`)).status).toBe(401);
+      expect((await call("POST", "/b3/scalp", await session())).status).toBe(404);
+    });
+
+    it("scalp answers empty before the first run", async () => {
+      const cookie = await session();
+      expect(JSON.parse((await call("GET", "/b3/scalp", cookie)).body)).toEqual({ reports: [] });
+      expect((await call("GET", `/b3/scalp/${ID}`, cookie)).status).toBe(404);
+      scalp().close();
+      expect(JSON.parse((await call("GET", "/b3/scalp", cookie)).body)).toEqual({ reports: [] });
+    });
+
+    it("serves both reports, also while the lab writes", async () => {
+      const cookie = await session();
+      const s = scalp();
+      s.putReport(report("candles"), new Map());
+      s.putReport(report("negocios"), new Map([[ID, { days: [], hours: [], trades: [] }]]));
+      const lab = s as unknown as { db: { exec(q: string): void } };
+      lab.db.exec("BEGIN IMMEDIATE; DELETE FROM reports");
+      const seen = await call("GET", "/b3/scalp", cookie);
+      lab.db.exec("ROLLBACK");
+      expect(JSON.parse(seen.body)).toEqual({ reports: [report("negocios"), report("candles")] });
+      expect(JSON.parse((await call("GET", `/b3/scalp/${ID}`, cookie)).body)).toEqual({ days: [], hours: [], trades: [] });
+      s.close();
+    });
+
+    it("unknown combination is 404", async () => {
+      const cookie = await session();
+      scalp().close();
+      expect((await call("GET", "/b3/scalp/nada", cookie)).status).toBe(404);
+      expect((await call("GET", "/b3/scalp/%E0%A4%A", cookie)).status).toBe(404);
     });
   });
 });

@@ -2,6 +2,7 @@
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { B3Daily } from "./B3Daily";
+import { B3Scalp } from "./B3Scalp";
 import { Head, Login } from "./B3Shell";
 import "./b3.css";
 
@@ -85,7 +86,7 @@ function Row({ a, now }: { a: AssetView; now: number }) {
 
 const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
 
-/** #/b3 shows the live data; #/b3/diario and #/b3/diario/<family>, the daily lab. */
+/** #/b3 shows the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
 export function B3Page() {
   const [tab, setTab] = useState(readTab);
   useEffect(() => {
@@ -93,8 +94,11 @@ export function B3Page() {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const [name, family] = tab.split("/");
-  return name === "diario" ? <B3Daily family={family ? decode(family) : null} /> : <LiveData />;
+  const [name, item] = tab.split("/");
+  const chosen = item ? decode(item) : null;
+  if (name === "diario") return <B3Daily family={chosen} />;
+  if (name === "scalper") return <B3Scalp id={chosen} />;
+  return <LiveData />;
 }
 
 function decode(s: string): string {

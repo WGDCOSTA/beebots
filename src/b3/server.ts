@@ -13,6 +13,7 @@ import type { B3Auth } from "./auth.js";
 import { b3Date } from "./calendar.js";
 import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
+import { ScalpStore } from "./scalp/store.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
 
@@ -75,8 +76,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const path = (req.url ?? "/").split("?")[0]!;
     if (!path.startsWith("/b3/")) return req.method === "GET" ? serveFile(path, res) : send(res, 405, { error: "method not allowed" });
 
-    const daily = req.method === "GET" && (path === "/b3/daily" || path.startsWith("/b3/daily/"));
-    if (!daily) switch (`${req.method} ${path}`) {
+    const lab = req.method === "GET" ? /^\/b3\/(daily|scalp)(?:\/(.*))?$/.exec(path) : null;
+    if (!lab) switch (`${req.method} ${path}`) {
       case "GET /b3/health":
         return send(res, 200, { ok: true });
       case "POST /b3/ingest":
@@ -97,24 +98,39 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, d.market.snapshot());
     if (path === "/b3/events") return stream(id, res);
-    if (daily) return dailyLab(path.slice("/b3/daily/".length), res);
+    if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
   }
 
-  /** The lab runs in its own process; here its last finished result is only read. */
-  function dailyLab(encoded: string, res: ServerResponse): void {
+  /** Null when no item was asked for. A malformed name is one that no lab has. */
+  function decoded(name: string | undefined): string | null {
+    try {
+      return name ? decodeURIComponent(name) : null;
+    } catch {
+      return "";
+    }
+  }
+
+  /** The labs run in their own processes; here their last finished results are only read. */
+  function dailyLab(family: string | null, res: ServerResponse): void {
     const file = join(d.cfg.dir, "diario.sqlite");
     const store = existsSync(file) ? new DailyStore(file, true) : null;
     try {
-      if (!encoded) return send(res, 200, store?.report() ?? { empty: true });
-      let family = "";
-      try {
-        family = decodeURIComponent(encoded);
-      } catch {
-        // malformed: no such family
-      }
+      if (family === null) return send(res, 200, store?.report() ?? { empty: true });
       const detail = store?.detail(family);
+      return detail ? send(res, 200, detail) : send(res, 404, { error: "not found" });
+    } finally {
+      store?.close();
+    }
+  }
+
+  function scalpLab(id: string | null, res: ServerResponse): void {
+    const file = join(d.cfg.dir, "scalp.sqlite");
+    const store = existsSync(file) ? new ScalpStore(file, true) : null;
+    try {
+      if (id === null) return send(res, 200, { reports: (["negocios", "candles"] as const).flatMap((s) => store?.report(s) ?? []) });
+      const detail = store?.detail(id);
       return detail ? send(res, 200, detail) : send(res, 404, { error: "not found" });
     } finally {
       store?.close();
