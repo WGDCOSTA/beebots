@@ -1,0 +1,271 @@
+# Sinais ao vivo e agente que aprende: mini índice e mini dólar
+
+Data: 27/12/2026. Situação: **aguarda aprovação do dono**. Nada foi programado.
+Detalha as etapas 2 e 3 do [projeto do scalper](2026-12-27-b3-scalper-design.md). Com **[nossa]** está o que nós decidimos e o dono pode mudar.
+
+## 1. O que é e por quê
+
+Três partes, nesta ordem:
+1. **Diário:** anota cada sinal das seis estratégias criadas aqui e o resultado dele, em dias que ninguém tinha visto.
+2. **Tela de sinais:** mostra esses sinais ao vivo, com entrada, stop, alvo e validade.
+3. **Agente:** opera os sinais com **1 contrato fictício** e aprende com o diário, dentro de limites que ele não pode mudar.
+
+As seis são **candidatas, não aprovadas**. Ganharam nos anos antigos em que foram encontradas, mas cinco perderam em dezembro de 2026,
+com 1 a 7 operações cada. O diário existe para descobrir se elas prestam.
+
+**Objetivos**
+- Saber, com dias novos e custos, se as seis ganham dinheiro.
+- Um sinal claro a tempo de o dono decidir, com o histórico real ao lado, bom ou ruim.
+- Um agente que largue o que não funciona, teste ideias novas e explique cada mudança em português.
+- Guardar quem agride o mercado, para testar se isso melhora os sinais.
+
+**Fora do escopo:** enviar ordens (não haverá código para isso); dinheiro real; mais de 1 contrato; ações; IA decidindo operações; aviso no celular.
+
+**Seria um fracasso, mesmo funcionando**
+- O agente trocar de estratégia toda semana atrás do último resultado.
+- Um sinal sumir ou mudar depois de confirmado, ou aparecer com cotação parada.
+- Chamar de "aprendizado" o que é sorte, ou esconder quantas ideias foram tentadas.
+
+## 2. O que medimos antes de desenhar
+
+Simulação de 1 contrato, após custos, em candles de 5 minutos dos anos antigos (WIN: 385 pregões; WDO: 914).
+
+### As seis dão poucos sinais
+| Estratégia | Ativo | Sinais executados por pregão | Média por operação | Perda comum no stop |
+|---|---|---|---|---|
+| `recuo-dia-estreito` | WIN | 0,34 | +R$ 39 | R$ 76 |
+| `engolfo-manha` | WIN | 0,60 | +R$ 17 | R$ 128 |
+| `varrida-queda` | WIN | 0,55 | +R$ 13 | R$ 74 |
+| `varrida-abaixo` | WDO | 0,20 | +R$ 72 | R$ 330 |
+| `macd-manha` | WDO | 0,23 | +R$ 60 | R$ 350 |
+| `ifr2-topo` | WDO | 0,38 | +R$ 28 | R$ 340 |
+
+São cerca de **2 operações por dia, somando as seis**. A tela ficará quase sempre em "esperando". A perda no stop é a mediana das 60
+operações mais recentes de cada uma, sem as taxas. As médias favorecem as seis, porque são dos mesmos dados em que elas foram escolhidas.
+
+### A prova demora
+| Grupo | Pregões até provar, se a vantagem for a do passado | Se for metade dela |
+|---|---|---|
+| As três do WIN | cerca de 275 (pouco mais de 1 ano) | cerca de 1.100 |
+| As três do WDO | cerca de 600 (2 anos e meio) | cerca de 2.400 |
+
+Considera as regras da seção 6 e 80% de chance de reconhecer uma vantagem que exista. Separadas, demoram ainda mais. Reprovar costuma ser mais rápido.
+
+### Seguir quem ganhou há pouco não funcionou
+Simulamos um agente que, a cada dia, usa as 3 melhores combinações dos últimos pregões, entre os métodos públicos já testados:
+
+| Memória do agente | WDO 5 min | WIN 5 min | WIN 2 min |
+|---|---|---|---|
+| 10 pregões | −R$ 40 | −R$ 22 | −R$ 23 |
+| 20 pregões | −R$ 25 | −R$ 9 | −R$ 12 |
+| 60 pregões | −R$ 11 | −R$ 12 | −R$ 10 |
+| 120 pregões | −R$ 15 | +R$ 3 | −R$ 10 |
+
+Resultado médio por pregão de cada combinação usada. O único positivo cabe na sorte. Um segundo resultado foi útil: quem vinha perdendo em 60 pregões
+perdeu **3 a 8 vezes mais** nos 20 seguintes do que quem vinha ganhando. Por isso, neste projeto o agente **larga o que vai mal, mas não corre atrás do que foi bem**.
+
+## 3. Tela de sinais
+
+Dentro da aba **Scalper**, acima dos resultados do laboratório:
+
+```
+ SINAIS AO VIVO     Dados: ao vivo (0,8 s)     Pregão fecha em 3h12     [Som: desligado]
+ ------------------------------------------------------------------------------------------
+ ▲ COMPRA  WIN  Recuo do dia estreito   5m    NOVO · há 12 s
+   Entrada a mercado, 168.420   Stop 168.040 (−R$ 79,50)   Alvo 169.940 (+R$ 300,50)
+   Por quê: ontem foi estreito; o preço encostou na média de 21 e fechou acima da de 9.
+   Candidata · dias novos: 7 operações, −R$ 41 · anos antigos: 132 operações, +R$ 5.211
+ ------------------------------------------------------------------------------------------
+ WIN  Engolfo da manhã       esperando · só entra até 11h
+ WDO  Varrida abaixo         em operação desde 10:35 · agora +R$ 45
+ WDO  IFR2 no topo           stop às 11:20 · −R$ 352,40
+ ------------------------------------------------------------------------------------------
+ DIÁRIO   38 pregões novos · WIN 57 operações · WDO 31 · próximo veredito em 212 pregões
+```
+Os valores e textos acima são só ilustração.
+
+### Regras do sinal
+- Só nasce com o **candle de 5 minutos fechado** e aparece em até 3 s. Depois de confirmado, não muda: fica gravado com hora, preço e versão da regra.
+- Passa por estes estados: **novo → em operação → alvo, stop ou zeragem**. As seis entram **a mercado** e a simulação executa 1 s depois do candle.
+- **Validade para quem opera à mão [nossa]:** 60 s. A tela mostra quanto o preço já andou desde o sinal; se andar mais de um quarto da distância do stop, ou passar
+  o tempo, muda para **"passou"**. Isso não altera o diário. É um aviso, não uma regra testada.
+- Mostra **quanto se perde no stop e se ganha no alvo**, em reais e já com as taxas. O acerto nunca aparece sozinho.
+- **Cinza**, sem direção, se a cotação parar por 10 s, houver leilão ou o relógio estiver errado.
+- Sinal descoberto depois de uma queda do programa entra como **atrasado**, sem som e sem convite para entrar.
+- Som desligado de início. Não há voto único de compra ou venda somando as estratégias.
+- Só as seis aparecem **[nossa]**. As 12 combinações promissoras do laboratório ficam fora até terem a prova dos 12 meses: das 32 que
+  pareceram boas em dezembro, 20 puderam ser testadas nos anos antigos e **todas perderam**.
+
+## 4. Diário
+
+O diário acompanha **cada estratégia separadamente**, mesmo quando o agente está parado ou ocupado com outra. Assim os limites do agente não distorcem a prova.
+
+**Duas medidas de cada sinal**
+
+| Medida | Como | Serve para |
+|---|---|---|
+| **Refeita à noite** (oficial) | O mesmo simulador do laboratório, sobre os negócios publicados pela B3; sem eles, sobre os candles de 1 min, com o stop antes do alvo | Vereditos |
+| **Ao vivo** | Compra e venda recebidas a cada segundo, a partir do momento em que o sinal apareceu | Saber quanto se perde entre a teoria e a tela |
+
+- **Saída usada:** a que cada uma tinha na busca: alvo longo para `varrida-abaixo` e `macd-manha`, alvo curto para as outras. Não muda.
+- **O que conta:** só pregões posteriores ao commit que congelar as seis regras. Mudar uma regra cria outra estratégia, com contagem do zero.
+- **Dezembro de 2026 não conta**, mesmo refeito com os contratos emendados: já foi visto.
+- **Funciona sem o MT5.** Os arquivos da B3 bastam para a medida oficial. O diário pode começar antes da tela ao vivo, e um dia com o computador
+  desligado é completado depois, se o arquivo ainda existir (cerca de um mês).
+- **Conferência diária:** os sinais ao vivo devem ser iguais aos refeitos. Cada diferença aparece na tela com o motivo provável, como candle corrigido.
+- Nada é apagado. Correções entram como linha nova, com data.
+
+## 5. Agente
+
+- **1 contrato fictício e uma posição por ativo.** Regras fixas; a IA não participa.
+- Começa com as seis marcadas **"em teste"**. É uma exceção à regra do projeto do scalper, que pede selo promissor: elas têm poucos dados em
+  dezembro. **Precisa do aval do dono.**
+- Dois sinais no mesmo instante: vale a ordem da tabela da seção 2 **[nossa]**. Sinal com posição aberta é ignorado e anotado.
+- Entra, sai e zera como no simulador, com os preços ao vivo. O stop é verificado a cada cotação.
+
+**Limites que o agente nunca muda**
+
+| Limite | Valor |
+|---|---|
+| Perda no dia | R$ 150 por ativo: não entra mais naquele dia |
+| Stops seguidos | 3 por ativo: para até o dia seguinte |
+| Operações por dia | 20 por ativo |
+| Fim do pregão | sem entradas nos 30 min finais; zera 15 min antes |
+| Quantidade | 1 contrato |
+
+**Atenção no mini dólar:** um único stop custa hoje cerca de R$ 340, mais que o dobro do limite diário. O limite impede a *próxima* entrada, mas não
+corta a operação aberta. Na prática, o agente para no dólar após a primeira perda comum. Ver a pergunta 2 da seção 12.
+
+## 6. Como ele aprende
+
+```
+ Ideia ──→ Triagem ──→ Estágio ──→ Titular em teste ──→ Comprovada
+            (passado)   (dias novos,   (o agente opera)     (veredito)
+                         sem operar)          └──→ Aposentada
+```
+
+**Depois do fechamento:** compara cada estratégia com o esperado e aplica a regra de saída.
+**Uma vez por semana:** cria e testa **até 5 ideias** **[nossa]**. Antes propusemos 5 por noite; seriam mais de 1.200 tentativas por ano, e a sorte aprovaria várias.
+**Antes da abertura:** publica quem está ativo, o que mudou e por quê.
+
+### De onde vêm as ideias
+Só de peças que já existem: horário, tipo de mercado, distância do stop, saída (alvo, Lucro curto ou Surf) e, na etapa 5, o filtro de agressores.
+Cada ideia muda **uma peça de uma estratégia** e registra o motivo **antes** do teste. Todas contam como tentativa, inclusive as reprovadas.
+
+### Regras para subir e cair
+| Passagem | Exige |
+|---|---|
+| Ideia → Estágio | Não ser reprovada na triagem nem nos anos antigos, quando houver dados do mesmo tempo. O passado só reprova |
+| Estágio → Titular em teste | Existir vaga (3 por ativo); 60 pregões e 30 operações em dias novos; lucro também com o dobro dos custos; ganhar de 95% das entradas aleatórias |
+| Titular → Comprovada | Veredito positivo, abaixo |
+| Titular → Aposentada | Queda desde o ponto mais alto maior que o limite dela |
+
+- **Titular não é trocada por outra que rendeu mais recentemente.** Vaga só abre com aposentadoria. No máximo 6 em estágio ao mesmo tempo **[nossa]**.
+- Sem titulares em um ativo, o agente fica **de fora** dele.
+- "Comprovada" vale para este diário. O selo **Aprovado** do laboratório continua exigindo os 12 meses de candles e o cofre, que só o dono abre.
+
+### Quando uma titular sai
+Limite de queda por contrato, calculado para tirar por engano só 5% das estratégias em um ano, se a vantagem do passado for real:
+
+| Estratégia | Limite de queda | Sem vantagem nenhuma, sai em até 1 ano |
+|---|---|---|
+| `recuo-dia-estreito` | R$ 1.050 | 80% das vezes |
+| `engolfo-manha` | R$ 2.350 | 43% |
+| `varrida-queda` | R$ 1.650 | 45% |
+| `varrida-abaixo` | R$ 2.100 | 67% |
+| `macd-manha` | R$ 2.800 | 53% |
+| `ifr2-topo` | R$ 2.750 | 56% |
+
+Esses valores também mostram quanto se poderia perder, por contrato, **antes** de concluir que não funciona. O limite de uma estratégia nova é calculado do mesmo modo, com os resultados do estágio.
+
+### Vereditos
+- Só em datas marcadas: **250, 500 e 750 pregões novos**. Olhar todo dia e parar quando estiver bonito engana.
+- O principal é por grupo: as três originais do WIN e as três do WDO, somadas, mesmo que alguma já tenha sido aposentada. Uma sozinha tem poucas operações.
+- **Positivo:** lucro após custos com menos de 5% de chance de ser sorte, já dividida entre as 3 datas e os 2 grupos. Para uma estratégia isolada ou nascida no estágio, divide-se também pela quantidade de estratégias que já chegaram ao estágio.
+- Até lá, a tela diz **"ainda não dá para saber"**, com a quantidade que falta.
+
+### O que o agente nunca pode mudar
+Os limites da seção 5, os custos, as regras desta seção, a contagem de tentativas, os registros antigos e o cofre.
+
+## 7. Quem agride o mercado
+
+**O que já vimos (19 pregões):** no WIN, o preço costuma seguir as agressões da UBS (+4,8 pontos em 5 min) e voltar contra as de XP (−2,8), BTG (−2,4) e Toro
+(−4,3). Tudo menor que o custo de 17,5 pontos. Por isso serve, no máximo, como **filtro** dos sinais. O código é da corretora: não identifica a pessoa nem o fundo.
+
+| Fonte | O que traz | Uso |
+|---|---|---|
+| Arquivo noturno da B3 | Corretora compradora e vendedora. Quem agrediu é deduzido, com clareza em 70% a 77% do volume | Estatística e testes |
+| ProfitDLL | Corretoras e tipo de cada negócio, ao vivo. O significado do tipo será conferido na documentação | Mostrar e filtrar durante o pregão |
+| MT5 | Não traz corretoras | Não serve |
+
+- **Hoje jogamos fora as corretoras** ao guardar os negócios. O primeiro passo é guardá-las: por minuto e corretora, contratos comprados e vendidos na agressão, número e tamanho das ordens. Os arquivos somem da B3 em cerca de um mês.
+- **Perfil na tela:** por corretora, parte das agressões, tamanho médio, horários e o que o preço fez 1, 5 e 15 minutos depois.
+- **Duas hipóteses registradas agora**, testadas só em dias novos e contadas como tentativas:
+  1. Não comprar quando XP, BTG e Toro, somadas, compram forte nos 5 minutos antes do sinal (e o espelho para venda).
+  2. Só entrar se a UBS não estiver agredindo forte no sentido contrário.
+- "Forte" é o saldo entre os 20% maiores dos últimos 20 pregões, no mesmo horário **[nossa]**.
+- Com o MT5 como fonte, o filtro só pode ser avaliado à noite. Para o agente usá-lo ao vivo, é preciso a ProfitDLL.
+
+## 8. Como se encaixa no que existe
+
+| Parte | Responsabilidade |
+|---|---|
+| `src/b3/scalp/live.ts` | Montar os candles de 5 min com os de 1 min gravados e chamar as **mesmas funções** do laboratório (`start` e `next` de cada método) |
+| `src/b3/scalp/diary.ts` | Gravar sinais e resultados, refazer à noite, comparar as duas medidas |
+| `src/b3/scalp/agent.ts` | Posição fictícia, limites e recuperação após queda |
+| `src/b3/scalp/learn.ts` | Ideias, estágio, aposentadoria e vereditos |
+| `src/b3/scalp/flow.ts` | Agressão por corretora |
+| `data/b3/sinais.sqlite` | Banco próprio, separado do laboratório, que pode ser refeito a qualquer momento |
+
+- Reiniciar relê os candles gravados e chega aos mesmos sinais.
+- **Troca de contrato.** As seis medem o tamanho dos últimos dias e precisam de pelo menos 5 pregões anteriores. Hoje o laboratório recomeça do zero a cada
+  contrato; elas ficariam mudas por 5 pregões todo mês no WDO e a cada dois meses no WIN. Nos anos antigos do WDO isso não acontecia, porque a série era contínua.
+  O diário e a tela vão **emendar** os contratos: os candles do anterior são deslocados pela diferença entre os dois no fechamento do último pregão antes da troca.
+  Vale só para os indicadores; preço, stop e resultado são sempre os do contrato do dia. Para isso baixamos também o contrato seguinte naquele pregão.
+- A tela continua só em `127.0.0.1` e com senha. O leitor de dados atual basta para os sinais; só o filtro ao vivo de agressores pede mensagem nova da ProfitDLL.
+- `pnpm b3:scalp diario` baixa o dia, refaz os sinais e atualiza o diário. Pode ser agendado no Windows.
+
+## 9. Quando algo dá errado
+
+| Situação | O que acontece |
+|---|---|
+| Cotação parada, leilão, leitor desligado ou relógio errado | Tela cinza; nenhum sinal novo ou entrada |
+| Falta um candle de 1 min no fechamento dos 5 min | Espera até 3 s. Se chegar depois e mudar a conta, o sinal original fica gravado e a diferença é apontada |
+| Queda com posição fictícia aberta | Ao voltar, percorre os candles perdidos e aplica stop, alvo ou zeragem no pior caso |
+| Esses candles não existem | Fecha no primeiro preço válido, marca "estimada" e deixa fora das estatísticas |
+| Arquivo da B3 indisponível | Tenta de novo nos dias seguintes; se sumir, usa os candles de 1 min; sem ambos, o pregão fica como "sem dados" e não conta |
+| Erro ao gravar | Não confirma sinal nem opera |
+| Aprendizado semanal falha | O agente segue com as mesmas titulares |
+
+## 10. Etapas
+
+| Etapa | Entrega | Depende do seu Windows? | Aceite |
+|---|---|---|---|
+| **1. Diário** | Contratos emendados, seis regras congeladas, corretoras guardadas, resultado refeito à noite e resumo na aba Scalper | Não do MT5; só de rodar um comando por dia | Rodar duas vezes dá o mesmo resultado; sem a emenda, dezembro refeito bate com o laboratório; com ela, há sinais também logo após a troca |
+| **2. Tela ao vivo** | Seção 3 | Sim: aceite da fase 1 de dados, previsto a partir de 04/01/2027 | 5 pregões: sinal em até 3 s, nenhum muda, e ao vivo igual ao refeito, com toda diferença explicada |
+| **3. Agente** | Seção 5 e regra de saída | Sim | 5 pregões sem intervenção, nenhuma posição após o fechamento, saldo igual à soma das operações |
+| **4. Aprendizado** | Ideias, estágio e vereditos | Não | Com dados sorteados, sem vantagem nenhuma, o processo completo declara "comprovada" em menos de 5% das simulações |
+| **5. Agressores** | Perfil na tela e as duas hipóteses | Só o uso ao vivo, com ProfitDLL | Deduções da B3 conferidas com a ProfitDLL em 1 pregão |
+
+Cada etapa tem plano próprio e só começa com a anterior aceita, menos a 1, que pode começar já. **Quanto antes o diário começar, antes chega o veredito.**
+
+## 11. Caminhos considerados
+
+| Caminho | A favor | Contra |
+|---|---|---|
+| **Diário, tela, agente e aprendizado com regras fixas (proposto)** | Começa sem o MT5; cada mudança é explicável; mede a própria chance de erro | Lento: o primeiro veredito leva cerca de 1 ano |
+| Agente que troca toda semana para as melhores recentes | Parece mais vivo | Perdeu em quase todas as simulações da seção 2 |
+| IA criando regras ou decidindo operações | Mais ideias | Custo por uso; pode já conhecer o passado; difícil de provar. Pode ser reavaliada depois |
+| Só a tela, sem agente | Mais curto | Ninguém mede o resultado |
+
+## 12. A confirmar pelo dono
+
+1. **As seis podem entrar no agente "em teste"**, mesmo com poucos dados em dezembro? *Recomendamos sim: é dinheiro fictício.*
+2. **Limite diário no mini dólar:** manter R$ 150, que na prática para após a primeira perda, ou subir para R$ 400? *Recomendamos manter. O diário mede todos os sinais de qualquer forma.*
+3. **Fonte ao vivo:** MT5 ou ProfitDLL? *O MT5 basta para as etapas 2 a 4; a ProfitDLL só é necessária para usar os agressores ao vivo.*
+
+## 13. Decisões deixadas para quem programar
+
+Formato das tabelas, detalhes visuais, textos dos motivos, como sortear as ideias da semana e forma exata de calcular a chance de sorte (reaproveitar `src/b3/daily/judge.ts`).
+
+Resultado simulado, antes do imposto. Não é recomendação de compra ou venda.
