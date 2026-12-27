@@ -1,7 +1,7 @@
 # Sinais ao vivo e agente que aprende: mini índice e mini dólar
 
 Data: 27/12/2026. Situação: **aprovado pelo dono em 27/12/2026**, com as três recomendações da seção 12.
-A **etapa 1 (diário) está pronta**. A **etapa 2 (tela ao vivo) está programada** e espera o aceite com o MetaTrader 5; as outras ainda não foram programadas. A seção 7A, dos marcadores, foi aprovada junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
+A **etapa 1 (diário) está pronta**. A **etapa 2 (tela ao vivo) está programada** e espera o aceite com o MetaTrader 5. A **etapa 3 (agente) também está programada**, a pedido do dono, antes do aceite da 2; as outras ainda não foram programadas. A seção 7A, dos marcadores, foi aprovada junto com o [plano do diário](../plans/2026-12-27-b3-diario-sinais.md).
 Detalha as etapas 2 e 3 do [projeto do scalper](2026-12-27-b3-scalper-design.md). Com **[nossa]** está o que nós decidimos e o dono pode mudar.
 
 ## 1. O que é e por quê
@@ -155,6 +155,38 @@ aberta: nos anos antigos, com as três regras do dólar e uma posição por vez,
 seis subiu (WIN: de 50% para até 64%), mas a maior queda acumulada quase sempre cresceu (WIN: de R$ 1.395 para até R$ 2.994; WDO: de R$ 3.126 para até
 R$ 6.174). O total do WDO caiu em todos os casos; o do WIN ficou entre −22% e +10%. São os mesmos dados em que as regras foram escolhidas.
 A `varrida-queda` com stop de R$ 1.000 foi a exceção e entrou no diário **só em observação**, a pedido do dono (`varrida-queda-larga`, limite de queda R$ 1.950).
+
+### Quais regras juntas: o que medimos antes de programar
+A meta do dono é de R$ 500 a R$ 2.000 por dia. Testamos 1.455 combinações dos 62 métodos, com até 8 saídas, em 5 min nos dois ativos e também em 2 min no WIN.
+A carteira, de até 6 regras, foi escolhida nos primeiros 60% dos pregões e conferida nos 40% finais. Valores por dia, 1 contrato, uma posição por ativo, com os limites acima:
+
+| Carteira | Escolha | Conferência |
+|---|---|---|
+| WIN, só métodos públicos | +R$ 14 | **−R$ 23** |
+| WIN, todos os métodos | +R$ 37 | +R$ 5 |
+| WDO, só métodos públicos | +R$ 2 | R$ 0 |
+| WDO, todos os métodos | +R$ 24 | +R$ 31 |
+| **As três do WIN, já congeladas** | | **+R$ 23** (todos os anos: +R$ 23) |
+| **As três do WDO, já congeladas** | | **+R$ 35** (todos os anos: +R$ 27) |
+
+Os métodos criados aqui, inclusive as seis, já conheciam parte dos dias da conferência, por isso os números deles são otimistas. **Conclusão:** escolher de novo entre tudo não melhora; o
+agente usa as seis. Somar as em observação levou o WIN a +R$ 29 e deixou o WDO igual, com queda maior; elas seguem só anotadas.
+
+**Distância até a meta.** WIN e WDO juntos dão cerca de R$ 50 por dia, com 5% dos dias acima de R$ 500. Sorteando dias dos anos antigos, supondo que a vantagem se repita e que mais contratos não piorem o preço:
+
+| Contratos por operação | Ganho médio por dia | Maior queda comum em 1 ano | Queda nos 5% piores casos | Dias com perda acima de R$ 2.000 |
+|---|---|---|---|---|
+| 1 | R$ 50 | R$ 1.700 | R$ 3.100 | 0% |
+| 3 | R$ 150 | R$ 5.200 | R$ 9.100 | 0,3% |
+| 10 | R$ 500 | R$ 17.000 | R$ 31.000 | 11% |
+
+Aumentar contratos fica fora do escopo até haver prova em dias novos. Em 13 pregões de dezembro de 2026, repetidos ao vivo, o agente fez 19 operações e perdeu R$ 548.
+
+### Decidido ao programar a etapa 3
+- O agente decide uma vez por sinal, em até 10 s, e grava a decisão antes de abrir a posição. A saída é a mesma da tela ao vivo.
+- "Stops seguidos" conta as 3 últimas operações encerradas do ativo no dia, todas com saída por stop.
+- A aposentadoria é avaliada uma vez por dia, antes da primeira decisão, e só com pregões a partir de 04/01/2027.
+- Operação sem dados do fim não entra no saldo.
 
 ## 6. Como ele aprende
 

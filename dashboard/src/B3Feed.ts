@@ -27,6 +27,7 @@ export interface B3Snapshot {
   trusted: boolean;
   warnings: string[];
   signals: Signals;
+  agent: AgentView;
 }
 
 export interface SignalView {
@@ -55,6 +56,22 @@ export interface RuleView {
   watch: boolean;
   waiting: string;
   signal: SignalView | null;
+}
+export interface AgentView {
+  assets: Array<{ asset: Asset; position: { method: string; name: string; side: 1 | -1; entry: number; signalAt: number } | null; reais: number; trades: number; stopped: string | null }>;
+  balance: number;
+  trades: number;
+  wins: number;
+  fall: number;
+  sessions: number;
+  best: number;
+  worst: number;
+  goal: number;
+  reached: number;
+  retired: Array<{ method: string; name: string; date: string; fall: number }>;
+  last: Array<{ asset: Asset; name: string; date: string; signalAt: number; side: 1 | -1; skipped: string | null; result: SignalView["result"]; example: boolean }>;
+  from: string;
+  error: string | null;
 }
 export interface Signals {
   assets: Array<{ asset: Asset; symbol: string | null; gray: string | null; note: string | null; closesAt: number | null }>;

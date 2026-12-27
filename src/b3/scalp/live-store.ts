@@ -29,6 +29,13 @@ export type Result = Omit<Exit, "why"> & {
   /** Worked out, wholly or in part, from one-minute candles. */
   estimated: boolean;
 };
+/** What the agent did with a signal of its rules. */
+export type Decision = Key & { at: number; taken: boolean; why: string | null };
+export interface Retired {
+  method: string;
+  date: string;
+  fall: number;
+}
 type Key = Pick<LiveSignal, "asset" | "date" | "method" | "signalAt">;
 
 const KEY = "version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, method TEXT NOT NULL, signal_at INTEGER NOT NULL";
@@ -36,7 +43,9 @@ const SCHEMA = `
 CREATE TABLE IF NOT EXISTS live_signals (${KEY}, body TEXT NOT NULL, PRIMARY KEY (version, asset, date, method, signal_at));
 CREATE TABLE IF NOT EXISTS live_results (${KEY}, body TEXT NOT NULL, PRIMARY KEY (version, asset, date, method, signal_at));
 CREATE TABLE IF NOT EXISTS live_closes (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, end_at INTEGER NOT NULL, delay_ms INTEGER NOT NULL, PRIMARY KEY (version, asset, date, end_at));
-${["live_signals", "live_results", "live_closes"].map(keep).join("\n")}
+CREATE TABLE IF NOT EXISTS agent_decisions (${KEY}, body TEXT NOT NULL, PRIMARY KEY (version, asset, date, method, signal_at));
+CREATE TABLE IF NOT EXISTS agent_retired (version INTEGER NOT NULL, method TEXT NOT NULL, date TEXT NOT NULL, fall REAL NOT NULL, PRIMARY KEY (version, method));
+${["live_signals", "live_results", "live_closes", "agent_decisions", "agent_retired"].map(keep).join("\n")}
 `;
 const V = FROZEN.version;
 
@@ -48,7 +57,7 @@ export class LiveStore {
     this.db.exec(`PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL; ${DIARY} ${SCHEMA}`);
   }
 
-  private put(table: "live_signals" | "live_results", k: Key, body: object): boolean {
+  private put(table: "live_signals" | "live_results" | "agent_decisions", k: Key, body: object): boolean {
     return this.db.prepare(`INSERT OR IGNORE INTO ${table} VALUES (?, ?, ?, ?, ?, ?)`).run(V, k.asset, k.date, k.method, k.signalAt, JSON.stringify(body)).changes > 0;
   }
   /** False when it was already there: the first one stays. */
@@ -78,6 +87,21 @@ export class LiveStore {
   }
   closes(): Array<{ asset: Asset; date: string; end: number; delayMs: number }> {
     return this.db.prepare("SELECT asset, date, end_at AS end, delay_ms AS delayMs FROM live_closes WHERE version = ?").all(V).map((r) => ({ ...r })) as never;
+  }
+
+  /** False when it was already decided: the first one stays. */
+  decide(s: Key, { at, taken, why }: Omit<Decision, keyof Key>): boolean {
+    return this.put("agent_decisions", s, { asset: s.asset, date: s.date, method: s.method, signalAt: s.signalAt, at, taken, why });
+  }
+  decisions(): Decision[] {
+    const rows = this.db.prepare("SELECT body FROM agent_decisions WHERE version = ? ORDER BY signal_at, rowid").all(V) as Array<{ body: string }>;
+    return rows.map((r) => JSON.parse(r.body) as Decision);
+  }
+  retire(method: string, date: string, fall: number): void {
+    this.db.prepare("INSERT OR IGNORE INTO agent_retired VALUES (?, ?, ?, ?)").run(V, method, date, fall);
+  }
+  retired(): Retired[] {
+    return this.db.prepare("SELECT method, date, fall FROM agent_retired WHERE version = ? ORDER BY date, method").all(V).map((r) => ({ ...r })) as never;
   }
 
   stop(): void {

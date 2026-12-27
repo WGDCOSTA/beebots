@@ -67,7 +67,7 @@ export const OWN: Method[] = [
 
   // The owner accepts losses of R$ 500 to 2.000. Of ten rules and six wider stops tried on the years they came from, this one
   // gained most over the rule's own stop: it may well be luck. Same entry and targets as varrida-queda. Only watched.
-  idea("varrida-queda-larga", "Varrida de ontem após dia de queda, stop de R$ 1.000 (nosso)", (x) => {
+  idea("varrida-queda-larga", "Varrida após queda, stop de R$ 1.000 (nosso)", (x) => {
     const w = sweptAfterFall(x);
     return w && { ...w, stop: x.at().c - pointsOf(x, 1000) };
   }, OPTIONS),

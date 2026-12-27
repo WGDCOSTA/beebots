@@ -169,7 +169,7 @@ function Last({ rows }: { rows: Report["last"] }) {
     <Table head={["Sinal", "Lado", "Entrada", "Saída", "Motivo", "Resultado"]} caption="Os 20 últimos, refeitos à noite com os negócios da B3. São simulação: nada foi enviado à corretora.">
       {rows.map((x) => (
         <tr key={`${x.name}${x.signalAt}`} className="b3-row">
-          <th scope="row">
+          <th scope="row" className="b3-name">
             {when.format(x.signalAt)}
             <span className="b3-muted b3-sub">
               {x.asset} · {x.name}

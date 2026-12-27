@@ -1,6 +1,7 @@
 // The live signals, on top of #/b3/scalper. A direction is shown only with a live quote, and an invitation only while the
 // signal is fresh. It is a simulation of one contract: the page has no way to send an order.
 import { useEffect, useRef, useState } from "react";
+import { B3Agent } from "./B3Agent";
 import { useFeed, type RuleView, type Signals, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 import { playOrder, unlockAudio } from "./sound";
@@ -51,6 +52,7 @@ export function B3Live() {
       )}
       {live && <Board s={live.signals} now={live.now} records={records} />}
       <Check />
+      {live && <B3Agent a={live.agent} signals={live.signals} />}
     </section>
   );
 }

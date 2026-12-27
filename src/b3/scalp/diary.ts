@@ -206,7 +206,7 @@ function median(a: number[]): number | null {
   const m = s.length >> 1;
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 }
-function largestFall(reais: number[]): number {
+export function largestFall(reais: number[]): number {
   let [total, top, fall] = [0, 0, 0];
   for (const x of reais) {
     total += x;

@@ -19,6 +19,20 @@ O `baixar` pode levar meia hora ou mais: a B3 recusa pedidos rápidos, então el
 novo; o que já veio está guardado. O `antigos` leva menos de um minuto e só precisa
 rodar uma vez. O `testar` leva cerca de 10 minutos.
 
+## O agente com 1 contrato fictício
+
+Fica logo abaixo dos sinais ao vivo e começa sozinho quando o programa abre. **É simulação: não envia ordens.**
+
+- Segue as **seis regras** principais, com uma posição por ativo. As cinco em observação ficam de fora.
+- Só entra em sinal visto na hora. Sinal atrasado, ou com posição já aberta no ativo, é anotado como "não entrou", com o motivo.
+- **Para no dia**, em cada ativo, ao perder R$ 500, depois de 3 stops seguidos ou de 20 operações.
+- **Larga para sempre** a regra que cair mais que o limite dela. A conta usa os números do `diario` da noite; sem eles, os da tela.
+- O saldo começa em **04/01/2027**. Antes disso, as operações aparecem como **ensaio**.
+- Se o programa fechar com posição aberta, ao voltar ele refaz a saída com os candles de 1 minuto.
+
+**Sobre a meta de R$ 500 a R$ 2.000 por dia:** nos anos antigos, com 1 contrato, as seis regras renderam em média cerca de R$ 50 por dia. A tela conta quantos
+dias chegam a R$ 500, para a distância até a meta ficar visível.
+
 ## Toda noite: não pule
 
 Depois das 21h, rode:
