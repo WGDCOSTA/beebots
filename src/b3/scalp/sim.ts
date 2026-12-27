@@ -32,7 +32,7 @@ export interface Method {
   hold?: number | undefined;
   /** Made by looking at the old years, which then prove nothing about it. */
   fromOld?: boolean | undefined;
-  /** A new session. `past`: earlier candles of the same contract. */
+  /** A new session. `past`: earlier candles, all at the prices of today's contract. */
   start(past: C[], tick: number): Step;
 }
 
@@ -319,12 +319,15 @@ export function single(day: Day, at: number, o: Order, target: Target, until: nu
   return close(day, p, path.follow(p, end, tick) ?? atMarket(path, end, "tempo"), 1);
 }
 
+/** A candle at the prices of the contract that came after. */
+export const moved = (c: C, by: number): C => ({ ...c, o: c.o + by, h: c.h + by, l: c.l + by, c: c.c + by, vwap: c.vwap + by });
+
 export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 1): Run {
   const run: Run = { trades: [], orders: [], skippedCost: 0, hold: m.hold ?? HOLD };
   let past: C[] = [];
   let symbol = "";
   for (const day of days) {
-    if (day.symbol !== symbol) past = [];
+    if (day.symbol !== symbol) past = day.gap === undefined ? [] : past.map((c) => moved(c, day.gap!));
     symbol = day.symbol;
     session(m, day, past, target, costX, run);
     past = past.concat(day.candles).slice(-KEEP);

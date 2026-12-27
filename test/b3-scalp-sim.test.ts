@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
-import { fromBars, fromTicks, type Day } from "../src/b3/scalp/candles.js";
+import { fromBars, fromTicks, type C, type Day } from "../src/b3/scalp/candles.js";
 import { simulate, single, type Method, type Order, type Target } from "../src/b3/scalp/sim.js";
 
 const DATE = "2026-12-22";
@@ -126,6 +126,48 @@ describe("scalp simulator", () => {
     const r = simulate(m, [d, { ...d, date: "2026-12-23" }, { ...d, symbol: "WINJ27" }], "curto");
     expect(seen).toEqual([0, 4, 0]);
     expect(r.trades.map((t) => t.in)).toEqual([at("10:03", 1), at("10:01", 1), at("10:03", 1)]);
+  });
+
+  describe("a change of contract", () => {
+    const two = () => day([[0, 100000], [60, 100000], [120, 100010], [180, 100000]]);
+    const next = (d: Day, date: string, symbol: string, up: number, gap?: number): Day => ({
+      ...d, date, symbol, price: d.price.map((p) => p + up), candles: d.candles.map((c) => ({ ...c, o: c.o + up, h: c.h + up, l: c.l + up, c: c.c + up, vwap: c.vwap + up })), gap,
+    });
+    const watch = (seen: C[][]): Method => ({ id: "x", name: "x", warmup: 0, start: (past) => (seen.push(past), { next: () => null }) });
+
+    it("without a gap, a new contract starts from nothing", () => {
+      const seen: C[][] = [];
+      simulate(watch(seen), [two(), next(two(), "2026-12-23", "WINJ27", 20)], "curto");
+      expect(seen[1]).toEqual([]);
+    });
+    it("with a gap, the past moves to the new contract's prices", () => {
+      const seen: C[][] = [];
+      const first = two();
+      simulate(watch(seen), [first, next(two(), "2026-12-23", "WINJ27", 20, 20), next(two(), "2026-12-24", "WINM27", 50, 30)], "curto");
+      const c = first.candles[2]!;
+      expect(seen[1]).toHaveLength(4);
+      expect(seen[1]![2]).toEqual({ ...c, o: c.o + 20, h: c.h + 20, l: c.l + 20, c: c.c + 20, vwap: c.vwap + 20 });
+      // Two changes add up, and the days themselves stay as they were.
+      expect(seen[2]!.map((x) => x.c - 50)).toEqual([...first.candles, ...first.candles].map((x) => x.c));
+      expect(first.candles[2]!.c).toBe(100010);
+    });
+    it("a gap means nothing while the contract is the same", () => {
+      const seen: C[][] = [];
+      simulate(watch(seen), [two(), { ...two(), date: "2026-12-23", gap: 20 }], "curto");
+      expect(seen[1]![0]!.c).toBe(100000);
+    });
+    it("a rule sees no jump", () => {
+      // Needs yesterday, and buys whenever the price is over the average of all it has seen.
+      const m: Method = { id: "x", name: "x", warmup: 5, start: (past) => {
+        const all = [...past];
+        return { next: (c) => (all.push(c), c.c > all.reduce((a, x) => a + x.c, 0) / all.length ? buy({ stop: c.c - 100 }) : null) };
+      } };
+      const one = simulate(m, [two(), { ...two(), date: "2026-12-23" }], "curto");
+      const joined = simulate(m, [two(), next(two(), "2026-12-23", "WINJ27", 2000, 2000)], "curto");
+      expect(one.trades).toHaveLength(1);
+      expect(joined.trades.map((t) => t.reais)).toEqual(one.trades.map((t) => t.reais));
+      expect(joined.trades[0]!.entry).toBe(one.trades[0]!.entry + 2000);
+    });
   });
 
   it("finds the same exits with and without the price index", () => {

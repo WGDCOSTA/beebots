@@ -31,6 +31,8 @@ export interface Day {
   price: Float64Array;
   /** ...or bars, of one minute except in the old years, which hide the order of the prices inside them. */
   bars: Bar[] | null;
+  /** The contract changed: how much higher this one was than the last. Without it, the past is forgotten. */
+  gap?: number | undefined;
 }
 
 /** Without a rule in the calendar (years past), the close is the end of the last minute traded. The opening is 9:00: B3's
