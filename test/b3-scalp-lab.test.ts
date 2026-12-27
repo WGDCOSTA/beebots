@@ -7,7 +7,7 @@ import { approveAll, checklist, fromStore, openVault, screenAll, type Candles } 
 import { B3Store } from "../src/b3/store.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { pack } from "../src/b3/scalp/trades.js";
-import type { Method } from "../src/b3/scalp/sim.js";
+import type { Method, Target } from "../src/b3/scalp/sim.js";
 import type { Bar } from "../src/b3/types.js";
 
 const quiet = () => {};
@@ -71,6 +71,7 @@ const extremes = (id: string, way: 1 | -1): Method => ({
 const winner = extremes("bom", 1);
 const loser = extremes("ruim", -1);
 const METHODS = [winner, loser];
+const TWO: Target[] = ["curto", "longo"];
 
 let dir: string;
 let approved: string;
@@ -78,7 +79,7 @@ beforeAll(() => {
   dir = folder();
   approved = join(dir, "aprovado.sqlite");
   const store = new ScalpStore(approved);
-  screenAll({ dir, store, log: quiet, now: NOW, methods: METHODS });
+  screenAll({ dir, store, log: quiet, now: NOW, methods: METHODS, targets: TWO });
   approveAll(deps(store));
   store.close();
 });
@@ -91,36 +92,43 @@ const tested = () => {
 };
 const ready = () => {
   const store = new ScalpStore(":memory:");
-  screenAll({ dir, store, log: quiet, now: NOW, methods: METHODS });
+  screenAll({ dir, store, log: quiet, now: NOW, methods: METHODS, targets: TWO });
   return store;
 };
 const FROM = "2025-12-22";
 const TO = "2026-12-18";
-const deps = (store: ScalpStore, c: Candles = candles(FROM, TO)) => ({ store, candles: c, log: quiet, now: NOW, methods: METHODS });
+const deps = (store: ScalpStore, c: Candles = candles(FROM, TO)) => ({ store, candles: c, log: quiet, now: NOW, methods: METHODS, targets: TWO });
 
 describe("screening with real trades", () => {
-  it("runs 108 combinations, and counts each attempt once", () => {
+  it("runs 270 combinations, and counts each attempt once", () => {
     const store = new ScalpStore(":memory:");
     const r = screenAll({ dir, store, log: quiet, now: NOW });
-    expect(r.rows).toHaveLength(108);
-    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 108 });
-    expect(new Set(r.rows.map((x) => x.id)).size).toBe(108);
+    expect(r.rows).toHaveLength(270);
+    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 270 });
+    expect(new Set(r.rows.map((x) => x.id)).size).toBe(270);
     expect(r.rows.every((x) => x.status === "Poucos dados")).toBe(true); // three sessions prove nothing
-    expect(screenAll({ dir, store, log: quiet, now: NOW }).attempts).toBe(108);
     expect(store.report("negocios")).toEqual(r);
+    // Short profit and surf are for the mini index only.
+    expect(new Set(r.rows.filter((x) => x.asset === "WDO").map((x) => x.target))).toEqual(new Set(["curto", "longo"]));
+    expect(new Set(r.rows.filter((x) => x.asset === "WIN").map((x) => x.target)).size).toBe(8);
+    for (const x of r.rows) {
+      const best = store.detail(x.id)!.trades.map((t) => t.reais).sort((a, b) => b - a).slice(0, 3);
+      expect(x.withoutBest).toBeCloseTo(x.stats.total - best.reduce((a, b) => a + b, 0));
+    }
     const traded = r.rows.find((x) => x.stats.trades > 0)!;
     const d = store.detail(traded.id)!;
     expect(d.trades).toHaveLength(traded.stats.trades);
     expect(d.days.map((x) => x.date)).toEqual(SCREENED);
     expect(d.days.reduce((a, x) => a + x.reais, 0)).toBeCloseTo(traded.stats.total);
     expect(d.hours.reduce((a, x) => a + x.trades, 0)).toBe(traded.stats.trades);
-  });
+    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(270); // the same ones again
+  }, 20_000);
 
   it("draws trades to check on the chart, with times in Brasilia", () => {
     const store = new ScalpStore(":memory:");
     screenAll({ dir, store, log: quiet, now: NOW });
     const lines = checklist(store, 5, () => 0.5).trim().split("\r\n");
-    expect(lines[0]).toBe("data;ativo;metodo;tempo;alvo;lado;entrada_hora;entrada_preco;saida_hora;saida_preco;motivo;pontos;resultado_reais");
+    expect(lines[0]).toBe("data;ativo;metodo;tempo;saida;lado;entrada_hora;entrada_preco;saida_hora;saida_preco;motivo;pontos;resultado_reais");
     expect(lines).toHaveLength(6);
     expect(new Set(lines).size).toBe(6);
     expect(lines[1]).toMatch(/^\d\d\/12\/2026;(WIN|WDO);.+;(compra|venda);(09|1\d):\d\d:\d\d;/);
@@ -132,7 +140,7 @@ describe("screening with real trades", () => {
     mkdirSync(join(part, "negocios"));
     const bring = (date: string) => ["WING27", "WDOF27"].forEach((s) => copyFileSync(join(dir, "negocios", `${s}_${date}.gz`), join(part, "negocios", `${s}_${date}.gz`)));
     const store = new ScalpStore(":memory:");
-    const screenPart = () => screenAll({ dir: part, store, log: quiet, now: NOW, methods: METHODS });
+    const screenPart = () => screenAll({ dir: part, store, log: quiet, now: NOW, methods: METHODS, targets: TWO });
     bring("2026-12-23");
     screenPart();
     bring("2026-12-22"); // an older day, before any approval: the vault only moves back

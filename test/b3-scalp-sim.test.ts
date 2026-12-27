@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromBars, fromTicks, type Day } from "../src/b3/scalp/candles.js";
-import { simulate, type Method, type Order } from "../src/b3/scalp/sim.js";
+import { simulate, single, type Method, type Order, type Target } from "../src/b3/scalp/sim.js";
 
 const DATE = "2026-12-22";
 const at = (time: string, s = 0) => b3Time(DATE, time) + s * 1000;
@@ -20,7 +20,7 @@ const method = (orders: Record<number, Order | null>, more: Partial<Method> & { 
     return { next: (_c, i) => ((now = i), orders[i]), exit: more.exit ? () => more.exit!(now) : undefined };
   },
 });
-const run = (d: Day, orders: Record<number, Order | null>, target: "curto" | "longo" = "curto", x: 1 | 2 = 1) => simulate(method(orders), [d], target, x);
+const run = (d: Day, orders: Record<number, Order | null>, target: Target = "curto", x: 1 | 2 = 1) => simulate(method(orders), [d], target, x);
 
 describe("scalp simulator", () => {
   it("pays spread, slippage and fees", () => {
@@ -143,5 +143,65 @@ describe("scalp simulator", () => {
       if (j < 0) expect(t!.why).toBe("tempo");
       else expect(t!.out).toBe(at("10:00", rows[j]![0]));
     }
+  });
+
+  it("short profit: leaves with the reais asked for, after fees, and never moves the stop", () => {
+    // R$ 10 + R$ 0.50 of fees = 52.5 points, so 55.
+    expect(run(day([[0, 100000], [70, 100065], [80, 99900]]), { 0: buy() }, "lucro10").trades[0]).toMatchObject({ why: "stop", exit: 99895 });
+    const [t] = run(day([[0, 100000], [70, 100070]]), { 0: buy() }, "lucro10").trades;
+    expect(t).toMatchObject({ why: "alvo", points: 55 });
+    expect(t!.reais).toBeCloseTo(10.5);
+    // The owner chose the profit, so even one smaller than twice the cost is taken.
+    const small = run(day([[0, 100000], [70, 100045]]), { 0: buy() }, "lucro5");
+    expect(small.trades[0]).toMatchObject({ points: 30 });
+    expect(small.skippedCost).toBe(0);
+  });
+
+  /** Entry at 100010 with the stop at 99900: the risk is 110 points, so the stop follows from 100120 on. */
+  const ride: Array<[number, number]> = [[0, 100000], [70, 100100], [130, 100090], [190, 100150], [220, 100140], [250, 100200], [260, 100160]];
+  it("surf: the stop follows the last two candles once the gain equals the risk", () => {
+    const [t] = run(day([...ride, [310, 100100], [370, 100000]]), { 0: buy() }, "surf").trades;
+    // Closed candles 100140-100150 and 100160-100200: the stop goes to 100135, one second after 10:05.
+    expect(t).toMatchObject({ why: "stop móvel", exit: 100095, out: at("10:05", 10) });
+    // Below the risk nothing moves.
+    expect(run(day([[0, 100000], [70, 100100], [130, 100090], [190, 100000], [250, 99900]]), { 0: buy() }, "surf").trades[0]).toMatchObject({ why: "stop", exit: 99895 });
+  });
+
+  it("surf: the new stop only exists one second after the close", () => {
+    expect(run(day([...ride, [300.5, 100100], [300.8, 100200], [370, 100130]]), { 0: buy() }, "surf").trades[0]).toMatchObject({ exit: 100125, out: at("10:06", 10) });
+  });
+
+  it("surf: climbs with the market, and mirrors for a sale", () => {
+    const rows: Array<[number, number]> = [...ride, [310, 100300], [370, 100290], [430, 100290], [490, 100290]];
+    const sold = rows.map(([t, p]) => [t, 200000 - p] as [number, number]);
+    const [b] = run(day([...rows, [550, 100200]]), { 0: buy() }, "surf").trades;
+    const [s] = run(day([...sold, [550, 99800]]), { 0: buy({ side: -1, stop: 100100 }) }, "surf").trades;
+    expect(b).toMatchObject({ why: "stop móvel", exit: 100195 });
+    expect(s!.points).toBe(b!.points);
+  });
+
+  it("surf: what the price did before the entry does not count as gain", () => {
+    // The candle of the entry had reached 100300 before the order existed; counting it would bring the stop to 99995.
+    const d = day([[0, 100000], [60.5, 100300], [60.8, 100000], [70, 100050], [130, 100040], [190, 99990], [250, 99900]]);
+    expect(run(d, { 0: buy({ level: 100050 }) }, "surf").trades[0]).toMatchObject({ entry: 100060, why: "stop", exit: 99895 });
+  });
+
+  it("surf: rides past 20 candles, ignores the method's own exit and is flat before the close", () => {
+    const up = Array.from({ length: 480 }, (_, i): [number, number] => [i * 60 + 5, 100000 + i * 10]);
+    const [t] = simulate(method({ 0: buy() }, { exit: () => true }), [day(up)], "surf").trades;
+    expect(t).toMatchObject({ why: "fechamento", out: at("18:10") });
+  });
+
+  it("surf: a random entry follows the market in the same way", () => {
+    const d = day([...ride, [310, 100100], [370, 100000]]);
+    const [t] = run(d, { 0: buy() }, "surf").trades;
+    expect(single(d, at("10:01", 1), { ...buy(), stop: 100 }, "surf", d.closeMs)).toMatchObject({ entry: t!.entry, exit: t!.exit, why: t!.why, out: t!.out });
+  });
+
+  it("surf works with one-minute bars too", () => {
+    const flat: [number, number, number, number] = [100000, 100000, 100000, 100000];
+    const d = bars([flat, [100000, 100060, 99990, 100050], [100050, 100200, 100040, 100190], [100190, 100260, 100180, 100250], [100250, 100255, 100000, 100010]]);
+    // After the bar that ends at 100250, the stop goes behind the lows of 100040 and 100180.
+    expect(run(d, { 0: buy() }, "surf").trades[0]).toMatchObject({ why: "stop móvel", exit: 100030 });
   });
 });

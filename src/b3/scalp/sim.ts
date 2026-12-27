@@ -32,8 +32,11 @@ export interface Method {
   start(past: C[], tick: number): Step;
 }
 
-export type Target = "curto" | "longo";
-export type Why = "alvo" | "stop" | "tempo" | "regra" | "fechamento";
+/** Net gains, in reais, that the short profit exit can look for. */
+export const PROFITS = [5, 10, 20, 30, 50] as const;
+/** How a trade ends well: at the method's own target, at a gain in reais, or never by itself (surf: the stop follows). */
+export type Target = "curto" | "longo" | `lucro${(typeof PROFITS)[number]}` | "surf";
+export type Why = "alvo" | "stop" | "stop móvel" | "tempo" | "regra" | "fechamento";
 
 export interface Trade {
   date: string;
@@ -66,6 +69,8 @@ export const HOLD = 20;
 const NO_ENTRY_MS = 30 * 60_000;
 const FLAT_MS = 15 * 60_000;
 const COST_GATE = 2;
+/** Surf: the stop goes behind this many closed candles. */
+const TRAIL_CANDLES = 2;
 /** Earlier candles handed to a method: more than any of its indicators remembers. */
 const KEEP = 500;
 
@@ -82,6 +87,8 @@ interface Position {
   target: number;
   /** Price that brings the stop to the entry; null when done or not used. */
   breakeven: number | null;
+  /** Surf only. */
+  trail: { risk: number; best: number; moved: boolean } | null;
   /** Next price or bar to look at. */
   k: number;
   /** Bars only: filled somewhere inside bar k, so its target does not count. */
@@ -237,12 +244,39 @@ function pathOf(day: Day): Path {
 
 const onTick = (x: number, tick: number) => Math.round(x / tick) * tick;
 
-function open(f: Fill, o: Order, target: Target, tick: number, costX: number): Position {
+/** How far the target is from the entry, in points. */
+function distanceTo(target: Target, o: Order, asset: Asset): number {
+  if (target === "curto") return o.target.short;
+  if (target === "longo") return o.target.long;
+  if (target === "surf") return Infinity;
+  const { tick, point, fee } = COST[asset];
+  return Math.ceil((Number(target.slice("lucro".length)) + 2 * fee) / point / tick - 1e-9) * tick;
+}
+
+/** Surf, at the close of candle i: once the gain has equalled the first risk, the stop goes behind the last candles. */
+function trail(p: Position, candles: C[], i: number, tick: number): void {
+  const t = p.trail!;
+  const c = candles[i]!;
+  // In the candle of the entry, only its close is surely after the entry.
+  const far = c.ts >= p.at ? (p.side > 0 ? c.h : c.l) : c.c;
+  t.best = Math.max(t.best, (far - p.entry) * p.side);
+  if (t.best < t.risk) return;
+  let behind = p.side > 0 ? Infinity : -Infinity;
+  for (const x of candles.slice(Math.max(0, i + 1 - TRAIL_CANDLES), i + 1)) behind = p.side > 0 ? Math.min(behind, x.l) : Math.max(behind, x.h);
+  const stop = behind - p.side * tick;
+  if ((stop - p.stop) * p.side <= 0) return;
+  p.stop = stop;
+  t.moved = true;
+}
+
+function open(f: Fill, o: Order, target: Target, asset: Asset, costX: number): Position {
+  const { tick } = COST[asset];
   const entry = f.price + o.side * ENTRY_TICKS * costX * tick;
-  const distance = target === "curto" ? o.target.short : o.target.long;
+  const stop = onTick(o.stop, tick);
   return {
-    side: o.side, at: f.at, entry, stop: onTick(o.stop, tick), target: onTick(entry + o.side * distance, tick),
-    breakeven: target === "longo" ? onTick(entry + o.side * o.breakeven, tick) : null, k: f.k, inside: f.inside,
+    side: o.side, at: f.at, entry, stop, target: onTick(entry + o.side * distanceTo(target, o, asset), tick),
+    breakeven: target === "longo" ? onTick(entry + o.side * o.breakeven, tick) : null,
+    trail: target === "surf" ? { risk: (entry - stop) * o.side, best: 0, moved: false } : null, k: f.k, inside: f.inside,
   };
 }
 
@@ -252,7 +286,7 @@ function close(day: Day, p: Position, leave: Leave, costX: number): Trade {
   if (leave.why === "stop") exit = p.side > 0 ? Math.min(exit, p.stop) : Math.max(exit, p.stop);
   if (leave.why !== "alvo") exit -= p.side * EXIT_TICKS * costX * tick;
   const points = (exit - p.entry) * p.side;
-  return { date: day.date, side: p.side, in: p.at, out: leave.at, entry: p.entry, exit, points, reais: points * point - 2 * fee * costX, why: leave.why };
+  return { date: day.date, side: p.side, in: p.at, out: leave.at, entry: p.entry, exit, points, reais: points * point - 2 * fee * costX, why: leave.why === "stop" && p.trail?.moved ? "stop móvel" : leave.why };
 }
 
 const atMarket = (path: Path, t: number, why: Why): Leave => {
@@ -267,8 +301,16 @@ export function single(day: Day, at: number, o: Order, target: Target, until: nu
   if (!f) return null;
   const { tick } = COST[day.asset];
   // The stop is given as a distance here, because the price is known only now.
-  const p = open(f, { ...o, stop: f.price - o.side * o.stop }, target, tick, 1);
+  const p = open(f, { ...o, stop: f.price - o.side * o.stop }, target, day.asset, 1);
   const end = Math.min(until, day.closeMs - FLAT_MS);
+  if (p.trail)
+    for (let i = after(day.candles.length, (n) => day.candles[n]!.end, at - 1); i < day.candles.length; i++) {
+      const now = day.candles[i]!.end + path.delay;
+      if (now >= end) break;
+      const l = path.follow(p, now, tick);
+      if (l) return close(day, p, l, 1);
+      trail(p, day.candles, i, tick);
+    }
   return close(day, p, path.follow(p, end, tick) ?? atMarket(path, end, "tempo"), 1);
 }
 
@@ -287,7 +329,9 @@ export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 
 
 function session(m: Method, day: Day, past: C[], target: Target, costX: number, run: Run): void {
   const { tick } = COST[day.asset];
-  const gate = COST_GATE * roundTrip(day.asset);
+  // The gains in reais are the owner's choice, and surf has no target to compare.
+  const gate = target === "curto" || target === "longo" ? COST_GATE * roundTrip(day.asset) : 0;
+  const surf = target === "surf";
   const path = pathOf(day);
   const step = m.start(past, tick);
   const flatAt = day.closeMs - FLAT_MS;
@@ -315,8 +359,9 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
       const p: Position = position;
       if (p.at < c.end) held++;
       if (now >= flatAt) leave(atMarket(path, flatAt, "fechamento"));
-      else if (step.exit?.(c, p.side) && busy) leave(atMarket(path, now, "regra"));
-      else if (held >= HOLD) leave(atMarket(path, now, "tempo"));
+      else if (!surf && step.exit?.(c, p.side) && busy) leave(atMarket(path, now, "regra"));
+      else if (!surf && held >= HOLD) leave(atMarket(path, now, "tempo"));
+      else if (surf && busy) trail(p, day.candles, i, tick);
     } else if (!busy) {
       if (said !== undefined) {
         order = past.length + i + 1 >= m.warmup ? said : null;
@@ -328,9 +373,9 @@ function session(m: Method, day: Day, past: C[], target: Target, costX: number, 
         const f = now >= to ? null : o.level === null ? path.market(now) : path.reach(o.side, o.level, now, to);
         if (f && f.at < to) {
           order = null;
-          if ((target === "curto" ? o.target.short : o.target.long) < gate) run.skippedCost++;
+          if (distanceTo(target, o, day.asset) < gate) run.skippedCost++;
           else {
-            position = open(f, o, target, tick, costX);
+            position = open(f, o, target, day.asset, costX);
             held = 0;
             run.orders.push({ at: f.at, order: o });
           }

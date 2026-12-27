@@ -29,6 +29,11 @@ Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
   ficar acima do "Empata em".
 - **Alvo curto** e **alvo longo** são duas saídas do mesmo método. O longo ganha mais por acerto e acerta menos.
+- **Lucro curto** (só mini índice) sai assim que ganha R$ 5, 10, 20, 30 ou 50, já descontadas as taxas. O stop do método fica parado. Acerta
+  mais vezes, mas uma perda apaga vários ganhos: olhe sempre o "Empata em".
+- **Surf** (só mini índice) não tem alvo. Quando o ganho iguala o risco inicial, o stop passa a seguir os 2 últimos candles, só a favor da
+  operação. Acerta menos vezes e ganha mais quando acerta. Olhe a coluna **Sem as 3 melhores**: se ela for negativa, todo o lucro veio de
+  poucas operações.
 - **Ganha de entradas aleatórias**: o método é comparado com 200 cópias que entram em dias e lados sorteados, com o mesmo stop e o mesmo
   alvo. Se não ganha de 95% delas, a regra de entrada não ajuda em nada.
 
@@ -36,7 +41,7 @@ Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, ou não ganhou das entradas aleatórias |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona** |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 270 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 

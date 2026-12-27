@@ -73,7 +73,7 @@ export function beatsControl(run: Run, days: Day[], target: Target, seed: number
       const day = open[Math.floor(random() * open.length)]!;
       const wanted = midnight(day.date) + clock + (random() - 0.5) * 3_600_000;
       const at = Math.max(day.candles[0]!.end, Math.min(wanted, lastEntry(day) - 1));
-      const t = single(day, at, { ...order, side: random() < 0.5 ? 1 : -1 }, target, at + HOLD * length);
+      const t = single(day, at, { ...order, side: random() < 0.5 ? 1 : -1 }, target, target === "surf" ? Infinity : at + HOLD * length);
       if (!t) continue;
       sum += t.reais;
       count++;

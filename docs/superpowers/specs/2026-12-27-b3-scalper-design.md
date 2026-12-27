@@ -79,6 +79,15 @@ Não achamos regra oficial aberta. As duas versões abaixo vêm de um indicador 
 
 São 9 métodos × 3 tempos × 2 ativos × 2 alvos = **108 combinações**.
 
+### Lucro curto e Surf (acrescentados e aprovados em 27/12/2026)
+Duas outras saídas para as mesmas entradas, só no mini índice; no mini dólar o custo de R$ 17,40 passa do ganho buscado.
+
+- **Lucro curto:** sai ao ganhar R$ 5, 10, 20, 30 ou 50, já descontadas as taxas. O stop é o do método e não anda. Aqui a regra do "custo alto demais" não se aplica, porque o alvo é escolha do dono.
+- **Surf:** sem alvo e sem limite de 20 candles. Quando o preço já andou a favor a distância do stop inicial, o stop passa a ficar 1 var. atrás dos 2 últimos candles fechados. Só anda a favor, 1 s depois do fechamento do candle, e zera 15 min antes do fim do pregão. A regra de saída própria do método não vale.
+- São 9 × 3 × 6 = **162 combinações** a mais, 270 no total, com as mesmas provas. Cada uma conta como tentativa.
+- A tela mostra o resultado sem as 3 melhores operações, porque no surf poucas operações costumam trazer todo o lucro.
+- Caminhos considerados: quatro formas de trailing foram medidas em um teste descartável; ficou só uma, para não aumentar a chance de uma parecer boa por sorte.
+
 ### Controle
 Cada combinação é comparada com 200 versões aleatórias dela: mesmas quantidades, distâncias de stop e alvo e hora do dia (até 30 min de diferença), mas
 dia e lado sorteados. Um método que não ganha de pelo menos 95% delas não acrescenta nada.

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { loadB3Config } from "../b3/config.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
-import { approveAll, checklist, fromStore, openVault, screenAll, type ScalpReport } from "../b3/scalp/lab.js";
+import { approveAll, checklist, fromStore, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
 import { ScalpStore } from "../b3/scalp/store.js";
 import { B3Store } from "../b3/store.js";
 
@@ -23,10 +23,10 @@ const pct = (x: number) => `${Math.round(100 * x)}%`;
 
 function table(r: ScalpReport): void {
   log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos e antes do imposto:\n`);
-  log(`${"Ativo".padEnd(6)}${"Método".padEnd(36)}${"Tempo".padEnd(7)}${"Alvo".padEnd(7)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
+  log(`${"Ativo".padEnd(6)}${"Método".padEnd(36)}${"Tempo".padEnd(7)}${"Saída".padEnd(16)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
   for (const x of r.rows) {
     const s = x.stats;
-    log(`${x.asset.padEnd(6)}${x.name.padEnd(36)}${`${x.minutes}m`.padEnd(7)}${x.target.padEnd(7)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
+    log(`${x.asset.padEnd(6)}${x.name.padEnd(36)}${`${x.minutes}m`.padEnd(7)}${targetName(x.target).padEnd(16)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
   }
 }
 
