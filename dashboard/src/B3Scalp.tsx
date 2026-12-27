@@ -192,7 +192,7 @@ function Ranking({ rows, source, asset, surf }: { rows: Row[]; source: Source; a
       <Table head={["Método", "Operações", "Acerto", "Empata em", ...(surf ? [] : ["Por operação"]), "Total", ...(surf ? ["Sem as 3 melhores"] : []), ...(past ? ["Anos antigos"] : []), "Situação"]} caption={`1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.${past ? " “Anos antigos” é o resultado por operação em candles de 2017 a 2023; o * marca método criado a partir desses anos." : ""}${asset === "WDO" ? " A taxa do mini dólar, R$ 1,20 na entrada e na saída, é uma estimativa." : ""}`}>
         {(all ? rows : best).map((r) => (
           <tr key={r.id} className="b3-row">
-            <th scope="row">
+            <th scope="row" className="b3-name">
               <a href={`#/b3/scalper/${encodeURIComponent(r.id)}`}>{r.name}</a>
               <span className="b3-muted b3-sub">
                 {r.minutes} min · {exitName(r.target)}

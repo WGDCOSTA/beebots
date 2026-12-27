@@ -17,7 +17,7 @@ Depois abra o atalho **Beebots B3** e entre na aba **Scalper**.
 
 O `baixar` pode levar meia hora ou mais: a B3 recusa pedidos rápidos, então ele espera entre um arquivo e outro. Se parar no meio, rode de
 novo; o que já veio está guardado. O `antigos` leva menos de um minuto e só precisa
-rodar uma vez. O `testar` leva cerca de 7 minutos.
+rodar uma vez. O `testar` leva cerca de 10 minutos.
 
 ## Toda noite: não pule
 
@@ -86,6 +86,18 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 | ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.394 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
+
+### O que o zero a zero mostrou em dezembro de 2026
+
+Média dos 57 métodos nos 3 tempos gráficos, comparando com o mesmo alvo longo sem essa saída:
+
+| Saída | Acerto WIN | Por operação WIN | Acerto WDO | Por operação WDO |
+|---|---|---|---|---|
+| Alvo longo | 27% | −R$ 5,71 | 24% | −R$ 21,26 |
+| Zero a zero ao ganhar o risco | 46% | −R$ 5,81 | 37% | −R$ 21,31 |
+| Zero a zero assim que positivo | 81% | −R$ 4,43 | 61% | −R$ 20,59 |
+
+O acerto triplica no mini índice e o prejuízo por operação quase não muda. Um acerto alto, sozinho, não diz nada.
 
 ## A prova dos anos antigos
 
