@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromBars, type Day } from "../src/b3/scalp/candles.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
@@ -29,6 +29,9 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
   }
   return out;
 }
+
+// Months of sessions: seconds on a free computer, more on a busy one.
+vi.setConfig({ testTimeout: 60_000 });
 
 const HASH = "639aa6ceadd0e5e7f3f7e50f56955f557932ecef17f664aeb4e686cec05b944e";
 

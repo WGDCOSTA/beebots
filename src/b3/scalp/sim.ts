@@ -320,14 +320,27 @@ export function single(day: Day, at: number, o: Order, target: Target, until: nu
 }
 
 /** A candle at the prices of the contract that came after. */
-export const moved = (c: C, by: number): C => ({ ...c, o: c.o + by, h: c.h + by, l: c.l + by, c: c.c + by, vwap: c.vwap + by });
+const moved = (c: C, by: number): C => ({ ...c, o: c.o + by, h: c.h + by, l: c.l + by, c: c.c + by, vwap: c.vwap + by });
+
+/** Earlier candles as `day` should see them. `symbol`: the contract they are of. */
+export function carry(past: C[], symbol: string, day: Day): C[] {
+  if (day.symbol === symbol) return past;
+  return day.gap === undefined ? [] : past.map((c) => moved(c, day.gap!));
+}
+
+/** One session alone, after `past`, at the same prices. */
+export function simulateDay(m: Method, day: Day, past: C[], target: Target): Run {
+  const run: Run = { trades: [], orders: [], skippedCost: 0, hold: m.hold ?? HOLD };
+  session(m, day, past, target, 1, run);
+  return run;
+}
 
 export function simulate(m: Method, days: Day[], target: Target, costX: 1 | 2 = 1): Run {
   const run: Run = { trades: [], orders: [], skippedCost: 0, hold: m.hold ?? HOLD };
   let past: C[] = [];
   let symbol = "";
   for (const day of days) {
-    if (day.symbol !== symbol) past = day.gap === undefined ? [] : past.map((c) => moved(c, day.gap!));
+    past = carry(past, symbol, day);
     symbol = day.symbol;
     session(m, day, past, target, costX, run);
     past = past.concat(day.candles).slice(-KEEP);

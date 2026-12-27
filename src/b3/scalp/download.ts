@@ -32,6 +32,12 @@ const session = (date: string, step: 1 | -1): string => {
 };
 
 export const nextSession = (date: string): string => session(move(date, 1), 1);
+export const lastSession = (date: string): string => session(move(date, -1), -1);
+/** The last session whose file B3 has finished. */
+export function lastReady(now: number): string {
+  const today = b3Date(now);
+  return now >= b3Time(today, READY) ? session(today, -1) : lastSession(today);
+}
 
 /** The last session in which a contract trades. The mini dollar expires on the month's first session, without trading. */
 function lastTrading(asset: Asset, year: number, month: number): string {
@@ -77,7 +83,7 @@ function closing(path: string, asset: Asset): number {
 /** On the first session of a contract: how much higher it was than the one it replaced, at the last close of that one.
  * Null when the contract did not change, or when one of the two prices is missing. */
 export function gapBefore(dir: string, asset: Asset, date: string): number | null {
-  const eve = session(move(date, -1), -1);
+  const eve = lastSession(date);
   const [old, now] = [contractOn(asset, eve), contractOn(asset, date)];
   const [from, to] = [join(folder(dir), `${old}_${eve}.gz`), nextFile(dir, now, eve)];
   return old === now || !existsSync(from) || !existsSync(to) ? null : closing(to, asset) - closing(from, asset);
@@ -146,9 +152,8 @@ export async function collect(d: Net & { dir: string; now: number }): Promise<{ 
   let saved = 0;
   let empty = 0;
   const today = b3Date(d.now);
-  const ready = d.now >= b3Time(today, READY);
-  if (!ready && isSession(today)) d.log("Os negócios de hoje só ficam completos à noite. Rode de novo depois das 21h.");
-  for (let date = session(ready ? today : move(today, -1), -1); empty < END && date > move(today, -MAX_DAYS); date = session(move(date, -1), -1)) {
+  if (d.now < b3Time(today, READY) && isSession(today)) d.log("Os negócios de hoje só ficam completos à noite. Rode de novo depois das 21h.");
+  for (let date = lastReady(d.now); empty < END && date > move(today, -MAX_DAYS); date = lastSession(date)) {
     let found = false;
     for (const asset of ASSETS) {
       const symbol = contractOn(asset, date);

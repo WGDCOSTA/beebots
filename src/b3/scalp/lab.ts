@@ -82,7 +82,7 @@ const TRAIN_MONTHS = 9;
 /** The longest stretch without a session is Carnival's, from Friday to Wednesday. */
 const MAX_GAP_DAYS = 7;
 /** On Ash Wednesday the market opens at 13:00 and still has over 300. */
-const MIN_BARS = 200;
+export const MIN_BARS = 200;
 
 const DAY_MS = 86_400_000;
 const br = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
