@@ -75,7 +75,7 @@
       "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
-      "content_hash": "sha256:b8fd6e338f09d260",
+      "content_hash": "sha256:e5d0590493c32658",
       "headings": [
         "Glitchbunny 🐰",
         "Run your own in one click",
@@ -183,10 +183,16 @@
           "section": null,
           "type": "markdown",
           "line": 295
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-27T00:27:29.948639+00:00"
+      "last_indexed": "2026-12-27T20:47:36.046999+00:00"
     },
     "docs/ARENA_AUTONOMY_LIVE.md": {
       "content_hash": "sha256:6e5cf3b19dfb21d3",
@@ -528,7 +534,7 @@
       "last_indexed": "2026-12-26T19:57:14.527784+00:00"
     },
     "docs/B3_FASE1.md": {
-      "content_hash": "sha256:eef2a8472897e95f",
+      "content_hash": "sha256:f33897313a875513",
       "headings": [
         "Beebots B3, fase 1: dados ao vivo",
         "O que você precisa",
@@ -553,10 +559,28 @@
           "section": null,
           "type": "markdown",
           "line": 3
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 3
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 6
+        },
+        {
+          "target": "docs/B3_HISTORICO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 66
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-26T22:17:17.419872+00:00"
+      "last_indexed": "2026-12-27T20:47:36.047566+00:00"
     },
     "docs/B3_PROFITDLL.md": {
       "content_hash": "sha256:31ebf96628ec6d28",
@@ -648,6 +672,216 @@
       "outgoing": [],
       "frontmatter_deps": [],
       "last_indexed": "2026-12-27T00:27:29.948823+00:00"
+    },
+    "docs/B3_HISTORICO.md": {
+      "content_hash": "sha256:c886d44b2e6598b3",
+      "headings": [
+        "Baixar 12 meses de histórico pelo MetaTrader 5",
+        "1. Prepare o MetaTrader 5",
+        "2. Ligue o Beebots",
+        "3. Faça a triagem do mês",
+        "4. Baixe o histórico",
+        "5. Confira se veio tudo",
+        "6. Teste os métodos",
+        "Se faltar algum período",
+        "Outros avisos"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 14
+        },
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": "instale",
+          "type": "markdown",
+          "line": 78
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.047989+00:00"
+    },
+    "docs/B3_SCALPER.md": {
+      "content_hash": "sha256:c2001095f7485c28",
+      "headings": [
+        "Laboratório scalper: mini índice e mini dólar",
+        "Primeira vez",
+        "O time de agentes",
+        "Toda noite: não pule",
+        "Sinais ao vivo",
+        "O diário dos sinais",
+        "Como ler a tela",
+        "O que o zero a zero mostrou em dezembro de 2026",
+        "A prova dos anos antigos",
+        "Conferir no Profit (faça uma vez)",
+        "Aprovação e cofre",
+        "Custos usados",
+        "De onde vieram as regras",
+        "Os 42 acrescentados",
+        "Os 17 criados aqui",
+        "A segunda busca: médias e indicadores em todas as configurações",
+        "A varrida com stop de R$ 1.000",
+        "Mais operações por dia",
+        "Limites"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 64
+        },
+        {
+          "target": "docs/B3_HISTORICO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 177
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-scalper-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 372
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.066291+00:00"
+    },
+    "docs/superpowers/plans/2026-12-27-b3-diario-sinais.md": {
+      "content_hash": "sha256:85c557b5b83471df",
+      "headings": [
+        "Diário de Sinais B3 (etapa 1) Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Task 1: Quem agrediu",
+        "Task 2: Guardar a agressão e o contrato seguinte",
+        "Task 3: Emendar contratos",
+        "Task 4: Marcadores e reações",
+        "Task 5: Regras congeladas e banco do diário",
+        "Task 6: O diário",
+        "Task 7: Comando e guia",
+        "Task 8: Tela",
+        "Task 9: Conferência com dados reais",
+        "Fora deste plano"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.067690+00:00"
+    },
+    "docs/superpowers/plans/2026-12-27-b3-laboratorio-scalper.md": {
+      "content_hash": "sha256:090117520b1a85bf",
+      "headings": [
+        "Laboratório Scalper B3 Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Task 1: Ler os negócios",
+        "Task 2: Contrato do dia e coleta",
+        "Task 3: Candles e caminho do preço",
+        "Task 4: Simulador",
+        "Task 5: Fimathe clássico e PCM",
+        "Task 6: Os outros sete métodos",
+        "Task 7: Controle e provas",
+        "Task 8: Laboratório, cofre e comandos",
+        "Task 9: Aba \"Scalper\" e guia",
+        "Ao terminar"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.068529+00:00"
+    },
+    "docs/superpowers/specs/2026-12-27-b3-scalper-design.md": {
+      "content_hash": "sha256:53ef9a431e61518e",
+      "headings": [
+        "Scalper B3: testar métodos curtos, mostrar sinais e operar em simulação",
+        "1. O que é e por quê",
+        "2. O que medimos",
+        "3. Dados",
+        "4. Métodos",
+        "Fimathe (Marcelo Ferreira)",
+        "Demais",
+        "Lucro curto e Surf (acrescentados e aprovados em 27/12/2026)",
+        "Mais 41 métodos (pedidos e aprovados em 27/12/2026)",
+        "Controle",
+        "5. Simulação",
+        "6. Provas",
+        "7. Como fica para quem usa",
+        "8. Etapas",
+        "9. Caminhos considerados",
+        "10. Fontes das regras"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": "a-prova-dos-anos-antigos",
+          "type": "markdown",
+          "line": 93
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-sinais-agente-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 149
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.069536+00:00"
+    },
+    "docs/superpowers/specs/2026-12-27-b3-sinais-agente-design.md": {
+      "content_hash": "sha256:1bc3c07a8a619534",
+      "headings": [
+        "Sinais ao vivo e agente que aprende: mini índice e mini dólar",
+        "1. O que é e por quê",
+        "2. O que medimos antes de desenhar",
+        "As seis dão poucos sinais",
+        "A prova demora",
+        "Seguir quem ganhou há pouco não funcionou",
+        "3. Tela de sinais",
+        "Regras do sinal",
+        "Decidido ao programar a etapa 2",
+        "4. Diário",
+        "5. Agente",
+        "Quais regras juntas: o que medimos antes de programar",
+        "Decidido ao programar a etapa 3",
+        "Mudança do dono: vários agentes e até 5 contratos",
+        "6. Como ele aprende",
+        "De onde vêm as ideias",
+        "Regras para subir e cair",
+        "Quando uma titular sai",
+        "Vereditos",
+        "O que o agente nunca pode mudar",
+        "7. Quem agride o mercado",
+        "7A. Marcadores e reações do mercado",
+        "O que medimos antes de escolher",
+        "O que o diário passa a guardar",
+        "Reações: definições fixas **[nossa]**",
+        "Como isso vira aprendizado, sem enganar",
+        "8. Como se encaixa no que existe",
+        "9. Quando algo dá errado",
+        "10. Etapas",
+        "11. Caminhos considerados",
+        "12. Confirmado pelo dono em 27/12/2026",
+        "13. Decisões deixadas para quem programar"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/superpowers/plans/2026-12-27-b3-diario-sinais.md",
+          "section": null,
+          "type": "markdown",
+          "line": 4
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-scalper-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 5
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.070953+00:00"
     }
   }
 }
