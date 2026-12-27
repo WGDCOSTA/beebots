@@ -14,7 +14,8 @@ class Scene {
   now = b3Time(DAY, "09:00");
   said: string[] = [];
   team = this.engine();
-  engine() { return new Team({ live: this.live, days: () => this.days, now: () => this.now, log: (s) => this.said.push(s) }); }
+  news: { name: string; from: number; until: number } | null = null;
+  engine() { return new Team({ live: this.live, days: () => this.days, pause: (at) => (this.news && at >= this.news.from && at < this.news.until ? this.news : null), now: () => this.now, log: (s) => this.said.push(s) }); }
   /** A signal at the close of a candle, looked at a second later. The stop, in WIN, is worth R$ 100 a contract. */
   signal(method: string, time: string, o: Partial<LiveSignal> = {}, date = DAY) {
     const signalAt = b3Time(date, time);
@@ -119,6 +120,22 @@ describe("the team", () => {
     expect(s.team.view().room).toBe(LIMITS.day);
     s.play("varrida-queda", "10:00", -600);
     expect(s.team.view().room).toBe(LIMITS.day - 1500);
+  });
+
+  it("nobody goes in at news, and who is in stays with its stop", () => {
+    const s = new Scene();
+    s.signal("engolfo-manha", "09:30");
+    s.team.tick();
+    s.news = { name: "IPCA", from: b3Time(DAY, "09:35"), until: b3Time(DAY, "09:50") };
+    s.signal("varrida-queda", "09:40");
+    s.team.tick();
+    s.signal("vwap-contra", "09:45");
+    s.team.tick();
+    expect(s.did()).toEqual([5, "notícia: IPCA", "notícia: IPCA"]);
+    expect(s.bee("engolfo-manha").position).not.toBeNull();
+    s.signal("varrida-queda", "09:50");
+    s.team.tick();
+    expect(s.did().at(-1)).toBe(5);
   });
 
   it("a bee in training does not touch the team's money or its limit", () => {

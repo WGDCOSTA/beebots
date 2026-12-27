@@ -28,8 +28,15 @@ export interface B3Snapshot {
   warnings: string[];
   signals: Signals;
   team: TeamView;
+  news: NewsView;
 }
 
+export interface NewsView {
+  now: { name: string; until: number } | null;
+  today: Array<{ name: string; at: number | null; pauses: boolean }>;
+  next: { name: string; at: number } | null;
+  warning: string | null;
+}
 export interface SignalView {
   side: 1 | -1;
   signalAt: number;

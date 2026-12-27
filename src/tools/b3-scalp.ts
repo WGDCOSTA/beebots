@@ -8,6 +8,7 @@ import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
 import { approveAll, checklist, fromStore, historyCheck, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
 import { collectOld } from "../b3/scalp/old.js";
+import { refreshNews } from "../b3/scalp/news.js";
 import { ScalpStore } from "../b3/scalp/store.js";
 import { B3Store } from "../b3/store.js";
 
@@ -65,6 +66,11 @@ async function main(): Promise<number> {
           // What is already here can be written down all the same.
           refused = true;
           log(err instanceof Error ? err.message : String(err));
+        }
+        try {
+          await refreshNews({ dir, fetch, now: Date.now() });
+        } catch (err) {
+          log(`As datas de notícias do IBGE não foram atualizadas: ${err instanceof Error ? err.message : String(err)}`);
         }
         const diary = new DiaryStore(join(dir, "sinais.sqlite"));
         try {

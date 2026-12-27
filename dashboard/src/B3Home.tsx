@@ -2,7 +2,7 @@
 // money: the page has no way to send an order. A result in progress is shown only with a live quote.
 import { useEffect } from "react";
 import { BeeFace, beeName } from "./B3Bee";
-import { useFeed, type BeeView, type Signals, type TeamView, type TradeView } from "./B3Feed";
+import { useFeed, type BeeView, type NewsView, type Signals, type TeamView, type TradeView } from "./B3Feed";
 import { date, Head, Login, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
@@ -45,13 +45,13 @@ export function B3Home() {
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.
         </p>
       )}
-      {live && <Hive t={live.team} s={live.signals} old={old} />}
+      {live && <Hive t={live.team} s={live.signals} news={live.news} old={old} />}
       <footer className="b3-muted">Dinheiro fictício. Este programa não envia ordens.</footer>
     </main>
   );
 }
 
-function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
+function Hive({ t, s, news, old }: { t: TeamView; s: Signals; news: NewsView; old: Past["rules"] }) {
   const cards = (training: boolean) =>
     t.bees.filter((b) => b.training === training).map((b) => <Bee key={b.method} b={b} from={t.from} s={s} old={old.find((x) => x.method === b.method)?.old ?? null} />);
   const practice = t.bees.filter((b) => b.training && b.today.trades > 0);
@@ -73,7 +73,7 @@ function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
           </li>
         ))}
       </ul>
-      {[t.error, s.error, ...s.assets.map((a) => a.note && `${a.asset}: ${a.note}`)].map(
+      {[t.error, s.error, news.warning, ...s.assets.map((a) => a.note && `${a.asset}: ${a.note}`)].map(
         (x) =>
           x && (
             <p key={x} className="b3-warning" role="alert">
@@ -81,6 +81,7 @@ function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
             </p>
           ),
       )}
+      <NewsLine n={news} />
       <dl className="b3-facts">
         {facts.map(([label, value, under]) => (
           <div key={label}>
@@ -109,11 +110,23 @@ function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
         <summary>Limites que os agentes nunca mudam, e o que esperar da meta</summary>
         <p className="b3-lead">
           Cada entrada usa de 1 a {t.limits.contracts} contratos: quantos couberem em {plain(t.limits.risk)} de risco até o stop, e pelo menos 1. O time para quando a perda do dia, somada ao risco das posições abertas, chegaria a {plain(t.limits.day)}. Se o preço saltar o stop, a perda pode
-          passar um pouco disso. Cada agente para no dia depois de {t.limits.stops} stops seguidos, e larga de vez a regra que cair demais.
+          passar um pouco disso. Cada agente para no dia depois de {t.limits.stops} stops seguidos, e larga de vez a regra que cair demais. Ninguém entra de 5 minutos antes a 15 minutos depois do IPCA, do IPCA-15, do PIB e do emprego e da inflação dos EUA, nem até 1 hora depois da decisão do Fed.
         </p>
         <p className="b3-lead">Nos anos antigos, com esses limites, o time rendeu em média R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu. Nada está provado em dias novos.</p>
       </details>
     </>
+  );
+}
+
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
+function NewsLine({ n }: { n: NewsView }) {
+  const today = n.today.map((x) => (x.at === null ? `${x.name} (depois do fechamento, sem pausa)` : `${x.name} às ${clock.format(x.at)}`));
+  return (
+    <p className="b3-lead">
+      {n.now && <strong>‖ Pausa por notícia até {clock.format(n.now.until)}: {n.now.name}. Ninguém entra; quem está em operação continua com o stop. </strong>}
+      {today.length ? `Notícias de hoje: ${today.join(", ")}.` : n.next && `Sem pausa por notícia hoje. Próxima: ${n.next.name}, ${when.format(n.next.at)}.`}
+    </p>
   );
 }
 

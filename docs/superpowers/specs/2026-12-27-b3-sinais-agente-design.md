@@ -194,6 +194,7 @@ O dono pediu, em 27/12/2026, várias operações por pregão, até 5 contratos e
 - Desde a versão 5, cada regra diz em que candle é lida: 1, 2 ou 5 minutos. As duas públicas em treino saem depois de 20 candles; as nossas, no stop, no alvo ou no fechamento.
 - Contratos = R$ 500 / risco até o stop, arredondado para baixo, de 1 a 5. Depois, só os que cabem no que resta do limite do dia.
 - Limite de R$ 2.000 por dia para o time inteiro, contando as posições abertas no stop. Lucro do dia não aumenta esse limite. O treino tem um limite igual, separado.
+- Pausa por notícia, a pedido do dono (`news.ts`): só impede entradas novas dos agentes. As regras congeladas, os sinais e o diário não mudam.
 - 3 stops seguidos param só aquele agente. O limite de 20 operações saiu, porque o risco já limita.
 
 Medido em 4.000 dias sorteados dos anos antigos, um dia de WIN com um de WDO, porque os períodos não coincidem:

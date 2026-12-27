@@ -12,6 +12,7 @@ import { B3Market } from "./market.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
+import { Agenda } from "./scalp/news.js";
 import { Team } from "./scalp/team.js";
 import { startB3Server } from "./server.js";
 import { B3Store } from "./store.js";
@@ -48,8 +49,9 @@ function main(): void {
       diary.close();
     }
   };
-  const team = new Team({ live, days: nights, log: (s) => log.warn(redactString(s)) });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, live });
+  const agenda = new Agenda(cfg.dir);
+  const team = new Team({ live, days: nights, pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live });
   server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();

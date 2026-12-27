@@ -83,6 +83,8 @@ interface Deps {
   live: LiveStore;
   /** What the nights wrote down. */
   days(): DiaryDay[];
+  /** The news that keeps everyone out at a time. */
+  pause(at: number): { name: string } | null;
   now?: () => number;
   log(s: string): void;
 }
@@ -183,6 +185,8 @@ export class Team {
   private size(s: LiveSignal, now: number): number | string {
     if (s.late || s.entry === null || now - s.shownAt > LATE_MS) return "atrasado";
     if (this.d.live.retired().some((r) => r.method === s.method)) return "regra aposentada";
+    const news = this.d.pause(now);
+    if (news) return `notícia: ${news.name}`;
     if (this.taken(s.date, (m) => m === s.method).some((o) => !o.result)) return "posição aberta";
     const points = (s.entry - s.stop) * s.side;
     if (points <= 0) return "preço já no stop";

@@ -28,6 +28,12 @@ Fica na página **Início** e começa sozinho quando o programa abre. **É dinhe
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
 - Só entra em sinal visto na hora. Quando não entra, anota o motivo.
+- **Pausa por notícia:** ninguém entra de 5 minutos antes a 15 minutos depois do IPCA, do IPCA-15, do PIB e do emprego e da inflação dos EUA, nem até 1 hora
+  depois da decisão do Fed. Vale para o time e para o treino. Quem já está em operação continua, com o stop. O Copom aparece no dia, sem pausa, porque decide
+  depois do fechamento. Os sinais continuam na tela e no diário, então dá para comparar depois.
+  - As datas do IBGE são buscadas pelo `diario` da noite. As dos EUA e do Copom estão no programa até 31/12/2027. Se faltarem, a página Início avisa.
+  - Nos anos antigos a pausa **quase não mudou o resultado**: ela evitaria 138 de cerca de 8.300 operações, que somadas perderam R$ 149 com 1 contrato. Essa conta não
+    inclui a inflação dos EUA e usa a primeira sexta-feira do mês para o emprego. É proteção contra preço ruim na hora da notícia, que o teste não enxerga.
 - O saldo começa em **04/01/2027**. Antes disso, as operações aparecem como **ensaio**.
 
 **Sobre a meta de R$ 500 a R$ 2.000 por dia:** nos anos antigos, com esses limites, o time rendeu em média cerca de R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu.
