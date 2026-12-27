@@ -2,6 +2,7 @@
 // money: the page has no way to send an order. A result in progress is shown only with a live quote.
 import { useEffect } from "react";
 import { BeeFace, beeName } from "./B3Bee";
+import { Gold } from "./B3Gold";
 import { useFeed, type BeeView, type NewsView, type Signals, type TeamView, type TradeView } from "./B3Feed";
 import { date, Head, Login, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 
@@ -46,6 +47,7 @@ export function B3Home() {
         </p>
       )}
       {live && <Hive t={live.team} s={live.signals} news={live.news} old={old} />}
+      {live && <Gold g={live.gold} />}
       <footer className="b3-muted">Dinheiro fictício. Este programa não envia ordens.</footer>
     </main>
   );
@@ -65,7 +67,10 @@ function Hive({ t, s, news, old }: { t: TeamView; s: Signals; news: NewsView; ol
   ];
   return (
     <>
-      <h2>O time</h2>
+      <h2>O time do mini índice e do mini dólar</h2>
+      <p className="b3-lead">
+        O time do <a href="#ouro" onClick={(e) => (e.preventDefault(), document.getElementById("ouro")?.scrollIntoView())}>ouro</a> tem a própria conta, no fim desta página.
+      </p>
       <ul className="b3-feed">
         {s.assets.map((a) => (
           <li key={a.asset}>

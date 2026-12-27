@@ -29,6 +29,41 @@ export interface B3Snapshot {
   signals: Signals;
   team: TeamView;
   news: NewsView;
+  gold: GoldView;
+}
+
+export interface GoldTradeView {
+  date: string;
+  signalAt: number;
+  side: 1 | -1;
+  entry: number;
+  stop: number;
+  ounces: number;
+  rate: number;
+  skipped: string | null;
+  atStop: number;
+  result: { at: number; price: number; gross: number; why: string; reais: number } | null;
+}
+export interface GoldBeeView {
+  rule: string;
+  name: string;
+  position: (GoldTradeView & { now: number | null }) | null;
+  waiting: string | null;
+  retired: boolean;
+  account: Account;
+  last: GoldTradeView[];
+}
+export interface GoldView extends Account {
+  bees: GoldBeeView[];
+  price: number | null;
+  rate: number | null;
+  day: { calm: boolean; usual: number; moved: number } | null;
+  gray: string | null;
+  error: string | null;
+  today: number;
+  room: number;
+  since: number | null;
+  limits: { risk: number; day: number };
 }
 
 export interface NewsView {
