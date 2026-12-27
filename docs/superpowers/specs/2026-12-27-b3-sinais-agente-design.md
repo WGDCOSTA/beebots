@@ -136,14 +136,24 @@ O diário acompanha **cada estratégia separadamente**, mesmo quando o agente es
 
 | Limite | Valor |
 |---|---|
-| Perda no dia | R$ 150 por ativo: não entra mais naquele dia |
+| Perda no dia | R$ 500 por ativo: não entra mais naquele dia |
 | Stops seguidos | 3 por ativo: para até o dia seguinte |
 | Operações por dia | 20 por ativo |
 | Fim do pregão | sem entradas nos 30 min finais; zera 15 min antes |
 | Quantidade | 1 contrato |
 
-**Atenção no mini dólar:** um único stop custa hoje cerca de R$ 340, mais que o dobro do limite diário. O limite impede a *próxima* entrada, mas não
-corta a operação aberta. Na prática, o agente para no dólar após a primeira perda comum. Ver a pergunta 2 da seção 12.
+**Por que R$ 500:** em 27/12/2026 o dono informou que aceita perder de R$ 500 a R$ 2.000. O limite impede a *próxima* entrada, mas não corta a operação
+aberta: nos anos antigos, com as três regras do dólar e uma posição por vez, o pior dia foi de −R$ 990.
+
+| Limite por dia | WIN, 385 pregões | WDO, 914 pregões |
+|---|---|---|
+| R$ 150 | +R$ 7.030 | +R$ 23.158 |
+| R$ 500 | +R$ 8.909 | +R$ 24.952 |
+| R$ 1.000 e R$ 2.000 | +R$ 8.909 | +R$ 24.684 |
+
+**O stop de cada operação não muda.** Com alvo igual e stop de 1,5 a 3 vezes mais longe, ou fixo em R$ 500, R$ 1.000 e R$ 2.000, a taxa de acerto das
+seis subiu (WIN: de 50% para até 64%), mas a maior queda acumulada quase sempre cresceu (WIN: de R$ 1.395 para até R$ 2.994; WDO: de R$ 3.126 para até
+R$ 6.174). O total do WDO caiu em todos os casos; o do WIN ficou entre −22% e +10%. São os mesmos dados em que as regras foram escolhidas.
 
 ## 6. Como ele aprende
 
@@ -325,10 +335,10 @@ Cada etapa tem plano próprio e só começa com a anterior aceita, menos a 1, qu
 
 ## 12. Confirmado pelo dono em 27/12/2026
 
-As três recomendações abaixo foram aceitas: seis "em teste", R$ 150 por dia também no dólar, MT5 ao vivo.
+As três recomendações abaixo foram aceitas: seis "em teste", R$ 150 por dia também no dólar (depois trocado por R$ 500), MT5 ao vivo.
 
 1. **As seis podem entrar no agente "em teste"**, mesmo com poucos dados em dezembro? *Recomendamos sim: é dinheiro fictício.*
-2. **Limite diário no mini dólar:** manter R$ 150, que na prática para após a primeira perda, ou subir para R$ 400? *Recomendamos manter. O diário mede todos os sinais de qualquer forma.*
+2. **Limite diário no mini dólar:** manter R$ 150, que na prática para após a primeira perda, ou subir para R$ 400? *Recomendamos manter.* **Substituído no mesmo dia:** o dono informou perda máxima de R$ 500 a R$ 2.000; o limite passou a R$ 500 por ativo (seção 5).
 3. **Fonte ao vivo:** MT5 ou ProfitDLL? *O MT5 basta para as etapas 2 a 4; a ProfitDLL só é necessária para usar os agressores ao vivo.*
 
 ## 13. Decisões deixadas para quem programar
