@@ -1,0 +1,54 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { b3Time } from "../src/b3/calendar.js";
+import { fromBars, type Day } from "../src/b3/scalp/candles.js";
+import { FROZEN } from "../src/b3/scalp/frozen.js";
+import { METHODS } from "../src/b3/scalp/setups.js";
+import { COST, simulate } from "../src/b3/scalp/sim.js";
+
+/** Ordinary sessions, always the same ones: a random walk of one-minute bars. */
+function made(asset: "WIN" | "WDO", sessions: number): Day[] {
+  let x = asset === "WIN" ? 12345 : 54321;
+  const random = () => (x = (x * 48271) % 2147483647) / 2147483647;
+  const { tick } = COST[asset];
+  let p = asset === "WIN" ? 26000 : 11000; // in ticks
+  const out: Day[] = [];
+  for (let t = Date.parse("2019-02-04"); out.length < sessions; t += 86_400_000) {
+    if ([0, 6].includes(new Date(t).getUTCDay())) continue;
+    const date = new Date(t).toISOString().slice(0, 10);
+    // Each day opens away from the last close, and leans to one side.
+    p += Math.round((random() - 0.5) * 200);
+    const drift = (random() - 0.5) * 0.6;
+    const bars = Array.from({ length: 540 }, (_, i) => {
+      const o = p;
+      const steps = Array.from({ length: 4 }, () => (p += Math.round((random() - 0.5) * 12 + drift)));
+      return { ts: b3Time(date, "09:00") + i * 60_000, o: o * tick, h: Math.max(o, ...steps) * tick, l: Math.min(o, ...steps) * tick, c: p * tick, vol: 1 + Math.floor(random() * 500), trades: 1 };
+    });
+    out.push(fromBars(`${asset}J19`, date, bars, asset, 5));
+  }
+  return out;
+}
+
+const HASH = "100d0e6398dbba2d19cf4bec39e8f3670d83edbd71f5b4afc69be1a6a58639d9";
+
+describe("the six rules of the diary", () => {
+  it("exist, once each, with the exit they were found with", () => {
+    expect(FROZEN.rules.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual([
+      "WIN recuo-dia-estreito curto 1050", "WIN engolfo-manha curto 2350", "WIN varrida-queda curto 1650",
+      "WDO varrida-abaixo longo 2100", "WDO macd-manha longo 2800", "WDO ifr2-topo curto 2750",
+    ]);
+    for (const r of FROZEN.rules) expect(METHODS.filter((m) => m.id === r.method)).toHaveLength(1);
+    expect(FROZEN).toMatchObject({ version: 1, from: "2027-01-04" });
+  });
+
+  it("have not changed", () => {
+    const days = { WIN: made("WIN", 120), WDO: made("WDO", 120) };
+    const hash = createHash("sha256");
+    for (const r of FROZEN.rules) {
+      const run = simulate(METHODS.find((m) => m.id === r.method)!, days[r.asset], r.target);
+      expect(run.trades.length, r.method).toBeGreaterThan(3);
+      hash.update(JSON.stringify([r.method, run.orders, run.trades]));
+    }
+    expect(hash.digest("hex"), "Mudar uma regra exige nova versão em frozen.ts e contagem do zero").toBe(HASH);
+  });
+});
