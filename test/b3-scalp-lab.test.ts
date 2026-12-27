@@ -1,14 +1,18 @@
 import { copyFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { approveAll, checklist, fromStore, openVault, screenAll, type Candles } from "../src/b3/scalp/lab.js";
 import { B3Store } from "../src/b3/store.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { pack } from "../src/b3/scalp/trades.js";
+import { SETUPS } from "../src/b3/scalp/setups.js";
 import type { Method, Target } from "../src/b3/scalp/sim.js";
 import type { Bar } from "../src/b3/types.js";
+
+// Each of these simulates days of trades: seconds on a free computer, more on a busy one.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const quiet = () => {};
 const NOW = "2026-12-27T12:00:00.000Z";
@@ -100,12 +104,12 @@ const TO = "2026-12-18";
 const deps = (store: ScalpStore, c: Candles = candles(FROM, TO)) => ({ store, candles: c, log: quiet, now: NOW, methods: METHODS, targets: TWO });
 
 describe("screening with real trades", () => {
-  it("runs 270 combinations, and counts each attempt once", () => {
+  it("runs 1,500 combinations, and counts each attempt once", () => {
     const store = new ScalpStore(":memory:");
     const r = screenAll({ dir, store, log: quiet, now: NOW });
-    expect(r.rows).toHaveLength(270);
-    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 270 });
-    expect(new Set(r.rows.map((x) => x.id)).size).toBe(270);
+    expect(r.rows).toHaveLength(1500);
+    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 1500 });
+    expect(new Set(r.rows.map((x) => x.id)).size).toBe(1500);
     expect(r.rows.every((x) => x.status === "Poucos dados")).toBe(true); // three sessions prove nothing
     expect(store.report("negocios")).toEqual(r);
     // Short profit and surf are for the mini index only.
@@ -121,12 +125,12 @@ describe("screening with real trades", () => {
     expect(d.days.map((x) => x.date)).toEqual(SCREENED);
     expect(d.days.reduce((a, x) => a + x.reais, 0)).toBeCloseTo(traded.stats.total);
     expect(d.hours.reduce((a, x) => a + x.trades, 0)).toBe(traded.stats.trades);
-    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(270); // the same ones again
-  }, 20_000);
+    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(1500); // the same ones again
+  });
 
   it("draws trades to check on the chart, with times in Brasilia", () => {
     const store = new ScalpStore(":memory:");
-    screenAll({ dir, store, log: quiet, now: NOW });
+    screenAll({ dir, store, log: quiet, now: NOW, methods: SETUPS });
     const lines = checklist(store, 5, () => 0.5).trim().split("\r\n");
     expect(lines[0]).toBe("data;ativo;metodo;tempo;saida;lado;entrada_hora;entrada_preco;saida_hora;saida_preco;motivo;pontos;resultado_reais");
     expect(lines).toHaveLength(6);

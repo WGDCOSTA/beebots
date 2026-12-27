@@ -4,6 +4,8 @@ import type { Candle } from "../../market/types.js";
 import { adx } from "../../lab/series.js";
 import type { C } from "./candles.js";
 import { classic, pcm } from "./fimathe.js";
+import { IDEAS } from "./ideas.js";
+import { turned } from "./look.js";
 import type { Method, Order } from "./sim.js";
 
 /** The order wanted at this close. `level` null = market. */
@@ -20,8 +22,6 @@ interface Buyer {
 const HISTORY = 300;
 /** Candles that an order waits, counting from its signal. */
 const WAIT = 5;
-
-const turned = (c: C): C => ({ ...c, o: -c.o, h: -c.l, l: -c.h, c: -c.c, vwap: -c.vwap });
 
 function setup(id: string, name: string, warmup: number, buyer: (tick: number) => Buyer, exit?: (c: C, side: 1 | -1) => boolean): Method {
   return {
@@ -251,4 +251,4 @@ const vwapPullback = setup(
 );
 
 export const SETUPS: Method[] = [setup91, setup92, pontoContinuo, holyGrail, secondEntry, openingRange, vwapPullback];
-export const METHODS: Method[] = [classic, pcm, ...SETUPS];
+export const METHODS: Method[] = [classic, pcm, ...SETUPS, ...IDEAS];

@@ -22,11 +22,12 @@ const reais = (x: number) => `${x < 0 ? "−" : "+"}R$ ${Math.abs(x).toFixed(2).
 const pct = (x: number) => `${Math.round(100 * x)}%`;
 
 function table(r: ScalpReport): void {
-  log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos e antes do imposto:\n`);
-  log(`${"Ativo".padEnd(6)}${"Método".padEnd(36)}${"Tempo".padEnd(7)}${"Saída".padEnd(16)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
-  for (const x of r.rows) {
+  log(`\n${r.source === "negocios" ? "Negócios" : "Candles"} de ${br(r.from)} a ${br(r.until)} · ${r.sessions} pregões · ${r.attempts} testes feitos. 1 contrato, já com custos e antes do imposto.\nO melhor teste de cada método em cada ativo. Todos os ${r.rows.length} estão na aba Scalper.\n`);
+  log(`${"Ativo".padEnd(6)}${"Método".padEnd(47)}${"Tempo".padEnd(7)}${"Saída".padEnd(16)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Empata em".padStart(11)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Situação`);
+  // The best come first: a method's first row is its best.
+  for (const x of r.rows.filter((x, i) => r.rows.findIndex((y) => y.method === x.method && y.asset === x.asset) === i)) {
     const s = x.stats;
-    log(`${x.asset.padEnd(6)}${x.name.padEnd(36)}${`${x.minutes}m`.padEnd(7)}${targetName(x.target).padEnd(16)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
+    log(`${x.asset.padEnd(6)}${x.name.padEnd(47)}${`${x.minutes}m`.padEnd(7)}${targetName(x.target).padEnd(16)}${String(s.trades).padStart(6)}${pct(s.hit).padStart(8)}${pct(s.breakEven).padStart(11)}${reais(s.perTrade).padStart(13)}${reais(s.total).padStart(15)}  ${x.status}`);
   }
 }
 

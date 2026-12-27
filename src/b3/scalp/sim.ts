@@ -72,7 +72,7 @@ const COST_GATE = 2;
 /** Surf: the stop goes behind this many closed candles. */
 const TRAIL_CANDLES = 2;
 /** Earlier candles handed to a method: more than any of its indicators remembers. */
-const KEEP = 500;
+const KEEP = 14 * 600;
 
 /** A round trip, in points. */
 export const roundTrip = (asset: Asset): number => (2 * COST[asset].fee) / COST[asset].point + (ENTRY_TICKS + EXIT_TICKS) * COST[asset].tick;

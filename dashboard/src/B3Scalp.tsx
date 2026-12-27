@@ -185,11 +185,17 @@ function lead(source: Source, rows: Row[]): string {
 }
 
 function Ranking({ rows, source, asset, surf }: { rows: Row[]; source: Source; asset: Asset; surf: boolean }) {
+  const [all, setAll] = useState(false);
+  // The best come first: a method's first row is its best.
+  const best = rows.filter((r, i) => rows.findIndex((x) => x.method === r.method) === i);
   return (
     <>
       <p className="b3-lead">{lead(source, rows)}</p>
+      <div className="b3-choices">
+        <Choice label="Linhas" options={[["best", `O melhor de cada método (${best.length})`], ["all", `Todos os testes (${rows.length})`]]} value={all ? "all" : "best"} onChange={(v) => setAll(v === "all")} />
+      </div>
       <Table head={["Método", "Operações", "Acerto", "Empata em", ...(surf ? [] : ["Por operação"]), "Total", ...(surf ? ["Sem as 3 melhores"] : []), "Situação"]} caption={`1 contrato, já com custos e antes do imposto. “Empata em” é o acerto necessário para não perder dinheiro.${asset === "WDO" ? " A taxa do mini dólar, R$ 1,20 na entrada e na saída, é uma estimativa." : ""}`}>
-        {rows.map((r) => (
+        {(all ? rows : best).map((r) => (
           <tr key={r.id} className="b3-row">
             <th scope="row">
               <a href={`#/b3/scalper/${encodeURIComponent(r.id)}`}>{r.name}</a>

@@ -88,6 +88,16 @@ Duas outras saídas para as mesmas entradas, só no mini índice; no mini dólar
 - A tela mostra o resultado sem as 3 melhores operações, porque no surf poucas operações costumam trazer todo o lucro.
 - Caminhos considerados: quatro formas de trailing foram medidas em um teste descartável; ficou só uma, para não aumentar a chance de uma parecer boa por sorte.
 
+### Mais 41 métodos (pedidos e aprovados em 27/12/2026)
+O dono pediu uma pesquisa de estratégias e a simulação das 50 melhores. As 9 existentes ficam; entram 41, com as mesmas entradas, custos e provas.
+São 50 métodos × 3 tempos × 8 saídas no WIN e 2 no WDO = **1.500 combinações** (1.200 WIN, 300 WDO).
+
+- **Critério:** regra pública, que se escreve sem interpretação e cabe em um mês de dados. Ficaram de fora as que precisam de 10 a 20 pregões anteriores do mesmo contrato, de ordens limitadas, do livro de ofertas ou de leitura visual (Elliott, Gann, harmônicos).
+- **Alvo próprio do autor** (média, VWAP, fechamento de ontem) vira o alvo curto; o longo é o maior entre ele e 2 vezes o risco. Sem alvo do autor, vale a regra acima.
+- Os números que faltam nas fontes foram escolhidos **antes** do primeiro teste e não mudam depois dele **[nossa]**.
+- **Confluência:** resume o protocolo de indicadores enviado pelo dono. ADX e Choppiness classificam o mercado; cada família tem um voto, para não contar a mesma informação duas vezes; exige 4 de 6.
+- A tela mostra uma linha por método, a melhor, e um botão para todas.
+
 ### Controle
 Cada combinação é comparada com 200 versões aleatórias dela: mesmas quantidades, distâncias de stop e alvo e hora do dia (até 30 min de diferença), mas
 dia e lado sorteados. Um método que não ganha de pelo menos 95% delas não acrescenta nada.

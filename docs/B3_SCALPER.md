@@ -15,7 +15,7 @@ pnpm b3:scalp testar
 Depois abra o atalho **Beebots B3** e entre na aba **Scalper**.
 
 O `baixar` pode levar meia hora ou mais: a B3 recusa pedidos rápidos, então ele espera entre um arquivo e outro. Se parar no meio, rode de
-novo; o que já veio está guardado. O `testar` leva cerca de 1 minuto.
+novo; o que já veio está guardado. O `testar` leva cerca de 4 minutos.
 
 ## Toda noite: não pule
 
@@ -25,6 +25,9 @@ prazo se perde. Quando quiser ver o resultado atualizado, rode `pnpm b3:scalp te
 ## Como ler a tela
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
+
+A lista mostra **o melhor teste de cada um dos 50 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
   ficar acima do "Empata em".
@@ -41,7 +44,7 @@ Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, ou não ganhou das entradas aleatórias |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 270 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 1.500 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -96,6 +99,69 @@ antes do fim do pregão.
 | Segunda entrada (Al Brooks) | Segunda tentativa de retomar a tendência |
 | Faixa de abertura (Toby Crabel) | Rompimento dos primeiros 15 minutos |
 | Recuo na VWAP | Recuo a favor do preço médio do dia |
+
+### Os 41 acrescentados
+
+A venda é sempre a mesma regra de cabeça para baixo.
+
+**Recuos a favor da tendência**
+
+| Método | Ideia |
+|---|---|
+| 9.3 e 9.4 (Larry Williams) | Dois fechamentos contra, ou uma virada falsa, com a média de 9 subindo |
+| PFR e 123 (Stormer) | Mínima nova que fecha em alta; ou três candles com o do meio mais baixo |
+| Inside bar e barra ignorada | Pausa de um candle em tendência de alta |
+| Recuo de Dave Landry | Mínima abaixo das duas anteriores, com a média de 21 subindo |
+| Violação à média (Stormer) | Primeiro toque na média de 8 depois de 3 candles acima dela |
+| Setup da Onda (Stormer e Palex) | Recuo à média de 21 e virada da média de 9 |
+| Recuo ao pivô central (Frank Ochoa) | Volta à região central calculada com o dia anterior |
+| Fair Value Gap (ICT) | Volta ao vazio deixado por três candles rápidos |
+
+**Voltas, contra o movimento**
+
+| Método | Ideia |
+|---|---|
+| IFR2 (Larry Connors) | IFR de 2 abaixo de 10, acima da média de 80; alvo na máxima dos 2 últimos candles |
+| Médias de máximas e mínimas (Larry Williams) | Compra na média das mínimas, vende na das máximas |
+| Bollinger e K1 de Keltner | Saiu da banda e fechou de volta; alvo na média |
+| Volta à VWAP em 2 desvios | Afastou-se 2 desvios do preço médio do dia e fechou de volta; alvo na VWAP |
+| Distância do fechamento de ontem (Gauss) | Andou meia amplitude média do dia contra o fechamento anterior |
+| Príncipe de Nova York (Rodrigo Cohen) | Estocástico em extremo e candle de volta; alvo 100, stop 250, na proporção do índice |
+| DT Trap (Stormer) | Primeiro candle que perde a mínima de ontem |
+| Varrida da mínima de ontem (Raschke) | Perdeu a mínima de ontem e voltou, nos primeiros 90 min |
+| Rompimento falso (Al Brooks) | Rompeu uma faixa estreita e voltou em até 6 candles |
+| Volta da Camarilla (Nick Scott) | Toque e volta no nível 3, calculado com o dia anterior; alvo no fechamento de ontem |
+| Oops (Larry Williams) | Abriu abaixo da mínima de ontem e voltou a ela |
+| Fechamento do gap | Gap de 0,1% a 0,5%; alvo no fechamento de ontem |
+
+**Rompimentos**
+
+| Método | Ideia |
+|---|---|
+| Barra elefante (Oliver Velez) | Candle 1,3 vez maior que a média, perto da média de 21 |
+| Rompimento da VWAP | Cruza o preço médio com volume, depois de 12 candles do outro lado |
+| Rompimento e direção dos primeiros 5 min | Rompe a faixa, com volume; ou segue a direção dela |
+| A favor do gap | Gap de 0,3% ou mais e rompimento dos primeiros 5 min |
+| Rompimento da máxima de ontem e da primeira hora | Fechamento fora da faixa, uma vez por dia |
+| Rompimento de caixote | 12 candles estreitos e fechamento fora, com volume |
+| Agulhada do Didi | Médias de 3, 8 e 20 juntas que se abrem |
+| Área de ruído com VWAP (Zarattini) | A cada meia hora, preço além da distância habitual da abertura |
+| Média de 9 com a VWAP | Primeiro cruzamento do dia |
+| TTM Squeeze (John Carter) | Bandas estreitas que se abrem |
+| SuperTrend | Virada do indicador (10, 3) |
+| Tendência desde a abertura (Al Brooks) | Dois candles fortes na primeira meia hora |
+| Posição no dia às 13 h | Preço perto da máxima do dia às 13 h |
+| Rompimento por volatilidade (Larry Williams) | Metade da amplitude de ontem acima da abertura |
+
+**Várias medidas juntas**
+
+| Método | Ideia |
+|---|---|
+| Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
+
+Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
+amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado
+**não** avalia curso nem trader nenhum. O código está em `src/b3/scalp/ideas.ts`.
 
 **Fimathe:** Marcelo Ferreira não publica as regras completas de graça. Usamos versões de terceiros, então o resultado **não** avalia o
 curso dele. As fontes, e o que foi decisão nossa, estão no [projeto](superpowers/specs/2026-12-27-b3-scalper-design.md).
