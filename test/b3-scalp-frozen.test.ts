@@ -29,7 +29,7 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
   return out;
 }
 
-const HASH = "100d0e6398dbba2d19cf4bec39e8f3670d83edbd71f5b4afc69be1a6a58639d9";
+const HASH = "d20547a4b6847e4b1f9fca668467140db8a081193406ade4515b254e9d0020a6";
 
 describe("the six rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
@@ -42,7 +42,7 @@ describe("the six rules of the diary", () => {
   });
 
   it("have not changed", () => {
-    const days = { WIN: made("WIN", 120), WDO: made("WDO", 120) };
+    const days = { WIN: made("WIN", 600), WDO: made("WDO", 600) };
     const hash = createHash("sha256");
     for (const r of FROZEN.rules) {
       const run = simulate(METHODS.find((m) => m.id === r.method)!, days[r.asset], r.target);
