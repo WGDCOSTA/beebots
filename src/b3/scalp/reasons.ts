@@ -54,6 +54,31 @@ const REASONS: Record<string, Reason> = {
     buy: "O DI de 8 acabou de virar para a venda acima da VWAP, com as médias de 20 e 80 apontando para baixo.",
     sell: "O DI de 8 acabou de virar para a compra abaixo da VWAP, com as médias de 20 e 80 apontando para cima.",
   },
+  "ifr3-topo": {
+    buy: "Ontem foi estreito. O preço está perto da máxima do dia, e o IFR de 3 acabou de recuar de 95: uma pausa na alta.",
+    sell: "Ontem foi estreito. O preço está perto da mínima do dia, e o IFR de 3 acabou de voltar de 5: uma pausa na queda.",
+  },
+  "repique-21": {
+    from: 11, until: 14,
+    buy: "Ontem foi estreito. O preço caía, abaixo da média de 50, e acabou de voltar até a de 21: aposta que a queda acabou.",
+    sell: "Ontem foi estreito. O preço subia, acima da média de 50, e acabou de voltar até a de 21: aposta que a alta acabou.",
+  },
+  "macd-contra": {
+    buy: "O MACD rápido, acima de zero, acabou de virar para baixo, com o preço entre a VWAP e o fechamento de ontem: compra o recuo.",
+    sell: "O MACD rápido, abaixo de zero, acabou de virar para cima, com o preço entre o fechamento de ontem e a VWAP: vende o repique.",
+  },
+  "repique-200": {
+    buy: "O dia sobe, acima da VWAP. Abaixo da média de 200, que cai, o preço acabou de voltar até a de 9: aposta na virada para cima.",
+    sell: "O dia cai, abaixo da VWAP. Acima da média de 200, que sobe, o preço acabou de voltar até a de 9: aposta na virada para baixo.",
+  },
+  "minima-contra": {
+    buy: "O dia sobe, com as médias de 20 e 80 apontando para baixo. O preço acabou de perder a mínima de 6 candles: compra o recuo.",
+    sell: "O dia cai, com as médias de 20 e 80 apontando para cima. O preço acabou de passar a máxima de 6 candles: vende o repique.",
+  },
+  "macd-vwap": {
+    buy: "O MACD acabou de virar para cima acima da VWAP, com as médias de 20 e 80 apontando para baixo.",
+    sell: "O MACD acabou de virar para baixo abaixo da VWAP, com as médias de 20 e 80 apontando para cima.",
+  },
 };
 
 export const reasonOf = (method: string): Reason => REASONS[method]!;

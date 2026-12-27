@@ -54,6 +54,7 @@ export function B3Home() {
 function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
   const cards = (training: boolean) =>
     t.bees.filter((b) => b.training === training).map((b) => <Bee key={b.method} b={b} from={t.from} s={s} old={old.find((x) => x.method === b.method)?.old ?? null} />);
+  const practice = t.bees.filter((b) => b.training && b.today.trades > 0);
   const facts: Array<[string, string, string]> = [
     ["Hoje", gain(t.today), `meta: ${plain(t.goal)} ou mais`],
     ["Saldo", gain(t.balance), `desde ${date(t.from)}, com custos`],
@@ -99,7 +100,10 @@ function Hive({ t, s, old }: { t: TeamView; s: Signals; old: Past["rules"] }) {
       <div className="b3-hive">{cards(false)}</div>
       <Latest bees={t.bees} />
       <h2>Em treino</h2>
-      <p className="b3-lead">Seguem regras em observação. O dinheiro delas não entra na conta do time.</p>
+      <p className="b3-lead">
+        Seguem regras em observação: nos anos antigos, juntas, davam cerca de 4 operações por dia, além das 2 do time. O dinheiro delas não entra na conta do time.
+        {practice.length > 0 && ` Hoje: ${trades(practice.reduce((a, b) => a + b.today.trades, 0))}, ${gain(practice.reduce((a, b) => a + b.today.reais, 0))}.`}
+      </p>
       <div className="b3-hive">{cards(true)}</div>
       <details>
         <summary>Limites que os agentes nunca mudam, e o que esperar da meta</summary>

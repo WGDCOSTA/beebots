@@ -164,7 +164,7 @@ function Groups<T extends { example: boolean }>({ about, rows, sessions, childre
 }
 
 function Last({ rows }: { rows: Report["last"] }) {
-  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As onze regras dão cerca de 4 por dia, somadas.</p>;
+  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As dezessete regras dão cerca de 7 por dia, somadas.</p>;
   return (
     <Table head={["Sinal", "Lado", "Entrada", "Saída", "Motivo", "Resultado"]} caption="Os 20 últimos, refeitos à noite com os negócios da B3. São simulação: nada foi enviado à corretora.">
       {rows.map((x) => (

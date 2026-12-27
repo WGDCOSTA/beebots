@@ -1,4 +1,4 @@
-// Eleven methods made here. The first six are from a search over about a million combinations of entry, filters and exit in the mini index of
+// Seventeen methods made here. The first six are from a search over about a million combinations of entry, filters and exit in the mini index of
 // 2021-22, the full index of 2009-13 and the mini dollar of 2017-19. Of what was chosen there, these gained in the last part
 // of the years too, which the search did not see; as a group, though, by no more than luck could give. They are candidates to
 // watch, not proven. The numbers are the search's: changing them to fit a new month would undo what little they prove.
@@ -37,7 +37,15 @@ const turnedUp = (x: Look, back = 0) => x.macd(back).line > x.macd(back).signal;
 const pointsOf = (x: Look, reais: number) => reais / Object.values(COST).find((c) => c.tick === x.tick)!.point;
 const sweptAfterFall = (x: Look) => swept(x) && fell(x) && x.ema(80) < x.ema(80, 6) && want(x, 0.2, 2, 4);
 
+const overVwap = (x: Look) => x.at().c > x.at().vwap;
+const rose = (x: Look) => x.at().c > x.today[0]!.o;
+/** Climbs back to a quick average that is under a slow, falling one. The rules that ask for it buy: they bet that the fall is over. */
+const climbedBack = (x: Look, quick: number, long: number) =>
+  x.n > 1 && x.weighted(quick) < x.weighted(long) && x.weighted(long) < x.weighted(long, 1) &&
+  x.at(1).h < x.weighted(quick, 1) && x.at().h >= x.weighted(quick) && x.at().c < x.weighted(long);
+
 const QUICK = [6, 19, 9] as const;
+const QUICKEST = [3, 10, 16] as const;
 
 export const OWN: Method[] = [
   // Mini index.
@@ -71,4 +79,19 @@ export const OWN: Method[] = [
     const w = sweptAfterFall(x);
     return w && { ...w, stop: x.at().c - pointsOf(x, 1000) };
   }, OPTIONS),
+
+  // For more trades a day: the same 22 million, asking now for a trade at least every three sessions, at other moments than the
+  // rules above. Sixteen were frozen before the years kept apart were opened. These six gained there: the mini dollar's three
+  // with twice the costs too, as had been asked; the mini index's three only with the usual costs. Only watched.
+  idea("ifr3-topo", "IFR3 recua no topo após dia estreito (nosso)", (x) => narrow(x) && x.n > 1 && top(x) && x.rsi(3) < 95 && x.rsi(3, 1) >= 95 && want(x, 0.15, 2, 4), OPTIONS),
+  idea("repique-21", "Repique na média de 21 ao meio-dia (nosso)", (x) => narrow(x) && midday(x) && climbedBack(x, 21, 50) && want(x, 0.15, 2, Infinity), OPTIONS),
+  idea("macd-contra", "Contra a virada do MACD (nosso)", (x) => {
+    if (!underYesterday(x) || !overVwap(x) || x.n < 2) return false;
+    const [now, before] = [x.macd(0, QUICKEST), x.macd(1, QUICKEST)];
+    return now.line > 0 && now.line < now.signal && before.line >= before.signal && want(x, 0.4, 2, Infinity);
+  }, OPTIONS),
+  idea("repique-200", "Repique abaixo da média de 200 (nosso)", (x) => overVwap(x) && rose(x) && climbedBack(x, 9, 200) && want(x, 0.4, 2, Infinity), OPTIONS),
+  idea("minima-contra", "Contra a perda da mínima de 6 (nosso)", (x) =>
+    rose(x) && pointingDown(x) && x.at().c < x.low(6, 1) && x.at(1).c >= x.low(6, 2) && want(x, 0.4, 2, Infinity), OPTIONS),
+  idea("macd-vwap", "MACD vira acima da VWAP (nosso)", (x) => pointingDown(x) && overVwap(x) && x.n > 1 && turnedUp(x) && !turnedUp(x, 1) && want(x, 0.25, 2, Infinity), OPTIONS),
 ];

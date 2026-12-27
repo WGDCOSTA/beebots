@@ -110,6 +110,16 @@ export class Look {
     for (let i = 0; i < n; i++) sum += of(this.at(back + i));
     return sum / n;
   }
+  /** A mean in which the newest of `n` closes counts `n` times and the oldest once. */
+  weighted(n: number, back = 0): number {
+    const a = this.series(`weighted${n}`, (i) => {
+      if (i < n - 1) return NaN;
+      let sum = 0;
+      for (let k = 0; k < n; k++) sum += (n - k) * this.s[i - k]!.c;
+      return (2 * sum) / (n * (n + 1));
+    });
+    return this.last(a, back);
+  }
   deviation(n: number, back = 0): number {
     const m = this.mean(n, back);
     return Math.sqrt(this.mean(n, back, (c) => (c.c - m) ** 2));

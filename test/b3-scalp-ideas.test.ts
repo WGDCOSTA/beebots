@@ -238,6 +238,8 @@ describe("measures", () => {
     expect(x.atr(2)).toBeCloseTo(4.25, 9); // 3, 3.5, 4.25
     expect(x.rsi(2)).toBeCloseTo(20, 9); // up 0, 1, .5; down 0, 0, 2
     expect(x.stochastic(3)).toBeCloseTo(100 / 6, 9);
+    expect(x.weighted(3)).toBeCloseTo(64 / 6, 9); // 11, 13 twice, 9 three times
+    expect(x.weighted(3, 1)).toBeNaN();
     expect([x.high(3), x.low(2, 1)]).toEqual([14, 9]);
   });
 });

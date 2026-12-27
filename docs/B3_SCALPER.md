@@ -23,7 +23,7 @@ rodar uma vez. O `testar` leva cerca de 10 minutos.
 
 Fica na página **Início** e começa sozinho quando o programa abre. **É dinheiro fictício: nenhuma ordem é enviada.**
 
-- São **onze abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; cinco estão **em treino**, e o dinheiro delas não entra na conta do time.
+- São **dezessete abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; onze estão **em treino**, e o dinheiro delas não entra na conta do time.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
@@ -75,7 +75,7 @@ Para funcionar, precisa de duas coisas:
 - Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
 - **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
 - O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As cinco regras em observação ficam recolhidas, sem convite e sem som.
+- As onze regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
@@ -87,7 +87,7 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras cinco regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras onze regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -105,7 +105,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 62 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 68 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -125,7 +125,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.604 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.856 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -268,7 +268,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
 
-### Os 11 criados aqui
+### Os 17 criados aqui
 
 Os seis primeiros saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
 cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
@@ -325,6 +325,44 @@ stops mais largos em dez regras; esta foi a que mais ganhou com a mudança, ent�
 | Stop de R$ 1.000 | 154 | 65% | +R$ 4.577 | R$ 881 | −R$ 466 |
 
 Nesses anos o stop de R$ 1.000 nunca foi atingido: a operação saiu no alvo ou no fim do dia. Uma perda de R$ 1.000 é possível.
+
+#### Mais operações por dia
+
+Nas mesmas 22 milhões de linhas, procuramos regras **mais frequentes** (pelo menos uma operação a cada 3 pregões) e que entrassem em **outros momentos** que as
+regras acima. O critério foi escrito e a lista de 16 foi congelada antes de abrir os anos guardados. O mesmo processo, em mercados sorteados, quase não achou candidatas:
+acima da nota 1 havia 2.276 configurações no índice real e até 14 nos sorteados; no mini dólar, 714 e até 5. É sinal de que há algo ali, não prova de lucro.
+
+| Grupo das 16 nos anos guardados | Resultado |
+|---|---|
+| Mini dólar, 2020 | Lucro, t = 0,9; com o dobro dos custos, perto de zero |
+| Mini índice, 2023 | Lucro, t = 0,9 |
+| Índice cheio, 2005 a 2009 | Perto de zero; com o dobro dos custos, prejuízo |
+| Mini dólar, dezembro de 2026 | **As oito perderam** |
+
+Ficaram seis, todas **em treino**. As três do mini dólar passaram no critério fixado antes: lucro nos anos guardados mesmo com o dobro dos custos. As três do mini
+índice **não passaram nele**: lucraram só com o custo normal. Outras duas foram tiradas na conferência com o simulador do programa.
+
+| Método | Pensado para | Ideia | Por dia | Anos guardados | Dezembro de 2026 |
+|---|---|---|---|---|---|
+| IFR3 recua no topo após dia estreito | Mini índice | O IFR de 3 recua de 95 perto da máxima do dia | 0,38 | 52 op., +R$ 82 | 5 op., −R$ 370 |
+| Repique na média de 21 ao meio-dia | Mini índice | Em queda, o preço volta à média de 21 entre 11 h e 14 h: compra a virada | 0,43 | 53 op., +R$ 1.162 | 11 op., −R$ 260 |
+| Contra a virada do MACD | Mini índice | MACD 3, 10, 16 vira para baixo entre a VWAP e o fechamento de ontem: compra o recuo | 0,50 | 57 op., +R$ 920 | 4 op., +R$ 471 |
+| Repique abaixo da média de 200 | Mini dólar | O preço volta à média de 9, abaixo da de 200, com o dia subindo | 0,40 | 115 op., +R$ 5.239 | 3 op., −R$ 52 |
+| Contra a perda da mínima de 6 | Mini dólar | Perde a mínima de 6 candles com o dia subindo: compra o recuo | 0,37 | 105 op., +R$ 7.113 | 8 op., −R$ 1.019 |
+| MACD vira acima da VWAP | Mini dólar | MACD 12, 26, 9 vira para cima, com as médias de 20 e 80 caindo | 0,64 | 173 op., +R$ 4.525 | 9 op., −R$ 807 |
+
+Valores com 1 contrato. Anos guardados: 2023 no mini índice, de 2020 a janeiro de 2021 no mini dólar.
+
+**Por que não entraram no time.** Com até 5 contratos, R$ 500 de risco por operação e limite de R$ 2.000 por dia, sorteando dias dos anos antigos:
+
+| | Operações por dia | Média por dia | Dias de R$ 500 ou mais | Queda comum em 1 ano | Queda nos 5% piores casos | Dezembro de 2026, 19 pregões |
+|---|---|---|---|---|---|---|
+| O time de seis | 2,3 | R$ 189 | 29% | R$ 5.100 | R$ 9.000 | −R$ 1.782 |
+| O time mais as seis novas | 4,4 | R$ 269 | 35% | R$ 10.100 | R$ 17.700 | −R$ 4.769 |
+
+Quase dobram as operações, mas também **dobram a queda**, para ganhar 40% a mais. E são números otimistas: as regras foram escolhidas nesses anos.
+
+Repetindo ao vivo 13 pregões de dezembro de 2026, as onze em treino fizeram 50 operações e **perderam R$ 7.243**; o time fez 25 e perdeu R$ 1.378.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado
