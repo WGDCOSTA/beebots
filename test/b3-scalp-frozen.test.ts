@@ -34,25 +34,33 @@ function made(asset: "WIN" | "WDO", sessions: number): Day[] {
 vi.setConfig({ testTimeout: 60_000 });
 
 const HASH = "639aa6ceadd0e5e7f3f7e50f56955f557932ecef17f664aeb4e686cec05b944e";
+const HASH_WATCHED = "49a7154f84dabf739e09d14fd4f2805cc15dc6ef0831ae316ceb35dd1c4b504f";
 
-describe("the six rules of the diary", () => {
+const SIX = FROZEN.rules.filter((r) => !r.watch);
+const WATCHED = FROZEN.rules.filter((r) => r.watch);
+
+describe("the rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
-    expect(FROZEN.rules.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual([
+    expect(SIX.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual([
       "WIN recuo-dia-estreito curto 1050", "WIN engolfo-manha curto 2350", "WIN varrida-queda curto 1650",
       "WDO varrida-abaixo longo 2100", "WDO macd-manha longo 2800", "WDO ifr2-topo curto 2750",
     ]);
     for (const r of FROZEN.rules) expect(METHODS.filter((m) => m.id === r.method)).toHaveLength(1);
-    expect(FROZEN).toMatchObject({ version: 1, from: "2027-01-04" });
+    expect(FROZEN).toMatchObject({ version: 2, from: "2027-01-04" });
   });
 
-  it("have not changed", () => {
+  it("four more are only watched", () => {
+    expect(WATCHED.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN di-meio-dia longo 1450", "WIN vwap-contra curto 1550", "WDO macd-topo curto 3200", "WDO di-contra longo 3250"]);
+  });
+
+  it.each([["six", SIX, HASH], ["watched", WATCHED, HASH_WATCHED]] as const)("%s: have not changed", (_name, rules, expected) => {
     const days = { WIN: made("WIN", 600), WDO: made("WDO", 600) };
     const hash = createHash("sha256");
-    for (const r of FROZEN.rules) {
+    for (const r of rules) {
       const run = simulate(METHODS.find((m) => m.id === r.method)!, days[r.asset], r.target);
       expect(run.trades.length, r.method).toBeGreaterThan(3);
       hash.update(JSON.stringify([r.method, run.orders, run.trades]));
     }
-    expect(hash.digest("hex"), "Mudar uma regra exige nova versão em frozen.ts e contagem do zero").toBe(HASH);
+    expect(hash.digest("hex"), "Mudar uma regra exige nova versão em frozen.ts e contagem do zero").toBe(expected);
   });
 });

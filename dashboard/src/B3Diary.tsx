@@ -1,4 +1,4 @@
-// The diary of the signals, over the lab's results in #/b3/scalper: what the six frozen rules did in days that nobody had
+// The diary of the signals, over the lab's results in #/b3/scalper: what the frozen rules did in days that nobody had
 // seen, and how the market answered to those who hit it.
 import { useState, type ReactNode } from "react";
 import { Choice, date, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
@@ -13,6 +13,7 @@ interface Report {
     method: string;
     name: string;
     asset: Asset;
+    watch: boolean;
     trades: number;
     hit: number;
     perTrade: number;
@@ -77,34 +78,9 @@ function Diary({ r }: { r: Report }) {
         {sessions.new ? `${plural(sessions.new, "pregão novo", "pregões novos")}, até ${date(r.until)}.` : `A contagem começa em ${date(r.from)}.`} {sessions.example > 0 && `Outros ${plural(sessions.example, "pregão aparece", "pregões aparecem")} como exemplo e não contam, porque já tinham sido vistos.`}
         {sessions.empty > 0 && ` ${plural(sessions.empty, "pregão ficou", "pregões ficaram")} sem dados.`}
       </p>
-      <Table head={["Regra", "Operações", "Acerto", "Por operação", "Total", "Maior queda", "Exemplo", ...(old ? ["Anos antigos"] : [])]} caption={`1 contrato, já com custos e antes do imposto. “Maior queda” é a partir do ponto mais alto; passando do limite, a regra deve sair.${old ? " As regras foram criadas a partir dos anos antigos: ganhar neles não prova nada." : ""}`}>
-        {r.rules.map((x) => (
-          <tr key={x.method} className="b3-row">
-            <th scope="row" className="b3-name">
-              {x.name}
-              <span className="b3-muted b3-sub">{NAME[x.asset]}</span>
-            </th>
-            <Num label="Operações">{number(x.trades)}</Num>
-            <Num label="Acerto">{x.trades ? pct(x.hit) : "—"}</Num>
-            <Num label="Por operação">{x.trades ? money(x.perTrade) : "—"}</Num>
-            <Num label="Total">{x.trades ? money(x.total) : "—"}</Num>
-            <Num label="Maior queda">
-              R$ {number(x.fall)} de {number(x.limit)}
-              {x.over && <strong className="b3-sub">■ passou do limite</strong>}
-            </Num>
-            <Num label="Exemplo">
-              {x.example.trades ? money(x.example.total) : "—"}
-              <span className="b3-muted b3-sub">{number(x.example.trades)} oper.</span>
-            </Num>
-            {old && (
-              <Num label="Anos antigos">
-                {x.old ? money(x.old.total) : "—"}
-                {x.old && <span className="b3-muted b3-sub">{number(x.old.trades)} oper.</span>}
-              </Num>
-            )}
-          </tr>
-        ))}
-      </Table>
+      <Rules rows={r.rules.filter((x) => !x.watch)} caption={`1 contrato, já com custos e antes do imposto. “Maior queda” é a partir do ponto mais alto; passando do limite, a regra deve sair.${old ? " As regras foram criadas a partir dos anos antigos: ganhar neles não prova nada." : ""}`} />
+      <h3>Em observação</h3>
+      <Rules rows={r.rules.filter((x) => x.watch)} caption="Regras de uma segunda busca, com médias e indicadores em muitas configurações. São anotadas do mesmo jeito, mas não disputam vaga de sinal." />
       {r.restarts.length > 0 && <p className="b3-muted">Não foi possível emendar os contratos em {r.restarts.map((x) => `${x.slice(0, 3)} ${date(x.slice(4))}`).join(", ")}. As regras recomeçaram nesses dias e ficaram 5 pregões sem sinal.</p>}
       {r.corrections > 0 && <p className="b3-muted">{plural(r.corrections, "dia deu", "dias deram")} outro resultado ao ser refeito. O primeiro continua valendo, e a diferença está guardada.</p>}
 
@@ -124,6 +100,40 @@ function Diary({ r }: { r: Report }) {
         </Groups>
       )}
     </>
+  );
+}
+
+function Rules({ rows, caption }: { rows: Report["rules"]; caption: string }) {
+  const old = rows.some((x) => x.old);
+  return (
+    <Table head={["Regra", "Operações", "Acerto", "Por operação", "Total", "Maior queda", "Exemplo", ...(old ? ["Anos antigos"] : [])]} caption={caption}>
+      {rows.map((x) => (
+        <tr key={x.method} className="b3-row">
+          <th scope="row" className="b3-name">
+            {x.name}
+            <span className="b3-muted b3-sub">{NAME[x.asset]}</span>
+          </th>
+          <Num label="Operações">{number(x.trades)}</Num>
+          <Num label="Acerto">{x.trades ? pct(x.hit) : "—"}</Num>
+          <Num label="Por operação">{x.trades ? money(x.perTrade) : "—"}</Num>
+          <Num label="Total">{x.trades ? money(x.total) : "—"}</Num>
+          <Num label="Maior queda">
+            R$ {number(x.fall)} de {number(x.limit)}
+            {x.over && <strong className="b3-sub">■ passou do limite</strong>}
+          </Num>
+          <Num label="Exemplo">
+            {x.example.trades ? money(x.example.total) : "—"}
+            <span className="b3-muted b3-sub">{number(x.example.trades)} oper.</span>
+          </Num>
+          {old && (
+            <Num label="Anos antigos">
+              {x.old ? money(x.old.total) : "—"}
+              {x.old && <span className="b3-muted b3-sub">{number(x.old.trades)} oper.</span>}
+            </Num>
+          )}
+        </tr>
+      ))}
+    </Table>
   );
 }
 
@@ -154,7 +164,7 @@ function Groups<T extends { example: boolean }>({ about, rows, sessions, childre
 }
 
 function Last({ rows }: { rows: Report["last"] }) {
-  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As seis regras dão cerca de 2 por dia, somadas.</p>;
+  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As dez regras dão cerca de 3 por dia, somadas.</p>;
   return (
     <Table head={["Sinal", "Lado", "Entrada", "Saída", "Motivo", "Resultado"]} caption="Os 20 últimos, refeitos à noite com os negócios da B3. São simulação: nada foi enviado à corretora.">
       {rows.map((x) => (

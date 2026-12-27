@@ -1,4 +1,4 @@
-// The diary of the six frozen rules. Every night it plays the new sessions again with the lab's own simulator, on B3's
+// The diary of the frozen rules. Every night it plays the new sessions again with the lab's own simulator, on B3's
 // trades, and writes down what each rule would have done, what the market looked like and how price answered to those who
 // hit. It proves or disproves a rule with days that nobody had seen when the rule was made.
 import { existsSync, readFileSync } from "node:fs";
@@ -19,7 +19,7 @@ const MINUTES = 5;
 const SIGNAL_MS = MINUTES * 60_000;
 /** Sessions that a missing file is waited for. B3 keeps it for about a month, and what is written here stays. */
 const WAIT = 7;
-/** Earlier sessions that a day is given: more than any of the six rules looks at. */
+/** Earlier sessions that a day is given: more than any of the rules looks at. */
 const BEFORE = 25;
 const USUAL = 20;
 const VERDICTS = [250, 500, 750] as const;
@@ -157,6 +157,7 @@ export interface DiaryReport {
     name: string;
     asset: Asset;
     target: string;
+    watch: boolean;
     trades: number;
     hit: number;
     perTrade: number;
@@ -225,7 +226,7 @@ export function diaryReport(store: DiaryStore, lab: ScalpReport | null): DiaryRe
     const old = lab?.rows.find((x) => x.method === r.method && x.asset === r.asset && x.minutes === MINUTES && x.target === r.target)?.old;
     const fall = largestFall(reais);
     return {
-      method: r.method, name: methodOf(r.method).name, asset: r.asset, target: r.target,
+      method: r.method, name: methodOf(r.method).name, asset: r.asset, target: r.target, watch: r.watch,
       trades: reais.length, hit: reais.length ? reais.filter((x) => x > 0).length / reais.length : 0, perTrade: reais.length ? mean(reais) : 0, total: sum(reais),
       total2x: sum(mine.filter((e) => !e.example).map((e) => e.reais2x)), fall, limit: r.fall, over: fall > r.fall,
       example: { trades: seen.length, total: sum(seen) }, old: old ? { trades: old.trades, total: old.total } : null,
@@ -276,8 +277,10 @@ export function diarySummary(r: DiaryReport, waiting: string[]): string[] {
   const out = ["", `Diário dos sinais: ${counted} pregões novos, ${example} de exemplo${empty ? `, ${empty} sem dados` : ""}. 1 contrato, já com custos e antes do imposto.`];
   if (!counted) out.push(`A contagem começa em ${br(r.from)}. O que veio antes é só exemplo: esses dias já tinham sido vistos.`);
   out.push(r.nextVerdict === null ? "Os três vereditos já podem ser lidos." : `Ainda não dá para saber: faltam ${r.nextVerdict - counted} pregões para o ${{ 250: "primeiro", 500: "segundo", 750: "último" }[r.nextVerdict]} veredito.`, "");
+  const firstWatched = r.rules.find((x) => x.watch);
   out.push(`${"Ativo".padEnd(6)}${"Regra".padEnd(47)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Maior queda`);
   for (const x of r.rules) {
+    if (x === firstWatched) out.push("Em observação, com conta separada:");
     const numbers = x.trades ? [`${Math.round(100 * x.hit)}%`, money(x.perTrade), money(x.total)] : ["-", "-", "-"];
     out.push(`${x.asset.padEnd(6)}${x.name.padEnd(47)}${String(x.trades).padStart(6)}${numbers[0]!.padStart(8)}${numbers[1]!.padStart(13)}${numbers[2]!.padStart(15)}  R$ ${whole(x.fall)} de ${whole(x.limit)}${x.over ? "  passou do limite" : ""}`);
   }

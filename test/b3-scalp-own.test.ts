@@ -27,12 +27,12 @@ function play(id: string, rows: Row[], before: C[], from = "09:00"): Order | nul
 }
 
 describe("methods made here", () => {
-  it("are six, known to come from the old years, and held until their stop, target or the close", () => {
-    expect(OWN).toHaveLength(6);
-    expect(METHODS).toHaveLength(57);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(57);
+  it("are ten, known to come from the old years, and held until their stop, target or the close", () => {
+    expect(OWN).toHaveLength(10);
+    expect(METHODS).toHaveLength(61);
+    expect(new Set(METHODS.map((m) => m.id)).size).toBe(61);
     expect(OWN.every((m) => m.fromOld && m.hold === Infinity)).toBe(true);
-    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(6);
+    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(10);
   });
   it("wait for five sessions of the same contract", () => {
     const sweep: Row[] = [[9950, 9960, 9850, 9880], [9880, 9960, 9870, 9950]];
@@ -83,6 +83,49 @@ describe("methods made here", () => {
     expect(play("macd-manha", rows, NARROW)).toMatchObject({ side: 1 });
     expect(play("macd-manha", rows, FELL)).toBeNull();
     expect(play("macd-manha", rows, NARROW, "11:00")).toBeNull();
+  });
+  /** Yesterday was wider than usual, and ended in a fall. */
+  const WIDE = past(session("2026-12-21", 10200, 11200, 9900, 10000));
+  /** A slide of a few points a candle, then one candle up to `c`. */
+  const slide = (n: number, from: number, c: number): Row[] => [...Array.from({ length: n }, (_, i): Row => [from - i * 4, from - i * 4 + 5, from - i * 4 - 9, from - i * 4 - 4]), [from - n * 4, c + 5, from - n * 4 - 5, c]];
+  it("di-meio-dia: buyers overtake sellers between 11:00 and 14:00, after a narrow day", () => {
+    const rows = slide(30, 10000, 10100);
+    const o = play("di-meio-dia", rows, NARROW)!; // stop: a quarter of the mean range, (4 x 1000 + 1000 + 500) / 6
+    expect(o).toMatchObject({ side: 1, level: null, stop: 10100 - 230, target: { long: Infinity } });
+    expect(play("di-meio-dia", [...rows, [10100, 10110, 10095, 10105]], NARROW)).toBeNull(); // already ahead
+    expect(play("di-meio-dia", rows, FELL)).toBeNull();
+    expect(play("di-meio-dia", slide(20, 10000, 10100), NARROW)).toBeNull(); // 10:45
+    expect(play("di-meio-dia", rows, NARROW, "12:00")).toBeNull();
+  });
+  it("vwap-contra: buys when the average of 5 falls through the VWAP, under yesterday's close, after a wide day", () => {
+    const rows: Row[] = [...flat(6, 10030), [10030, 10032, 9880, 9890]]; // VWAP at 10000
+    const o = play("vwap-contra", rows, WIDE)!;
+    expect(o).toMatchObject({ side: 1, level: null });
+    expect(o.target.short).toBeCloseTo(2 * (9890 - o.stop));
+    expect(play("vwap-contra", [...rows, [9890, 9895, 9880, 9885]], WIDE)).toBeNull(); // crossed before
+    expect(play("vwap-contra", rows, FELL)).toBeNull();
+    expect(play("vwap-contra", rows.map((r) => r.map((x) => x + 200) as Row), WIDE)).toBeNull();
+  });
+  /** Far over today's prices, so that the averages of 20 and 80 point down. */
+  const HIGH = [...DATES, "2026-12-21"].flatMap((d) => session(d, 11000, 11500, 10500, 11000));
+  it("macd-topo: the quick MACD turns up near the day's high, with the averages pointing down", () => {
+    // Falls faster and faster, so that the MACD only turns with the last candle.
+    const p = (i: number) => 10800 - (i / 40) ** 4 * 100;
+    const rows: Row[] = [...Array.from({ length: 40 }, (_, i): Row => [p(i), p(i) + 3, p(i + 1) - 3, p(i + 1)]), [10700, 10803, 10697, 10800]];
+    const o = play("macd-topo", rows, HIGH)!;
+    expect(o).toMatchObject({ side: 1, level: null, stop: 10800 - 400 });
+    expect(o.target.short).toBe(800);
+    expect(play("macd-topo", [...rows, [10800, 10803, 10790, 10801]], HIGH)).toBeNull();
+    expect(play("macd-topo", rows, FELL)).toBeNull(); // the averages point up
+    expect(play("macd-topo", [[10800, 11200, 10790, 10800], ...rows.slice(1)], HIGH)).toBeNull(); // far from the high
+  });
+  it("di-contra: buys when sellers overtake over the VWAP, with the averages pointing down", () => {
+    const rows: Row[] = [...Array.from({ length: 30 }, (_, i): Row => [10100 + i * 10, 10115 + i * 10, 10095 + i * 10, 10110 + i * 10]), [10400, 10402, 10280, 10290]];
+    const o = play("di-contra", rows, HIGH)!; // VWAP at 10000
+    expect(o).toMatchObject({ side: 1, level: null, stop: 10290 - 400, target: { long: Infinity } });
+    expect(play("di-contra", rows, FELL)).toBeNull();
+    expect(play("di-contra", rows.map((r) => r.map((x) => x - 300) as Row), HIGH)).toBeNull(); // under the VWAP
+    expect(play("di-contra", rows.slice(0, -1), HIGH)).toBeNull();
   });
   it("sell by the same rule, upside down", () => {
     const cases: Array<[string, Row[], C[]]> = [["varrida-queda", SWEEP, FELL], ["varrida-abaixo", [[9890, 9895, 9850, 9880], [9880, 9960, 9870, 9950]], ROSE], ["engolfo-manha", [...flat(5, 9950), [9955, 9958, 9935, 9940], [9940, 9970, 9935, 9965]], ROSE]];

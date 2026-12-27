@@ -1,4 +1,4 @@
-// Six methods made here, from a search over about a million combinations of entry, filters and exit in the mini index of
+// Ten methods made here. The first six are from a search over about a million combinations of entry, filters and exit in the mini index of
 // 2021-22, the full index of 2009-13 and the mini dollar of 2017-19. Of what was chosen there, these gained in the last part
 // of the years too, which the search did not see; as a group, though, by no more than luck could give. They are candidates to
 // watch, not proven. The numbers are the search's: changing them to fit a new month would undo what little they prove.
@@ -27,9 +27,13 @@ const top = (x: Look) => {
   const [h, l] = [x.high(x.n), x.low(x.n)];
   return x.at().c > l + 0.75 * (h - l);
 };
+const wide = (x: Look) => !!x.yesterday && x.yesterday.h - x.yesterday.l > 1.1 * range(x);
+const pointingDown = (x: Look) => x.ema(20) < x.ema(80) && x.at().c < x.ema(80);
 /** Went under yesterday's low and has just closed back above it. */
 const swept = (x: Look) => x.n > 1 && !!x.yesterday && x.low(x.n) < x.yesterday.l && x.at().c > x.yesterday.l && x.at(1).c <= x.yesterday.l;
 const turnedUp = (x: Look, back = 0) => x.macd(back).line > x.macd(back).signal;
+
+const QUICK = [6, 19, 9] as const;
 
 export const OWN: Method[] = [
   // Mini index.
@@ -42,4 +46,18 @@ export const OWN: Method[] = [
   idea("varrida-abaixo", "Varrida de ontem com o dia subindo (nosso)", (x) => swept(x) && underYesterday(x) && x.at().c > x.today[0]!.o && want(x, 0.35, 2, 4), OPTIONS),
   idea("ifr2-topo", "IFR2 perto do topo do dia (nosso)", (x) => fell(x) && top(x) && x.rsi(2) < 10 && want(x, 0.35, 2, 4), OPTIONS),
   idea("macd-manha", "MACD da manhã após dia estreito (nosso)", (x) => narrow(x) && morning(x) && top(x) && x.n > 1 && turnedUp(x) && !turnedUp(x, 1) && want(x, 0.35, 2, 4), OPTIONS),
+
+  // From a second search, over 22 million combinations of averages and indicators in every usual setting, each one judged
+  // together with its neighbours. One per idea: the best placed that also gained, with twice the costs, in the years kept
+  // apart. As a group those years gave no proof either, and December 2026 lost. Only watched.
+  idea("di-meio-dia", "DI vira ao meio-dia após dia estreito (nosso)", (x) =>
+    narrow(x) && midday(x) && x.n > 1 && x.adx(21).ahead > 0 && x.adx(21, 1).ahead <= 0 && want(x, 0.25, 2, Infinity), OPTIONS),
+  idea("vwap-contra", "Contra a perda da VWAP após dia largo (nosso)", (x) =>
+    wide(x) && underYesterday(x) && x.n > 1 && x.ema(5) < x.at().vwap && x.ema(5, 1) >= x.at(1).vwap && want(x, 0.25, 2, 4), OPTIONS),
+  idea("macd-topo", "MACD rápido no topo com médias caindo (nosso)", (x) => {
+    const up = (back: number) => x.macd(back, QUICK).line > x.macd(back, QUICK).signal;
+    return pointingDown(x) && top(x) && x.n > 1 && up(0) && !up(1) && want(x, 0.4, 2, 4);
+  }, OPTIONS),
+  idea("di-contra", "Contra a virada do DI acima da VWAP (nosso)", (x) =>
+    pointingDown(x) && x.at().c > x.at().vwap && x.n > 1 && x.adx(8).ahead < 0 && x.adx(8, 1).ahead >= 0 && want(x, 0.4, 2, Infinity), OPTIONS),
 ];

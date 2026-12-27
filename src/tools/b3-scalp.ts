@@ -14,7 +14,7 @@ import { B3Store } from "../b3/store.js";
 const HELP = `Uso:
   pnpm b3:scalp baixar                   guarda os negócios do mini índice e do mini dólar que a B3 ainda tem no ar
                                          (a B3 só mantém cerca de um mês)
-  pnpm b3:scalp diario                   o mesmo que baixar, e depois anota o que as seis regras teriam feito nos dias novos
+  pnpm b3:scalp diario                   o mesmo que baixar, e depois anota o que as regras teriam feito nos dias novos
                                          (rode este toda noite, depois das 21h)
   pnpm b3:scalp antigos                  guarda candles de 2017 a 2023, para reprovar o que perdeu nesses anos (uma vez só)
   pnpm b3:scalp testar                   testa os métodos com esses negócios; só reprova ou marca como promissor

@@ -245,7 +245,7 @@ describe("B3 server", () => {
       diary.put({ asset: "WIN", date: "2026-12-22", state: "ok", example: true, joined: true, source: "negocios", skippedCost: 0, entries: [], reactions: [] }, "a");
       const r = await call("GET", "/b3/scalp/diario", cookie);
       expect(JSON.parse(r.body)).toMatchObject({ from: "2027-01-04", until: "2026-12-22", sessions: { new: 0, example: 1 }, nextVerdict: 250 });
-      expect(JSON.parse(r.body).rules).toHaveLength(6);
+      expect(JSON.parse(r.body).rules).toHaveLength(10);
       // Nothing else is taken for it.
       expect((await call("GET", "/b3/scalp/diario2", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/daily/diario", cookie)).status).toBe(404);

@@ -164,11 +164,11 @@ export class Look {
     const [h, l] = [this.high(n, back), this.low(n, back)];
     return h > l ? (100 * (this.at(back).c - l)) / (h - l) : 50;
   }
-  macd(back = 0): { line: number; signal: number } {
-    this.ema(12);
-    this.ema(26);
-    const [fast, slow] = [this.kept.get("ema12")!, this.kept.get("ema26")!];
-    return { line: this.last(fast, back) - this.last(slow, back), signal: this.smooth("signal", 0.2, (i) => fast[i]! - slow[i]!, back) };
+  macd(back = 0, [a, b, c]: readonly [number, number, number] = [12, 26, 9]): { line: number; signal: number } {
+    this.ema(a);
+    this.ema(b);
+    const [fast, slow] = [this.kept.get(`ema${a}`)!, this.kept.get(`ema${b}`)!];
+    return { line: this.last(fast, back) - this.last(slow, back), signal: this.smooth(`signal${a}-${b}-${c}`, 2 / (c + 1), (i) => fast[i]! - slow[i]!, back) };
   }
   /** The usual distance of today's prices from their average, by volume. */
   spread(back = 0): number {

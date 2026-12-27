@@ -27,7 +27,7 @@ Depois das 21h, rode:
 pnpm b3:scalp diario
 ```
 
-Ele baixa o pregão do dia e anota o que as seis regras criadas aqui teriam feito. Substitui o antigo `baixar`. **A B3 só mantém esses arquivos no ar por
+Ele baixa o pregão do dia e anota o que as regras criadas aqui teriam feito. Substitui o antigo `baixar`. **A B3 só mantém esses arquivos no ar por
 cerca de um mês**, e o dia que ninguém baixou nesse prazo se perde. Se a B3 recusar ou ainda não tiver publicado, ele avisa; rode de novo mais tarde
 ou no dia seguinte. Rodar duas vezes não repete nada.
 
@@ -47,6 +47,8 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
+- **Outras quatro regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+  vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
 - **Maior queda** é quanto a regra já devolveu desde o melhor momento. Passando do limite, ela deve sair.
@@ -63,7 +65,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 57 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 61 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -83,7 +85,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.394 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 2.562 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -226,9 +228,9 @@ A venda é sempre a mesma regra de cabeça para baixo.
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
 
-### Os 6 criados aqui
+### Os 10 criados aqui
 
-Saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
+Os seis primeiros saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
 cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
 
 | Método | Pensado para | Ideia |
@@ -244,6 +246,33 @@ O stop é uma parte da amplitude média dos últimos dias (20% ou 35%), e a oper
 estratégias aprovadas.** Os seis lucraram também nos anos que a busca não viu, mas foram escolhidos por isso. O grupo inteiro de finalistas
 ganhou pouco nesses anos, menos do que o necessário para descartar sorte, e perdeu em dezembro de 2026. A coluna **Anos antigos** deles leva
 um asterisco: foi de lá que saíram. O código está em `src/b3/scalp/own.ts`.
+
+#### A segunda busca: médias e indicadores em todas as configurações
+
+Foram cerca de 22 milhões de testes: médias simples, exponenciais, ponderadas e de Hull de 3 a 200 períodos, IFR, estocástico, CCI, MACD, DI, ADX, Bollinger,
+Keltner, VWAP e rompimentos, a favor e contra, com até 2 filtros e 12 saídas. Cada configuração foi julgada **junto com as vizinhas**, para que um
+número da sorte não vencesse. A escolha usou o índice de 2009 a 2014, o mini índice de 2021 e 2022 e o mini dólar de 2017 a 2019. As listas foram
+congeladas antes de abrir os anos guardados.
+
+| O que se viu | Número |
+|---|---|
+| Tipo de média, sozinho | Quase não muda: perdem de R$ 4 a R$ 9 por operação no índice, sejam simples, exponenciais, ponderadas ou de Hull |
+| Alvo e stop curtos (8% da amplitude do dia) | Nenhuma das configurações ficou acima do limite |
+| Melhor nota no mercado real e em mercados sorteados | Índice 2,4 e até 1,6; mini dólar 2,1 e até 1,2 |
+| Finalistas nos anos guardados (5 min) | Lucro no grupo em todos os períodos, mas pequeno: índice de 2005 a 2009 t = 0,5; mini índice de 2023 t = 1,5; mini dólar de 2020 t = 0,9. O mínimo fixado antes era 2 |
+| Finalistas em dezembro de 2026 (5 min) | **Prejuízo** no mini índice e no mini dólar |
+| Modelo que cruza todos os indicadores e aprende sozinho | Não ganhou de forma clara em nenhum mercado |
+
+Das que lucraram nos anos guardados também com o dobro dos custos, ficou a mais bem colocada de cada ideia:
+
+| Método | Pensado para | Ideia |
+|---|---|---|
+| DI vira ao meio-dia após dia estreito | Mini índice | Entre 11 h e 14 h, o DI de 21 muda de lado; vai até o fim do dia |
+| Contra a perda da VWAP após dia largo | Mini índice | A média de 5 perde a VWAP, abaixo do fechamento de ontem: compra a volta |
+| MACD rápido no topo com médias caindo | Mini dólar | MACD 6, 19, 9 vira para cima perto da máxima, com a média de 20 abaixo da de 80 |
+| Contra a virada do DI acima da VWAP | Mini dólar | O DI de 8 vira para baixo acima da VWAP, com as médias caindo: compra |
+
+**Não estão aprovadas.** O grupo não passou no limite que tínhamos fixado, por isso ficam só em observação.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

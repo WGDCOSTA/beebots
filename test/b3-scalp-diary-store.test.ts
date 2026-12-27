@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { DiaryStore, type DiaryDay } from "../src/b3/scalp/diary-store.js";
+import { FROZEN } from "../src/b3/scalp/frozen.js";
 
 const file = () => join(mkdtempSync(join(tmpdir(), "diary-")), "sinais.sqlite");
 const trade = (reais: number) => ({ date: "2027-01-04", side: 1 as const, in: 10, out: 20, entry: 100, exit: 110, points: 10, reais, why: "alvo" as const });
@@ -68,7 +69,7 @@ describe("the diary's memory", () => {
     const page = new DiaryStore(path, { readOnly: true });
     expect(page.days()).toHaveLength(1);
     expect(() => page.put(day({ date: "2027-01-05" }), "b")).toThrow();
-    const next = new DiaryStore(path, { version: 2 });
+    const next = new DiaryStore(path, { version: FROZEN.version + 1 });
     expect(next.days()).toEqual([]);
     expect(next.put(day(), "c")).toBe("new");
     expect(new DiaryStore(path).days()).toHaveLength(1);

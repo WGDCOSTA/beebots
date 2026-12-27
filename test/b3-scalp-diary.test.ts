@@ -219,7 +219,7 @@ describe("the diary's report", () => {
   it("examples are never added to new days", () => {
     const r = diaryReport(store(day("2026-12-22", [entry("engolfo-manha", -500)]), day(NEW[0]!, [entry("engolfo-manha", 10), entry("engolfo-manha", -4, 1)])), null);
     expect(r.rules.find((x) => x.method === "engolfo-manha")).toMatchObject({ trades: 2, hit: 0.5, total: 6, perTrade: 3, total2x: -1, fall: 4, limit: 2350, over: false, example: { trades: 1, total: -500 }, old: null });
-    expect(r.rules).toHaveLength(6);
+    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(4).fill(true)]);
     expect(r.sessions).toMatchObject({ example: 1, empty: 0 });
     expect(r.last.map((e) => [e.trade.reais, e.example])).toEqual([[-4, false], [10, false], [-500, true]]);
   });
@@ -265,6 +265,8 @@ describe("the diary's report", () => {
     const none = diarySummary(diaryReport(store(), null), []).join("\n");
     expect(none).toContain("A contagem começa em 04/01/2027.");
     expect(none).not.toContain("Esperando");
+    expect(none.indexOf("Em observação")).toBeGreaterThan(none.indexOf("IFR2 perto do topo"));
+    expect(none.indexOf("Em observação")).toBeLessThan(none.indexOf("DI vira"));
     expect(diarySummary(diaryReport(store(...[0, 1].map((i) => day(NEW[i]!, [entry("recuo-dia-estreito", -600)]))), null), []).join("\n")).toContain("passou do limite");
   });
 
