@@ -457,6 +457,8 @@ Isso é o mesmo dia: serve para entender, não para prever. A relação varia mu
 desde 2023. Entre as ações, a VALE3 segue mais a BHP (0,64) e a PETR4 segue o petróleo (0,40). O minério de ferro em si quase não apareceu nos dados
 diários que achamos, que são fracos.
 
+O ranking completo, com 60 ativos, dólar e juros, está em [O que mais influencia a bolsa brasileira](B3_ATIVOS.md).
+
 **Dá para usar antes?**
 
 | Pergunta | Mini índice | Mini dólar |
