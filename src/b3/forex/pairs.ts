@@ -1,0 +1,60 @@
+// The ten pairs of the forex team: what a pip is worth in reais, what the broker takes, and the size that fits a risk.
+// Pure, and shared with the page, so both always agree.
+
+/** The two kinds of account of the owner's broker: the ordinary one, and the one with a smaller spread. */
+export type AccountKind = "comum" | "baixa";
+export type PairId = "EURUSD" | "GBPUSD" | "USDJPY" | "AUDUSD" | "USDCAD" | "USDCHF" | "NZDUSD" | "EURJPY" | "GBPJPY" | "EURGBP";
+interface Pair {
+  id: PairId;
+  pip: number;
+  /** In pips: the usual spread, by what others published and measured in October and November 2026. */
+  spread: Record<AccountKind, number>;
+}
+const pair = (id: PairId, comum: number, baixa: number): Pair => ({ id, pip: id.endsWith("JPY") ? 0.01 : 0.0001, spread: { comum, baixa } });
+export const PAIRS: readonly Pair[] = [
+  pair("EURUSD", 2, 1.1), pair("GBPUSD", 2.4, 1.3), pair("USDJPY", 2.4, 1.3), pair("AUDUSD", 2.4, 1.3), pair("USDCAD", 2.7, 1.5),
+  pair("USDCHF", 2.6, 1.5), pair("NZDUSD", 2.8, 1.6), pair("EURJPY", 3, 1.7), pair("GBPJPY", 3.8, 2.3), pair("EURGBP", 2.2, 1.3),
+];
+export const pairOf = (id: PairId): Pair => PAIRS.find((p) => p.id === id)!;
+
+/** Both ends of a trade together, in pips. */
+const SLIPPAGE = 0.2;
+export const costOf = (id: PairId, account: AccountKind): number => pairOf(id).spread[account] + SLIPPAGE;
+
+/** The smallest lot, 0.01, in units of the first currency. */
+const MICRO = 1000;
+/** Reais for one unit of each currency. */
+export type Rates = Partial<Record<string, number>>;
+
+/** One pip of 0.01 lot, in reais. */
+export function reaisOfPip(id: PairId, rates: Rates): number | null {
+  const rate = rates[id.slice(3)];
+  return rate && rate > 0 ? pairOf(id).pip * MICRO * rate : null;
+}
+
+/** 1: the trade gains when the dollar rises. */
+export function dollarSide(id: PairId, side: 1 | -1): 1 | 0 | -1 {
+  return id.startsWith("USD") ? side : id.endsWith("USD") ? (-side as 1 | -1) : 0;
+}
+
+/** Shares of the stop that the cost takes: above the first the trade starts too far behind. */
+const [DEAR, FAIR] = [0.2, 0.1];
+export interface Plan {
+  lots: number;
+  /** In reais, if the stop is hit, with the cost. */
+  loss: number;
+  cost: number;
+  /** The cost as a share of the stop. */
+  eaten: number;
+  verdict: "bom" | "atenção" | "caro";
+}
+/** The size that fits `risk`, or null when there is none. */
+export function planOf(q: { pair: PairId; account: AccountKind; stop: number; risk: number; rates: Rates }): Plan | null {
+  const pip = reaisOfPip(q.pair, q.rates);
+  if (pip === null || !(q.stop > 0)) return null;
+  const cost = costOf(q.pair, q.account);
+  const micros = Math.floor(q.risk / ((q.stop + cost) * pip));
+  if (!(micros > 0)) return null;
+  const eaten = cost / q.stop;
+  return { lots: micros / 100, loss: micros * (q.stop + cost) * pip, cost: micros * cost * pip, eaten, verdict: eaten > DEAR ? "caro" : eaten > FAIR ? "atenção" : "bom" };
+}
