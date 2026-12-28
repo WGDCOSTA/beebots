@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { BEES, GENERATIONS, ring, spread, TOOLS, usersOf } from "../dashboard/src/b3Lineage.js";
 import { RULES } from "../src/b3/gold/rules.js";
+import { RULES as FOREX } from "../src/b3/forex/rules.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import { reasonOf } from "../src/b3/scalp/reasons.js";
 
@@ -8,7 +9,7 @@ const rules = FROZEN.rules.map((r) => BEES.find((b) => b.id === r.method)!);
 
 describe("where each bee came from", () => {
   it("has every rule once, with its market", () => {
-    expect(BEES.map((b) => b.id).sort()).toEqual([...FROZEN.rules.map((r) => r.method), ...RULES.map((r) => r.id), "noite-sp500"].sort());
+    expect(BEES.map((b) => b.id).sort()).toEqual([...FROZEN.rules.map((r) => r.method), ...RULES.map((r) => r.id), "noite-sp500", ...FOREX.map((r) => r.id)].sort());
     for (const r of FROZEN.rules) expect(BEES.find((b) => b.id === r.method)!.market, r.method).toBe(r.asset);
     expect(new Set(BEES.map((b) => b.id)).size).toBe(BEES.length);
   });

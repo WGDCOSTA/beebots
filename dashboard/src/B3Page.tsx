@@ -69,7 +69,7 @@ function Row({ a, now }: { a: AssetView; now: number }) {
 
 const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
 
-/** #/b3 shows the team; #/b3/noticias, #/b3/exterior and #/b3/ouro, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/estatisticas, what happened in similar days; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
+/** #/b3 shows the team; #/b3/noticias, #/b3/exterior, #/b3/ouro and #/b3/forex, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/estatisticas, what happened in similar days; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
 export function B3Page() {
   const [tab, setTab] = useState(readTab);
   useEffect(() => {
@@ -85,7 +85,7 @@ export function B3Page() {
   if (name === "mercados") return <B3Markets />;
   if (name === "evolucao") return <B3Evolution />;
   if (name === "estatisticas") return <B3Stats />;
-  if (name === "noticias" || name === "exterior" || name === "ouro") return <B3More name={name} />;
+  if (name === "noticias" || name === "exterior" || name === "ouro" || name === "forex") return <B3More name={name} />;
   return name === "dados" ? <LiveData /> : <B3Home />;
 }
 

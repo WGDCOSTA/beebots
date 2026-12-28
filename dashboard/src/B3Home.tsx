@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { BeeFace, beeName } from "./B3Bee";
 import { DirectionBrief } from "./B3Direction";
+import { ForexBrief, forexStatus, forexTerms } from "./B3Forex";
 import { GoldBrief, goldStatus } from "./B3Gold";
 import { Card, POINT } from "./B3Live";
 import { NewsBrief, NewsStop } from "./B3Newsroom";
@@ -58,7 +59,7 @@ export function B3Home() {
 }
 
 function Front({ live, records }: { live: B3Snapshot; records: Past["rules"] }) {
-  const { team: t, signals: s, news, night, gold } = live;
+  const { team: t, signals: s, news, night, gold, forex } = live;
   const care = [news.warning, ...s.assets.map((a) => a.note && `${a.asset}: ${a.note}`)].filter((x): x is string => !!x);
   const old = (b: BeeView) => records.find((x) => x.method === b.method)?.old ?? null;
   return (
@@ -134,6 +135,11 @@ function Front({ live, records }: { live: B3Snapshot; records: Past["rules"] }) 
           <GoldBrief g={gold} />
           <a href="#/b3/ouro">Ver a conta e as abelhas do ouro</a>
         </article>
+        <article className="b3-panel">
+          <h2>Forex</h2>
+          <ForexBrief f={forex} />
+          <a href="#/b3/forex">Ver a equipe, os pares e a calculadora</a>
+        </article>
       </div>
       <Limits t={t} />
     </>
@@ -207,12 +213,14 @@ const nowOf = (b: BeeView, s: Signals) => {
 };
 interface Held {
   method: string;
+  /** When a bee can hold more than one. */
+  key?: string;
   what: string;
   now: number | null;
   terms: string;
   aside?: string;
 }
-function doingOf({ team, signals: s, night, gold }: B3Snapshot): Held[] {
+function doingOf({ team, signals: s, night, gold, forex }: B3Snapshot): Held[] {
   const ends = (a: Asset, p: NonNullable<BeeView["position"]>, at: number) => {
     const n = (at - p.entry) * p.side;
     return `${price(a, at)} (${points(a, n)}, ${money(n * POINT[a] * p.contracts)} bruto)`;
@@ -234,6 +242,7 @@ function doingOf({ team, signals: s, night, gold }: B3Snapshot): Held[] {
   const o = night.bee.position;
   if (o) rows.push({ method: OWL.method, what: owlStatus(night.bee).split(" · ").slice(0, 2).join(" · "), now: o.now, terms: `Entrada ${price("WDO", o.entry!)} · stop ${price("WDO", o.stop!)} · ${money(o.atStop)} se bater no stop`, aside: "em treino" });
   for (const b of gold.bees) if (b.position) rows.push({ method: b.rule, what: goldStatus(b).split(" · ").slice(0, 2).join(" · "), now: b.position.now, terms: `Ouro a US$ ${number(b.position.entry, 2)} · stop US$ ${number(b.position.stop, 2)} · ${money(b.position.atStop)} se bater no stop`, aside: "conta do ouro" });
+  for (const b of forex.bees) for (const p of b.positions) rows.push({ method: b.rule, key: `${b.rule}${p.pair}`, what: forexStatus(p).split(" · ").slice(0, 2).join(" · "), now: p.now, terms: forexTerms(p), aside: "conta do forex" });
   return rows;
 }
 
@@ -260,7 +269,7 @@ function Doing({ live, records }: { live: B3Snapshot; records: Past["rules"] }) 
       {rows.length > 0 && (
         <ul className="b3-few">
           {rows.map((x) => (
-            <li key={x.method}>
+            <li key={x.key ?? x.method}>
               <BeeFace method={x.method} size={48} />
               <span>
                 <strong>{beeName(x.method)}</strong>

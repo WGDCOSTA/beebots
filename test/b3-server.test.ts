@@ -13,6 +13,7 @@ import type { ScalpReport } from "../src/b3/scalp/lab.js";
 import { LiveStore } from "../src/b3/scalp/live-store.js";
 import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
+import { ForexAgent } from "../src/b3/forex/agent.js";
 import { GoldAgent } from "../src/b3/gold/agent.js";
 import { Critic } from "../src/b3/news/critic.js";
 import { CLAUDE_KEY, NewsKey } from "../src/b3/news/finnhub.js";
@@ -93,7 +94,7 @@ describe("B3 server", () => {
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
     const [newsKey, claudeKey] = [new NewsKey(dir), new NewsKey(dir, CLAUDE_KEY)];
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -328,6 +329,8 @@ describe("B3 server", () => {
       expect(snap.team.bees).toHaveLength(25);
       expect(snap.gold).toMatchObject({ balance: 0, trades: 0, room: 2000, price: null, limits: { risk: 500, day: 2000 } });
       expect(snap.gold.bees).toHaveLength(2);
+      expect(snap.forex).toMatchObject({ balance: 0, trades: 0, room: 2000, limits: { risk: 500, day: 2000 } });
+      expect(snap.forex.pairs).toHaveLength(10);
       expect(snap.night.markets).toHaveLength(6);
       expect(snap.night.cause).toBeNull();
       expect(snap.night.bee).toMatchObject({ position: null, retired: false, account: { trades: 0 } });

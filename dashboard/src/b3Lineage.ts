@@ -1,5 +1,5 @@
 // Where each bee of #/b3 came from and what its rule looks at. Written by hand from own.ts, ideas.ts, stochastic.ts and
-// gold/rules.ts; a test holds it against the frozen rules and the reasons they give.
+// gold/rules.ts and forex/rules.ts; a test holds it against the frozen rules and the reasons they give.
 
 export type ToolId = "ontem" | "dia" | "hora" | "candles" | "medias" | "macd" | "ifr" | "di" | "vwap" | "linhas" | "estocastico" | "volatilidade" | "volume" | "fora" | "redondo";
 export const TOOLS: ReadonlyArray<{ id: ToolId; name: string; about: string }> = [
@@ -20,7 +20,7 @@ export const TOOLS: ReadonlyArray<{ id: ToolId; name: string; about: string }> =
   { id: "redondo", name: "Preço redondo", about: "A passagem por um múltiplo de US$ 10 ou de US$ 50." },
 ];
 
-export type GenerationId = "busca" | "segunda" | "largo" | "frequentes" | "publicas" | "refeitas" | "ouro" | "pagina" | "noite";
+export type GenerationId = "busca" | "segunda" | "largo" | "frequentes" | "publicas" | "refeitas" | "ouro" | "pagina" | "noite" | "forex";
 /** In the order they came. */
 export const GENERATIONS: ReadonlyArray<{ id: GenerationId; name: string; date: string; about: string }> = [
   { id: "busca", name: "Primeira busca", date: "2026-12-27", about: "Saíram de cerca de 1 milhão de combinações de entrada, filtro e saída. Ganharam também na parte dos anos que a busca não viu." },
@@ -32,11 +32,12 @@ export const GENERATIONS: ReadonlyArray<{ id: GenerationId; name: string; date: 
   { id: "ouro", name: "Ouro", date: "2026-12-27", about: "Saíram de cerca de 700 mil combinações. Têm conta e limites próprios." },
   { id: "pagina", name: "Página Indicadores", date: "2026-12-28", about: "A única leitura daquela página que pagou o custo. Está aqui para descobrir se era sorte." },
   { id: "noite", name: "Bolsa americana", date: "2026-12-28", about: "Do estudo de quanto a noite nos Estados Unidos mexe com o mini dólar." },
+  { id: "forex", name: "Forex", date: "2026-12-28", about: "Saíram de cerca de 8 milhões de testes em 10 pares de moedas. Têm conta e limites próprios." },
 ];
 
 export interface Origin {
   id: string;
-  market: "WIN" | "WDO" | "XAU";
+  market: "WIN" | "WDO" | "XAU" | "FX";
   from: GenerationId;
   /** The bees whose idea it was made from. */
   parents: string[];
@@ -81,6 +82,8 @@ export const BEES: readonly Origin[] = [
   bee("XAU", "ouro", "redondo-50", "redondo volatilidade", null, [], "De 2020 a abril de 2026, ganhou em média 12% do valor arriscado por operação, já com custos, em 530 operações."),
   bee("WIN", "pagina", "estocastico-topo", "estocastico", [1241, 0.488, -1413]),
   bee("WDO", "noite", "noite-sp500", "fora volatilidade", null, [], "Rendeu cerca de 0,1% do preço por operação em cada um de dois períodos antigos, já com custos. Perdeu nas 8 operações de dezembro de 2026."),
+  bee("FX", "forex", "elastico-20h", "medias volatilidade ontem hora", null, [], "De 2019 a novembro de 2026, ganhou em média 15% do valor arriscado por operação, já com custos."),
+  bee("FX", "forex", "elastico-4h", "volatilidade hora", null, [], "De 2019 a novembro de 2026, ganhou em média 14% do valor arriscado por operação, já com custos."),
 ];
 export const usersOf = (tool: ToolId) => BEES.filter((b) => b.uses.includes(tool));
 

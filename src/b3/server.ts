@@ -18,6 +18,7 @@ import { diaryReport } from "./scalp/diary.js";
 import { LearnStore } from "./scalp/learn-store.js";
 import { learnReport } from "./scalp/learn.js";
 import type { LiveStore } from "./scalp/live-store.js";
+import type { ForexAgent } from "./forex/agent.js";
 import type { GoldAgent } from "./gold/agent.js";
 import type { Critic } from "./news/critic.js";
 import type { NewsKey } from "./news/finnhub.js";
@@ -64,7 +65,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -89,7 +90,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), night, stats };
+    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), forex: d.forex.view(), night, stats };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
@@ -343,6 +344,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   }
   const tick = setInterval(() => {
     d.gold.tick();
+    d.forex.tick();
     d.newsroom.tick();
     d.critic.tick();
     act();

@@ -36,6 +36,7 @@ export interface B3Snapshot {
   room: RoomView;
   critic: CriticView;
   gold: GoldView;
+  forex: ForexView;
   night: NightView;
   stats: StatsView[];
 }
@@ -116,6 +117,51 @@ export interface NightView {
   cause: { index: number; expected: number; from: "fora" | "misto" | "daqui" | "calmo" } | null;
   bee: { position: (NightTradeView & { now: number | null }) | null; waiting: string | null; retired: boolean; account: Account; last: NightTradeView[] };
   error: string | null;
+}
+
+type ForexRule = "elastico-20h" | "elastico-4h";
+export interface ForexTradeView {
+  pair: string;
+  date: string;
+  signalAt: number;
+  side: 1 | -1;
+  entry: number;
+  stop: number;
+  risk: number;
+  lots: number;
+  cost: number;
+  spread: number | null;
+  skipped: string | null;
+  atStop: number;
+  result: { at: number; price: number; gross: number; why: string; reais: number } | null;
+}
+export interface ForexBeeView {
+  rule: ForexRule;
+  name: string;
+  positions: Array<ForexTradeView & { now: number | null }>;
+  retired: boolean;
+  account: Account;
+  last: ForexTradeView[];
+}
+export interface ForexPairView {
+  id: string;
+  price: number | null;
+  spread: number | null;
+  usualSpread: number;
+  usual: number | null;
+  stretch: Partial<Record<ForexRule, number>>;
+}
+export interface ForexView extends Account {
+  bees: ForexBeeView[];
+  pairs: ForexPairView[];
+  rates: Partial<Record<string, number>>;
+  window: { on: boolean; at: number };
+  gray: string | null;
+  error: string | null;
+  today: number;
+  room: number;
+  since: number | null;
+  limits: { risk: number; day: number };
 }
 
 export interface GoldTradeView {

@@ -47,21 +47,21 @@ const LEGEND: Record<Look, Array<[Mark, string]>> = {
 /** Sessions before an idea may be judged. */
 const IDEAS = 60;
 const FIRST = 250;
-const MARKET: Record<Origin["market"], string> = { ...NAME, XAU: "Ouro (XAUUSD)" };
+const MARKET: Record<Origin["market"], string> = { ...NAME, XAU: "Ouro (XAUUSD)", FX: "Forex" };
 const plain = (x: number) => money(x).replace("+", "");
 const trades = (n: number) => `${number(n)} ${n === 1 ? "operação" : "operações"}`;
 const sessions = (n: number) => `${number(n)} ${n === 1 ? "pregão" : "pregões"}`;
 
 function beesOf(live: B3Snapshot, rules: Report["rules"]): Bee[] {
   return BEES.map((o) => {
-    const [team, gold] = [live.team.bees.find((b) => b.method === o.id), live.gold.bees.find((b) => b.rule === o.id)];
-    const got = team ?? gold ?? live.night.bee;
+    const [team, apart] = [live.team.bees.find((b) => b.method === o.id), [...live.gold.bees, ...live.forex.bees].find((b) => b.rule === o.id)];
+    const got = team ?? apart ?? live.night.bee;
     const counted = rules.find((r) => r.method === o.id);
     return {
       ...o,
       name: beeName(o.id),
-      rule: team?.name ?? gold?.name ?? "Volta do mini dólar depois da noite forte do S&P 500",
-      phase: got.retired ? "fora" : (team && !team.training) || gold ? "time" : "treino",
+      rule: team?.name ?? apart?.name ?? "Volta do mini dólar depois da noite forte do S&P 500",
+      phase: got.retired ? "fora" : (team && !team.training) || apart ? "time" : "treino",
       left: team?.retired?.date ?? null,
       now: got.account,
       fall: counted ? { is: counted.fall, limit: counted.limit } : null,
@@ -116,7 +116,7 @@ function Body({ bees, report, from }: { bees: Bee[]; report: Report | null; from
     <>
       <div className="b3-choices">
         <Choice label="Cor das abelhas" options={[["fase", "Fase"], ["antigos", "Anos antigos"], ["novos", "Dias novos"]]} value={look} onChange={setLook} />
-        <Choice label="Mercado" options={[["todos", "Todos"], ["WIN", "Mini índice"], ["WDO", "Mini dólar"], ["XAU", "Ouro"]]} value={shown} onChange={setShown} />
+        <Choice label="Mercado" options={[["todos", "Todos"], ["WIN", "Mini índice"], ["WDO", "Mini dólar"], ["XAU", "Ouro"], ["FX", "Forex"]]} value={shown} onChange={setShown} />
       </div>
       <div className="b3-tree">
         <section className="b3-panel">
@@ -365,7 +365,7 @@ function Told({ bees, id, onPick }: { bees: Bee[]; id: string | null; onPick: (i
     </section>
   );
 }
-const PERIOD: Record<Origin["market"], string> = { WIN: "De jun/2021 a out/2023", WDO: "De mai/2017 a jan/2021", XAU: "" };
+const PERIOD: Record<Origin["market"], string> = { WIN: "De jun/2021 a out/2023", WDO: "De mai/2017 a jan/2021", XAU: "", FX: "" };
 
 function Road({ bees, days, from, report }: { bees: Bee[]; days: number; from: string; report: Report | null }) {
   const gone = bees.filter((b) => b.left).sort((a, b) => a.left!.localeCompare(b.left!));

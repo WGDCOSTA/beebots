@@ -7,7 +7,7 @@ export type PairId = "EURUSD" | "GBPUSD" | "USDJPY" | "AUDUSD" | "USDCAD" | "USD
 interface Pair {
   id: PairId;
   pip: number;
-  /** In pips: the usual spread, by what others published and measured in October and November 2026. */
+  /** In pips: the usual spread, by what others published and measured in October and November 2026 (docs/B3_FOREX.md). */
   spread: Record<AccountKind, number>;
 }
 const pair = (id: PairId, comum: number, baixa: number): Pair => ({ id, pip: id.endsWith("JPY") ? 0.01 : 0.0001, spread: { comum, baixa } });
@@ -18,7 +18,7 @@ export const PAIRS: readonly Pair[] = [
 export const pairOf = (id: PairId): Pair => PAIRS.find((p) => p.id === id)!;
 
 /** Both ends of a trade together, in pips. */
-const SLIPPAGE = 0.2;
+export const SLIPPAGE = 0.2;
 export const costOf = (id: PairId, account: AccountKind): number => pairOf(id).spread[account] + SLIPPAGE;
 
 /** The smallest lot, 0.01, in units of the first currency. */
@@ -48,13 +48,16 @@ export interface Plan {
   eaten: number;
   verdict: "bom" | "atenção" | "caro";
 }
-/** The size that fits `risk`, or null when there is none. */
+/** The size that fits `risk`, or null when there is none. The stop and the cost are in pips, `pip` in reais for 0.01 lot. */
+export function sizeOf(q: { stop: number; cost: number; pip: number; risk: number }): Plan | null {
+  const each = (q.stop + q.cost) * q.pip;
+  const micros = q.stop > 0 && each > 0 ? Math.floor(q.risk / each) : 0;
+  if (!(micros > 0)) return null;
+  const eaten = q.cost / q.stop;
+  return { lots: micros / 100, loss: micros * each, cost: micros * q.cost * q.pip, eaten, verdict: eaten > DEAR ? "caro" : eaten > FAIR ? "atenção" : "bom" };
+}
+/** The same for a pair, at the usual cost of an account. */
 export function planOf(q: { pair: PairId; account: AccountKind; stop: number; risk: number; rates: Rates }): Plan | null {
   const pip = reaisOfPip(q.pair, q.rates);
-  if (pip === null || !(q.stop > 0)) return null;
-  const cost = costOf(q.pair, q.account);
-  const micros = Math.floor(q.risk / ((q.stop + cost) * pip));
-  if (!(micros > 0)) return null;
-  const eaten = cost / q.stop;
-  return { lots: micros / 100, loss: micros * (q.stop + cost) * pip, cost: micros * cost * pip, eaten, verdict: eaten > DEAR ? "caro" : eaten > FAIR ? "atenção" : "bom" };
+  return pip === null ? null : sizeOf({ stop: q.stop, cost: costOf(q.pair, q.account), pip, risk: q.risk });
 }

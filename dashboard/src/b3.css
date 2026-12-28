@@ -1630,7 +1630,7 @@ body:has(.b3),
   color: var(--text);
 }
 .b3-pin i,
-.b3-legend i {
+.b3-legend > span i {
   display: block;
   box-sizing: border-box;
   width: 9px;
@@ -1954,7 +1954,7 @@ body:has(.b3),
 }
 .b3-trio {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
   margin: 24px 0;
 }
@@ -2068,5 +2068,59 @@ body:has(.b3),
   .b3-front,
   .b3-trio {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The forex team: how far a pair is from the signal, to each side of the middle, and the sizes. */
+.b3-stretch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.b3-stretch > i {
+  position: relative;
+  width: 110px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(var(--text-2), var(--text-2)) center / 1px 100% no-repeat, var(--line);
+  overflow: hidden;
+}
+.b3-stretch > i > i {
+  position: absolute;
+  inset-block: 0;
+  background: var(--text-2);
+}
+.b3-stretch .b3-full {
+  background: var(--warning);
+}
+.b3-sizer form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+}
+.b3-sizer label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-sizer :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.14em;
+}
+@media (max-width: 1100px) {
+  .b3-table .b3-row .b3-stretch {
+    flex-wrap: wrap;
+    gap: 2px 8px;
   }
 }
