@@ -72,3 +72,29 @@ export interface Hit {
   /** The last one. */
   price: number;
 }
+
+/** Price, contracts, and orders when the source counts them. */
+export type Level = [price: number, quantity: number, orders: number | null];
+/** The offers waiting on each side, best price first. */
+export interface Book {
+  bids: Level[];
+  asks: Level[];
+}
+/** One order that hit the market: every trade of the same instant, side and broker. */
+export interface Order {
+  ts: number;
+  /** 0: the source does not tell who hit. */
+  side: 1 | -1 | 0;
+  quantity: number;
+  from: number;
+  to: number;
+  trades: number;
+  /** The one that hit, by its B3 code; only ProfitDLL names it. */
+  broker: number | null;
+}
+export interface TapeNews {
+  symbol: string;
+  ts: number;
+  book: Book | null;
+  orders: Order[];
+}

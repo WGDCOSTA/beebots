@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from types import SimpleNamespace
 
 from .fakes import MINUTE, STOCKS, Clock, FakeEngine, FakeSource, install_fake_mt5, symbol_info
 from .util import ms
@@ -174,6 +175,40 @@ class Mt5SourceTest(unittest.TestCase):
             self.source.aggression_from("WING27", A, A + 20_000)
         mt5.ticks = []
         self.assertEqual(self.source.aggression_from("WING27", A, A + 20_000), [])
+
+    def test_reads_the_book_best_first(self):
+        level = lambda kind, price, q: SimpleNamespace(type=kind, price=price, volume=int(q), volume_dbl=float(q))  # noqa: E731
+        mt5.levels = (level(1, 168010.0, 7), level(1, 168005.0, 4), level(3, 0.0, 9), level(2, 168000.0, 5), level(2, 167995.0, 0), level(2, 167990.0, 6))
+        self.assertEqual(self.source.book("WING27"), {"bids": [[168000.0, 5.0, None], [167990.0, 6.0, None]], "asks": [[168005.0, 4.0, None], [168010.0, 7.0, None]]})
+        self.source.book("WING27")
+        self.assertEqual(mt5.asked.count(("book", "WING27")), 1)
+        mt5.levels = ()
+        self.assertIsNone(self.source.book("WING27"), "an empty book is no book")
+
+    def test_a_refused_book_says_so_and_is_asked_again(self):
+        mt5.book_ok = False
+        with self.assertRaisesRegex(RuntimeError, "book"):
+            self.source.book("WING27")
+        mt5.book_ok, mt5.levels = True, None
+        with self.assertRaisesRegex(RuntimeError, "book"):
+            self.source.book("WING27")
+
+    def test_the_tape_joins_the_trades_of_one_order_and_never_repeats(self):
+        now = [A + 5000]
+        source = Mt5Source(running=lambda: True, now_ms=lambda: now[0])
+        buy, sell = 32 | 24, 64 | 24
+        mt5.ticks = [tick(1, buy, 5), tick(1, buy, 2, 168005.0), tick(1, sell, 1), tick(2, 6, 50), tick(4, sell, 3)]
+        got = source.tape("WING27")
+        self.assertEqual(got[0], {"ts": A + 1000, "side": 1, "quantity": 7.0, "from": 168000.0, "to": 168005.0, "trades": 2, "broker": None})
+        self.assertEqual([(o["side"], o["quantity"]) for o in got[1:]], [(-1, 1.0), (-1, 3.0)])
+        self.assertEqual(source.tape("WING27"), [])
+        mt5.ticks = [*mt5.ticks, tick(4, sell, 8), tick(4.5, buy, 1)]  # one more of the very same instant arrived later
+        self.assertEqual([o["quantity"] for o in source.tape("WING27")], [8.0, 1.0])
+
+    def test_the_tape_opens_with_what_just_happened_only(self):
+        source = Mt5Source(running=lambda: True, now_ms=lambda: A + 30_000)
+        mt5.ticks = [tick(1, 32 | 24, 5), tick(28, 32 | 24, 2)]
+        self.assertEqual([o["quantity"] for o in source.tape("WING27")], [2.0], "a reader opened again must not repeat a minute")
 
     def test_status(self):
         self.assertEqual(self.source.status(), "ok")

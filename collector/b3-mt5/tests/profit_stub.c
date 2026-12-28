@@ -12,7 +12,7 @@ typedef void (*TradeCb)(Asset, size_t, uint32_t);
 typedef void (*ProgressCb)(AssetOld, int32_t);
 typedef void (*DailyCb)(AssetOld, const wchar_t *, double, double, double, double, double, double, double, double, double, double, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t);
 static StateCb state; static TradeCb trade, hist; static ProgressCb progress; static DailyCb daily;
-static const Trade T = {0, {2026, 12, 1, 28, 12, 34, 56, 789}, 77, 160005.0, 3, 9.5, 1, 2, 2};
+static const Trade T = {0, {2026, 12, 1, 28, 12, 34, 56, 789}, 77, 160005.0, 3, 9.5, 85, 8, 2};
 int32_t DLLInitializeMarketLogin(const wchar_t *k, const wchar_t *u, const wchar_t *p, StateCb s, void *a, DailyCb d, void *b, void *c, void *e, ProgressCb pr, void *f) {
   if (wcscmp(k, L"chave") || wcscmp(u, L"usuário") || wcscmp(p, L"segredo") || a || b || c || e || f) return -1;
   state = s; daily = d; progress = pr; state(0, 0); state(2, 4); state(3, 0); return 0;
@@ -34,5 +34,9 @@ int32_t GetHistoryTrades(const wchar_t *t, const wchar_t *e, const wchar_t *from
 }
 int32_t GetPriceGroup(const Asset *a, uint8_t side, int32_t pos, Group *g) {
   if (side == 1) return -1;
+  if (!wcscmp(a->ticker, L"WDOF27")) {
+    if (pos > 2) return -1;
+    g->price = 5500 - pos * 0.5; g->count = pos + 1; g->qty = 5; g->flags = 0; return 0;
+  }
   g->price = 160000; g->count = 1; g->qty = 5; g->flags = 1; return pos;
 }

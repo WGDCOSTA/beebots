@@ -29,13 +29,17 @@ class ProfitDllTest(unittest.TestCase):
             got.clear()
             self.assertEqual(dll.subscribe("WING27", "F"), 0)
             local = ms("2026-12-28T12:34:56Z") + 789
-            self.assertEqual(got, [("daily", "WING27", "28/12/2026 12:34:56.000", 170000.0, 150000.0), ("trade", "WING27", local, 160005.0, 3, 77, 2, True)])
+            self.assertEqual(got, [("daily", "WING27", "28/12/2026 12:34:56.000", 170000.0, 150000.0), ("trade", "WING27", local, 160005.0, 3, 77, 2, True, 85, 8)])
             got.clear()
             self.assertEqual(dll.request_history("WING27", "F", "28/12/2026 09:00:00", "28/12/2026 10:00:00"), 0)
             self.assertEqual(got, [("history", "WING27", local, 160005.0, 3, 77, 2, False, True), ("progress", "WING27", 100)])
             self.assertNotEqual(dll.request_history("WING27", "F", "01/01/2026 09:00:00", "x"), 0)
             self.assertEqual(dll.top("WING27", "F", 0), (160000.0, True))
             self.assertIsNone(dll.top("WING27", "F", 1))
+            self.assertEqual(dll.levels("WDOF27", "F", 0, 10), [(5500.0, 5, 1), (5499.5, 5, 2), (5499.0, 5, 3)])
+            self.assertEqual(len(dll.levels("WDOF27", "F", 0, 2)), 2)
+            self.assertEqual(dll.levels("WDOF27", "F", 1, 10), [])
+            self.assertIsNone(dll.levels("WING27", "F", 0, 10), "the theoretical price of an auction is no book")
             dll.close()
 
     def test_declares_only_market_data_functions(self):

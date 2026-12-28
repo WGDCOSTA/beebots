@@ -178,4 +178,39 @@ describe("Ingest", () => {
       expect(store.hits("WING27", 0, NOW)).toEqual([]);
     });
   });
+
+  describe("tape", () => {
+    const book = { bids: [[160000, 12, 3], [159995, 4, null]], asks: [[160005, 8, 2]] };
+    const order = (x: object = {}) => ({ ts: NOW - 500, side: 1, quantity: 7, from: 160000, to: 160005, trades: 2, broker: 3, ...x });
+    const tape = (x: object = {}) => env("tape", { symbol: "WING27", ts: NOW, book, orders: [order()], ...x });
+    it("hands over the book and the orders, and stores neither", () => {
+      expect(ing.accept(tape())).toMatchObject({ rejected: 0, tape: { symbol: "WING27", ts: NOW, book, orders: [order()] } });
+      expect(store.hits("WING27", 0, NOW + 1)).toEqual([]);
+      expect(ing.accept(quote()).tape).toBeNull();
+    });
+    it.each([
+      ["bad_price", { from: 160001 }],
+      ["bad_price", { to: 0 }],
+      ["out_of_limits", { to: 175000 }],
+      ["future", { ts: NOW + 60_000 }],
+    ])("leaves out an order with %s %o and keeps the others", (reason, x) => {
+      const r = ing.accept(tape({ orders: [order(x), order()] }));
+      expect([r.rejected, r.tape!.orders]).toEqual([1, [order()]]);
+      expect(store.rejects(0)).toEqual([{ kind: "tape", reason, n: 1 }]);
+    });
+    it("logs the same fault once a minute", () => {
+      ing.accept(tape({ orders: [order({ to: 1 }), order({ to: 1 })] }));
+      expect(store.rejects(0)).toEqual([{ kind: "tape", reason: "bad_price", n: 1 }]);
+    });
+    it("a book with a wrong price is no book, but a crossed one is an auction", () => {
+      expect(ing.accept(tape({ book: { ...book, asks: [[160003, 1, 1]] } })).tape).toMatchObject({ book: null, orders: [order()] });
+      expect(ing.accept(tape({ book: { ...book, asks: [[159000, 1, 1]] } })).tape!.book!.asks).toEqual([[159000, 1, 1]]);
+      expect(ing.accept(tape({ book: null }))).toMatchObject({ rejected: 0, tape: { book: null } });
+    });
+    it("refuses a stock, an unknown contract and a message out of shape", () => {
+      expect(ing.accept(tape({ symbol: "WDOF27" }))).toMatchObject({ rejected: 1, tape: null });
+      expect(ing.accept(tape({ ts: NOW + 60_000 }))).toMatchObject({ rejected: 1, tape: null });
+      expect(() => ing.accept(tape({ orders: [order({ side: 2 })] }))).toThrow();
+    });
+  });
 });

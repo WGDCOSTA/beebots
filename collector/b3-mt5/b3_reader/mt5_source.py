@@ -2,18 +2,22 @@
 never logs in: the owner signs in inside MT5. tests/test_readonly.py fails if any of that changes."""
 
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import date, datetime, timezone
 
 import MetaTrader5 as mt5
 
 from .aggression import Steps
 from .bars import closed_bars
+from .client import pc_now_ms
 from .clock import DEFAULT_TZ, server_to_utc_ms, utc_ms_to_server_s
 from .contracts import FUTURES, STOCKS, Candidate, is_contract, spec_of
+from .tape import Tape, ladder
 
 CONNECT_TIMEOUT_MS = 3000
 NEAREST = 3
+TAPE_START_MS = 5000
+TAPE_BACK_MS = 60_000  # after a pause the tape starts again from here; the sums by ten seconds have no hole
 # Bits of a tick, as MetaQuotes documents them. Only a trade changes the last price or the volume.
 CHANGED_LAST, CHANGED_VOLUME, BUY, SELL = 8, 16, 32, 64
 
@@ -37,7 +41,10 @@ def terminal_running() -> bool:
 
 
 class Mt5Source:
-    def __init__(self, tz: str = DEFAULT_TZ, path: str | None = None, running: Callable[[], bool] = terminal_running) -> None:
+    def __init__(self, tz: str = DEFAULT_TZ, path: str | None = None, running: Callable[[], bool] = terminal_running, now_ms: Callable[[], int] = pc_now_ms) -> None:
+        self._now = now_ms
+        self._books: set[str] = set()
+        self._told: dict[str, tuple[int, int]] = {}  # instant of the last trade of the tape, and how many it had
         self._running = running
         self._tz = tz
         self._path = [path] if path else []
@@ -52,6 +59,7 @@ class Mt5Source:
             if self._up:
                 mt5.shutdown()
             self._up = False
+            self._books.clear()
             return "not_running"
         return "ok" if info.connected else "not_connected"
 
@@ -127,18 +135,49 @@ class Mt5Source:
         return closed_bars(rates, to_utc_ms, self._tz)
 
     def aggression_from(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> list[dict]:
+        out = Steps()
+        for number, (ts, side, quantity, price) in enumerate(self._trades(symbol, from_utc_ms, to_utc_ms)):
+            out.add(ts, price, quantity, number, side)
+        return out.between(from_utc_ms, to_utc_ms)
+
+    def tape(self, symbol: str) -> list[dict]:
+        """The orders since the last call. MT5 names no broker."""
+        now = self._now()
+        told = self._told.setdefault(symbol, (now - TAPE_START_MS, 0))
+        last, count = told[0], 0
+        out = Tape()
+        for ts, side, quantity, price in self._trades(symbol, max(last, now - TAPE_BACK_MS), now + TAPE_BACK_MS):
+            last, count = ts, count + 1 if ts == last else 1
+            # A trade of the very same instant can arrive after the last look.
+            if quantity > 0 and (ts > told[0] or count > told[1]):
+                out.add(ts, side, quantity, price)
+        if count:
+            self._told[symbol] = (last, count)
+        return out.take()
+
+    def book(self, symbol: str) -> dict | None:
+        if symbol not in self._books:
+            if not mt5.market_book_add(symbol):
+                raise RuntimeError("o MT5 não abriu o book deste contrato")
+            self._books.add(symbol)
+        rows = mt5.market_book_get(symbol)
+        if rows is None:
+            self._books.discard(symbol)
+            raise RuntimeError("o MT5 não entregou o book")
+        # Orders at market (the other two types) have no price to show.
+        side = lambda kind, high: ladder(((float(r.price), float(r.volume_dbl), None) for r in rows if r.type == kind), high)  # noqa: E731
+        bids, asks = side(mt5.BOOK_TYPE_BUY, True), side(mt5.BOOK_TYPE_SELL, False)
+        return {"bids": bids, "asks": asks} if bids or asks else None
+
+    def _trades(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> Iterator[tuple[int, int, float, float]]:
         ticks = mt5.copy_ticks_range(symbol, utc_ms_to_server_s(from_utc_ms, self._tz), utc_ms_to_server_s(to_utc_ms, self._tz), mt5.COPY_TICKS_ALL)
         if ticks is None:
             raise RuntimeError("o MT5 não entregou os negócios")
-        out = Steps()
-        for number, t in enumerate(ticks):
+        for t in ticks:
             flags = int(t["flags"])
             ts = server_to_utc_ms(t["time_msc"], self._tz)
-            if not flags & (CHANGED_LAST | CHANGED_VOLUME | BUY | SELL) or t["last"] <= 0 or not from_utc_ms <= ts < to_utc_ms:
-                continue
-            side = bool(flags & BUY) - bool(flags & SELL)
-            out.add(ts, float(t["last"]), float(t["volume_real"]), number, side)
-        return out.between(from_utc_ms, to_utc_ms)
+            if flags & (CHANGED_LAST | CHANGED_VOLUME | BUY | SELL) and t["last"] > 0 and from_utc_ms <= ts < to_utc_ms:
+                yield ts, bool(flags & BUY) - bool(flags & SELL), float(t["volume_real"]), float(t["last"])
 
     def history_symbols(self) -> list[str]:
         out = []

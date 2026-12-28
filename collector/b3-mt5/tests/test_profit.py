@@ -25,6 +25,7 @@ class FakeDll:
         self.auto = True
         self.code = 0
         self.book = {0: (99.0, False), 1: (101.0, False)}
+        self.depth = {0: [(99.0, 5, 2), (98.0, 7, 3)], 1: [(101.0, 4, 1)]}
         self.volume = lambda ticker, ts: 1
         self.step = 1000
 
@@ -41,6 +42,9 @@ class FakeDll:
 
     def top(self, ticker, exchange, side):
         return self.book.get(side)
+
+    def levels(self, ticker, exchange, side, most):
+        return None if self.book.get(side, (0, True))[1] else self.depth[side][:most]
 
     def request_history(self, ticker, exchange, start, end):
         self.requests.append((ticker, exchange, start, end))
@@ -252,6 +256,35 @@ class AggressionTest(unittest.TestCase):
         self.assertEqual([s["ts"] for s in got], list(range(start, end, 10_000)))
         self.assertEqual({k: got[-1][k] for k in ("buy", "sell", "other", "price")}, {"buy": 10.0, "sell": 20.0, "other": 10.0, "price": 100.0})
         self.assertEqual(got[0]["sell"], 0.0)  # the stand-in's history has only buys
+
+
+class TapeTest(unittest.TestCase):
+    def setUp(self):
+        self.clock = Clock(NOON)
+        self.dll = FakeDll(self.clock)
+        self.source = ProfitSource(self.dll, self.clock, self.clock.sleep)
+        self.source.connect("k", "u", "s")
+
+    def trade(self, price, quantity, kind, buyer, seller, ms_ago=200):
+        self.dll.on.trade("WING27", self.clock.now - BRT - ms_ago, price, quantity, 1, kind, False, buyer, seller)
+
+    def test_names_the_broker_that_hit(self):
+        self.assertEqual(self.source.tape("WING27"), [])
+        self.trade(100.0, 2, 2, 3, 8)
+        self.trade(105.0, 1, 2, 3, 85)
+        self.trade(105.0, 1, 2, 85, 8)
+        self.trade(100.0, 4, 3, 3, 8)
+        self.trade(100.0, 9, 13, 3, 3)
+        self.trade(100.0, 1, 2, 0, 0, 100)
+        got = self.source.tape("WING27")
+        self.assertEqual([(o["side"], o["quantity"], o["from"], o["to"], o["trades"], o["broker"]) for o in got], [
+            (1, 3, 100.0, 105.0, 2, 3), (1, 1, 105.0, 105.0, 1, 85), (-1, 4, 100.0, 100.0, 1, 8), (0, 9, 100.0, 100.0, 1, None), (1, 1, 100.0, 100.0, 1, None)])
+        self.assertEqual(self.source.tape("WING27"), [])
+
+    def test_the_book_and_the_auction(self):
+        self.assertEqual(self.source.book("WING27"), {"bids": [[99.0, 5, 2], [98.0, 7, 3]], "asks": [[101.0, 4, 1]]})
+        self.dll.book = {0: (100.0, True), 1: (100.0, True)}
+        self.assertIsNone(self.source.book("WING27"))
 
 
 class HistoryTest(unittest.TestCase):

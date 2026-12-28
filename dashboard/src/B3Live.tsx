@@ -99,7 +99,7 @@ function badge(x: SignalView, now: number): string {
   return x.late ? `ATRASADO · das ${clock.format(x.signalAt)}, só para registro` : `PASSOU · não entre mais · em operação desde ${clock.format(x.signalAt)}`;
 }
 
-function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: number; gray: string | null; record: Past["rules"][number] | undefined }) {
+export function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: number; gray: string | null; record: Past["rules"][number] | undefined }) {
   const a = r.asset;
   if (gray)
     return (
@@ -155,7 +155,7 @@ function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: nu
   );
 }
 
-function state(r: RuleView, gray: string | null): string {
+export function state(r: RuleView, gray: string | null): string {
   const x = r.signal;
   if (!x) return r.waiting;
   const at = clock.format(x.signalAt);

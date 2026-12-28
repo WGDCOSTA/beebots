@@ -7,8 +7,8 @@ import type { Listener, Raw } from "./trades.js";
 
 export const STEP_MS = 10_000;
 /** Contracts from which one order counts as big. */
-const BIG: Record<Asset, number> = { WIN: 100, WDO: 20 };
-const SWEEP_TICKS = 6;
+export const BIG: Record<Asset, number> = { WIN: 100, WDO: 20 };
+export const SWEEP_TICKS = 6;
 
 /** One broker in one step, in contracts. Hit: took the price that waited on the other side. Rest: was the one waiting. */
 export interface Step {

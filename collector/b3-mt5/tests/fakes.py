@@ -67,6 +67,16 @@ class FakeSource:
         self.asked.append((symbol, start, end))
         return [{"ts": t, "buy": 3.0, "sell": 2.0, "other": 0.0, "price": 10.0} for t in range(start, end, 10_000)]
 
+    def book(self, symbol):
+        if symbol in self.broken:
+            raise RuntimeError(f"{symbol} is broken")
+        return {"bids": [[1.0, 5, 2]], "asks": [[2.0, 4, None]]}
+
+    def tape(self, symbol):
+        if symbol in self.broken:
+            raise RuntimeError(f"{symbol} is broken")
+        return [{"ts": self.clock.now - self.late_ms, "side": 1, "quantity": 3, "from": 1.0, "to": 2.0, "trades": 2, "broker": None}]
+
     def history_symbols(self):
         return ["WINZ26", "WIN$N", *STOCKS]
 
@@ -116,6 +126,10 @@ def install_fake_mt5() -> types.ModuleType:
     m.infos, m.daily, m.asked = {}, {}, []
     m.up, m.connected, m.tick, m.minutes, m.ticks = True, True, None, None, None
     m.COPY_TICKS_ALL = -1
+    m.BOOK_TYPE_SELL, m.BOOK_TYPE_BUY, m.BOOK_TYPE_SELL_MARKET, m.BOOK_TYPE_BUY_MARKET = 1, 2, 3, 4
+    m.levels, m.book_ok = (), True
+    m.market_book_add = lambda s: m.asked.append(("book", s)) or m.book_ok
+    m.market_book_get = lambda s: m.levels
     m.initialize = lambda *a, **k: m.asked.append(("initialize", a, k)) or m.up
     m.shutdown = lambda: None
     m.terminal_info = lambda: SimpleNamespace(connected=m.connected) if m.up else None

@@ -3,6 +3,7 @@
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,12 @@ class Source(FakeSource):
 
     def bars_from(self, symbol, start, end):
         return [{"ts": b["ts"], "o": 10.0, "h": 11.0, "l": 9.0, "c": 10.5, "vol": 5.0, "trades": 2} for b in super().bars_from(symbol, start, end)]
+
+    def book(self, symbol):
+        return {"bids": [[10.0, 5, 2]], "asks": [[15.0, 4, None]]}
+
+    def tape(self, symbol):
+        return [{**super().tape(symbol)[0], "from": 10.0, "to": 15.0}]
 
 
 def main() -> int:
@@ -78,10 +85,12 @@ def main() -> int:
         finally:
             os.killpg(proc.pid, signal.SIGTERM)
             proc.wait()
+        refused = sqlite3.connect(Path(folder, "b3.sqlite")).execute("SELECT reason FROM rejects WHERE kind = 'tape'").fetchall()
     ok = (
         sorted(before["lastBar"]) == sorted(symbols)
         and all(after["lastBar"][s] > before["lastBar"][s] for s in symbols)
         and after["active"] == before["active"] == {"WIN": "WING27", "WDO": "WDOF27"}
+        and not refused
         and not any("recusou" in x or "inesperada" in x for x in logs)
     )
     print("\n".join(logs))

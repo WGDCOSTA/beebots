@@ -60,10 +60,36 @@ export interface PressureView {
   moves: Array<{ kind: string; name: string; bet: "a favor" | "contra"; at: number; side: 1 | -1; price: number; after: Record<After, number | null> }>;
   coverage: number | null;
 }
+/** Price, contracts, and orders when the source counts them. */
+export type Level = [price: number, quantity: number, orders: number | null];
+export interface OrderView {
+  id: number;
+  ts: number;
+  side: 1 | -1 | 0;
+  quantity: number;
+  from: number;
+  to: number;
+  trades: number;
+  broker: string | null;
+}
+export interface TapeView {
+  gray: string | null;
+  /** Best price first; `buy`: share of the contracts waiting near the price. */
+  book: { bids: Level[]; asks: Level[]; spread: number; buy: number } | null;
+  auction: boolean;
+  note: string | null;
+  orders: OrderView[];
+  big: OrderView[];
+  bigFrom: number;
+  pace: { minute: number; usual: number | null };
+  readings: Array<{ id: string; name: string; text: string; side: 1 | -1 | 0 }>;
+  brokers: { since: number; rows: Array<{ code: number; name: string; buy: number; sell: number }> } | null;
+}
 export interface StatsView {
   asset: Asset;
   outlook: OutlookView | null;
   pressure: PressureView;
+  tape: TapeView;
 }
 
 export interface NightTradeView {

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { b3Date } from "./calendar.js";
 import type { B3Store } from "./store.js";
-import { ASSETS, assetOf, inAuction, rootOf, ROOTS, type Bar, type Hit, type Quote, type Root } from "./types.js";
+import { ASSETS, assetOf, inAuction, rootOf, ROOTS, type Bar, type Hit, type Quote, type Root, type TapeNews } from "./types.js";
 
 const FUTURE_SLACK_MS = 5000;
 /** The most a PC clock may be off before the page stops trusting it; up to then its quotes must still get through. */
@@ -32,6 +32,17 @@ const QuoteMsg = z.object({ symbol, ts, bid: num, ask: num, last: num, volume: n
 const BarMsg = z.object({ ts, o: num, h: num, l: num, c: num, vol: num, trades: num });
 const contracts = num.nonnegative();
 const HitMsg = z.object({ ts, buy: contracts, sell: contracts, other: contracts, price: num });
+const LevelMsg = z.tuple([num, contracts, contracts.nullable()]);
+const BookMsg = z.object({ bids: z.array(LevelMsg).max(50), asks: z.array(LevelMsg).max(50) });
+const OrderMsg = z.object({
+  ts,
+  side: z.union([z.literal(1), z.literal(-1), z.literal(0)]),
+  quantity: num.positive(),
+  from: num,
+  to: num,
+  trades: z.number().int().positive(),
+  broker: z.number().int().positive().nullable(),
+});
 /** `mt5` is the state of whatever source the reader uses; the name dates from the first one. */
 const StatusMsg = z.object({ mt5: z.enum(["ok", "not_running", "not_connected"]), clockSkewMs: num.nullable(), version: z.string().max(40), source: z.enum(["mt5", "profit"]).optional() });
 
@@ -47,6 +58,7 @@ export const Message = z.discriminatedUnion("type", [
   z.object({ ...envelope, type: z.literal("quotes"), data: z.array(QuoteMsg).max(50) }),
   z.object({ ...envelope, type: z.literal("bars_m1"), data: z.object({ symbol, bars: z.array(BarMsg).max(5000) }) }),
   z.object({ ...envelope, type: z.literal("aggression"), data: z.object({ symbol, steps: z.array(HitMsg).max(5000) }) }),
+  z.object({ ...envelope, type: z.literal("tape"), data: z.object({ symbol, ts, book: BookMsg.nullable(), orders: z.array(OrderMsg).max(2000) }) }),
   z.object({ ...envelope, type: z.literal("status"), data: StatusMsg }),
 ]);
 export type Message = z.infer<typeof Message>;
@@ -56,6 +68,8 @@ export interface Accepted {
   duplicate: boolean;
   quotes: Quote[];
   status: ReaderStatus | null;
+  /** The book and the orders of one contract: shown, never stored. */
+  tape: TapeNews | null;
   rejected: number;
 }
 
@@ -79,7 +93,7 @@ export class Ingest {
   /** Throws ZodError on a malformed message. Data and sequence number are saved together or not at all. */
   accept(raw: unknown): Accepted {
     const m = Message.parse(raw);
-    const out: Accepted = { duplicate: false, quotes: [], status: null, rejected: 0 };
+    const out: Accepted = { duplicate: false, quotes: [], status: null, tape: null, rejected: 0 };
     if (m.seq <= this.store.lastSeq(m.reader)) return { ...out, duplicate: true };
     const now = this.now();
     const reject = (kind: string, sym: string, reason: string) => {
@@ -91,7 +105,7 @@ export class Ingest {
       else if (m.type === "quotes") {
         for (const q of m.data) {
           const why = this.badQuote(q, now);
-          if (why) this.rejectQuote(out, q.symbol, why, now);
+          if (why) this.rejectOnce(out, "quote", q.symbol, why, now);
           else out.quotes.push(q);
         }
       } else if (m.type === "bars_m1") {
@@ -110,7 +124,8 @@ export class Ingest {
           else good.push(h);
         }
         this.store.addHits(m.data.symbol, good);
-      } else out.status = m.data;
+      } else if (m.type === "tape") out.tape = this.tape(m.data, out, now);
+      else out.status = m.data;
       this.store.setSeq(m.reader, m.seq);
     });
     return out;
@@ -133,14 +148,14 @@ export class Ingest {
     return { active, lastBar, lastHit };
   }
 
-  /** The reader resends the last quote every second, so a bad one is logged at most once a minute. */
-  private rejectQuote(out: Accepted, sym: string, reason: string, now: number) {
+  /** What comes every second, if bad, is logged at most once a minute. */
+  private rejectOnce(out: Accepted, kind: string, sym: string, reason: string, now: number) {
     out.rejected++;
-    const key = `${sym} ${reason}`;
+    const key = `${kind} ${sym} ${reason}`;
     const at = this.loggedAt.get(key);
     if (at !== undefined && now >= at && now - at < REJECT_LOG_EVERY_MS) return;
     this.loggedAt.set(key, now);
-    this.store.reject({ ts: now, kind: "quote", symbol: sym, reason });
+    this.store.reject({ ts: now, kind, symbol: sym, reason });
   }
 
   private instruments(m: Extract<Message, { type: "instruments" }>, now: number, reject: (kind: string, sym: string, reason: string) => void) {
@@ -171,6 +186,26 @@ export class Ingest {
     if (q.ts > now + MAX_SKEW_MS) return "future";
     if (q.last === 0) return null;
     return this.outside(i, q.last, q.last) ? "out_of_limits" : null;
+  }
+
+  private tape(t: TapeNews, out: Accepted, now: number): TapeNews | null {
+    const i = this.store.instrument(t.symbol);
+    const reject = (reason: string) => this.rejectOnce(out, "tape", t.symbol, reason, now);
+    if (!i || i.kind === "stock" || t.ts > now + MAX_SKEW_MS) {
+      reject(i && i.kind !== "stock" ? "future" : "unknown_symbol");
+      return null;
+    }
+    const badPrice = (p: number) => (p <= 0 || !same(p / i.tickSize, Math.round(p / i.tickSize)) ? "bad_price" : this.outside(i, p, p) ? "out_of_limits" : null);
+    const fault = (o: TapeNews["orders"][number]) => (o.ts > now + MAX_SKEW_MS ? "future" : (badPrice(o.from) ?? badPrice(o.to)));
+    const orders = t.orders.filter((o) => {
+      const why = fault(o);
+      if (why) reject(why);
+      return !why;
+    });
+    // One wrong price and the whole ladder is in doubt. A crossed one is only an auction.
+    const wrong = [...(t.book?.bids ?? []), ...(t.book?.asks ?? [])].map(([p]) => badPrice(p)).find((why) => why);
+    if (wrong) reject(wrong);
+    return { ...t, book: wrong ? null : t.book, orders };
   }
 
   private badHit(sym: string, h: Hit, now: number): string | null {

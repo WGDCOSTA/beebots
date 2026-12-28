@@ -133,6 +133,8 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
   );
 }
 
+export const signed = (x: number, d: number) => (Number(x.toFixed(d)) === 0 ? number(0, d) : `${x < 0 ? "−" : "+"}${number(Math.abs(x), d)}`);
+export const digits = (a: Asset) => (a === "WIN" ? 0 : 1);
 export const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 export const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
 /** A share of cases: 100% only when it was all of them. */

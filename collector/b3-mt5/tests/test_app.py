@@ -70,6 +70,27 @@ class ReaderTest(unittest.TestCase):
         self.run_for(10)
         self.assertEqual(self.engine.hits, {})
 
+    def test_sends_the_book_and_the_tape_of_the_futures_every_second(self):
+        self.run_for(3)
+        got = self.engine.of("tape")
+        self.assertEqual([d["symbol"] for d in got[-2:]], ["WING27", "WDOF27"])
+        self.assertEqual((got[-1]["ts"], got[-1]["book"], len(got[-1]["orders"])), (self.clock.now - 1000, {"bids": [[1.0, 5, 2]], "asks": [[2.0, 4, None]]}, 1))
+
+    def test_a_source_without_a_book_still_sends_the_tape(self):
+        def no_book(symbol):
+            raise RuntimeError("sem book")
+        self.source.book = no_book
+        self.run_for(3)
+        self.assertIsNone(self.engine.of("tape")[-1]["book"])
+        self.assertEqual(len(self.engine.of("quotes")), 3)
+        self.assertEqual(sum("sem book" in x for x in self.logs), 2, "said once for each contract")
+
+    def test_a_flood_of_orders_keeps_the_newest(self):
+        self.source.tape = lambda s: [{"ts": i} for i in range(5000)]
+        self.run_for(1)
+        orders = self.engine.of("tape")[0]["orders"]
+        self.assertEqual((len(orders), orders[-1]["ts"]), (2000, 4999))
+
     def test_restart_keeps_todays_contract(self):
         self.engine.active = {"WIN": "WING27"}
         self.source.volume = {"WING27": 5, "WINJ27": 100, "WDOF27": 1}

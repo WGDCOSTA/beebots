@@ -24,6 +24,7 @@ export interface BrokersView {
 }
 
 const NAMES: Record<number, string> = { 3: "XP", 8: "UBS", 39: "Ágora", 85: "BTG", 88: "CM Capital", 120: "Genial", 1618: "Ideal", 4090: "Toro" };
+export const brokerName = (code: number) => NAMES[code] ?? `Corretora ${code}`;
 const SESSIONS = 20;
 const SHOWN = 12;
 
@@ -65,7 +66,7 @@ export class Brokers {
       .filter(([, s]) => s.hit > 0)
       .sort((a, b) => b[1].hit - a[1].hit)
       .slice(0, SHOWN)
-      .map(([code, s]) => ({ code, name: NAMES[code] ?? `Corretora ${code}`, share: s.hit / hit, perOrder: s.hit / s.orders, big: s.big / s.hit, net: days[0]!.sums.get(code)?.net ?? 0 }));
+      .map(([code, s]) => ({ code, name: brokerName(code), share: s.hit / hit, perOrder: s.hit / s.orders, big: s.big / s.hit, net: days[0]!.sums.get(code)?.net ?? 0 }));
     return { sessions: days.length, last: days[0]!.date, rows };
   }
 

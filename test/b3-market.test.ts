@@ -14,8 +14,8 @@ describe("B3Market", () => {
   let mk: B3Market;
 
   const quote = (symbol: string, ts: number, x: Partial<Quote> = {}, received = ts) =>
-    mk.apply({ duplicate: false, rejected: 0, status: null, quotes: [{ symbol, ts, bid: 100, ask: 101, last: 100, volume: 1, ...x }] }, received);
-  const status = (x: Partial<ReaderStatus> = {}, received = now) => mk.apply({ duplicate: false, rejected: 0, quotes: [], status: { ...OK, ...x } }, received);
+    mk.apply({ duplicate: false, tape: null, rejected: 0, status: null, quotes: [{ symbol, ts, bid: 100, ask: 101, last: 100, volume: 1, ...x }] }, received);
+  const status = (x: Partial<ReaderStatus> = {}, received = now) => mk.apply({ duplicate: false, tape: null, rejected: 0, quotes: [], status: { ...OK, ...x } }, received);
   const asset = (root: Root) => mk.snapshot().assets.find((a) => a.root === root)!;
 
   beforeEach(() => {
@@ -136,7 +136,7 @@ describe("B3Market", () => {
   });
 
   it("does not take a history download for the live reader", () => {
-    mk.apply({ duplicate: false, rejected: 0, quotes: [], status: null }, now);
+    mk.apply({ duplicate: false, tape: null, rejected: 0, quotes: [], status: null }, now);
     expect(mk.snapshot().reader.connected).toBe(false);
   });
 

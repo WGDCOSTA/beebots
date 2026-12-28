@@ -10,6 +10,7 @@ from .bars import MINUTE_MS, SETTLE_MS
 from .client import EngineDown
 from .clock import DEFAULT_TZ, SkewMeter
 from .contracts import FUTURES, STOCKS, pick_active
+from .tape import MOST_ORDERS
 
 DAY_MS = 86_400_000
 STATUS_EVERY_MS = 2000
@@ -75,6 +76,7 @@ class Reader:
         for root in FUTURES:
             if root in self._symbols:
                 self._send_aggression(self._symbols[root], day, now)
+                self._send_tape(self._symbols[root], now)
 
     def _in_order(self) -> list[str]:
         return [self._symbols[r] for r in (*FUTURES, *STOCKS) if r in self._symbols]
@@ -180,6 +182,14 @@ class Reader:
         if steps:
             self._client.send("aggression", {"symbol": symbol, "steps": steps})
         self._hit_to[symbol] = end
+
+    def _send_tape(self, symbol: str, now: int) -> None:
+        """The book as it is and the orders since the last look. Seen live or never: nothing here is asked for again."""
+        book = self._guard(f"{symbol} book", lambda: self._source.book(symbol))
+        orders = self._guard(f"{symbol} negócios", lambda: self._source.tape(symbol))
+        if book is None and orders is None:
+            return
+        self._client.send("tape", {"symbol": symbol, "ts": now, "book": book, "orders": (orders or [])[-MOST_ORDERS:]})
 
     def _guard(self, what: str, fn):
         """One bad symbol must not stop the others."""

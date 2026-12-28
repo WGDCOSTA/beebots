@@ -95,25 +95,40 @@ Leia sempre a segunda linha, **Daqui até o fim do pregão**. Às 12h, com o min
 
 O S&P 500 quase não muda essa conta: com ele a favor, o mini índice fechou do mesmo lado em 85% das vezes; com ele contra, em 83%. O preço daqui já contém o que houve lá fora.
 
-Em **Estatísticas** (`#/b3/estatisticas`), para cada um dos dois:
+Em **Estatísticas** (`#/b3/estatisticas`) há duas visões para cada um dos dois. Com o leitor ligado, a página abre em **Ao vivo**; sem ele, em **Probabilidades**.
 
-| Parte | O que mostra |
+| Ao vivo | O que mostra |
 |---|---|
-| Quem está agredindo agora | Compra e venda agressoras nos últimos 5 minutos, no dia e a cada 15 minutos, e as reações vistas hoje |
-| O que o preço fez depois de cada agressão | Em quantos por cento das vezes o preço foi para o lado esperado em 1, 5, 15 e 30 minutos |
-| O dia fecha do lado em que já está? | A tabela completa da direção provável |
+| O que está chegando | Cotação, agressão, book, fita e corretoras: ● chegando, ○ esperando |
+| Preço e saldo dos agressores | Os dois minuto a minuto, na mesma linha do tempo |
+| Saldo a cada 15 minutos | Compra menos venda agressoras em cada bloco |
+| Contratos por preço | Quanto foi comprado e vendido agredindo em cada faixa de preço |
+| Book de ofertas | Os 10 melhores preços de cada lado |
+| Fita | As últimas 40 ordens agressoras, com pausa e filtro de lotes grandes (100 no mini índice, 20 no mini dólar) |
+| Leituras do book e da fita | Fila mais cheia de um lado, lote muito acima dos outros, ritmo acelerado, lotes grandes de um lado só, varrida |
+| Sinais das regras | As regras candidatas do ativo, com entrada, stop e alvo quando há sinal |
+| Corretoras agredindo | Só com a ProfitDLL |
+
+As leituras descrevem o momento. **Ainda não medimos quantas vezes o preço obedece a elas**, e nenhuma abelha as usa.
+
+| Probabilidades | O que mostra |
+|---|---|
+| O dia fecha do lado em que já está? | A conta completa da direção provável, por hora e distância |
+| O que o preço fez depois de cada agressão | Em quantos por cento das vezes o preço foi para o lado esperado em 1, 5, 15 e 30 minutos, ao lado da faixa do acaso |
 | Quanto o preço costuma andar em cada hora | Da mínima à máxima, em pontos e reais por contrato |
-| O preço volta ao fechamento anterior? | Em quantos dias o gap de abertura fechou |
+| Mercado americano a favor ou contra | O mesmo fechamento, separado pelo S&P 500 |
+| Abriu longe | Em quantos dias o gap de abertura fechou |
 | O estilo de cada corretora ao agredir | Parte da agressão, tamanho das ordens e saldo do último pregão |
 
 **O que as reações dizem hoje:** nos pregões de 27/11 a 23/12/2026, nenhuma das 8 reações, em nenhum dos 4 tempos, se afasta do acaso. Quando o seu diário tiver tantos pregões quanto essa amostra (19 no mini índice, 18 no mini dólar), a página passa a usar o seu diário. Um ● marca o que se afastar do acaso: 3 desvios ou mais, porque são 32 contas olhadas juntas.
 
-**Os agressores ao vivo** vêm do leitor, somados de 10 em 10 segundos desde a abertura. Limites:
+**Os agressores ao vivo** vêm do leitor, somados de 10 em 10 segundos desde a abertura. O book e a fita chegam a cada segundo e não são guardados: a fita começa quando o leitor abre. Limites:
 
-- O nome da corretora só existe no arquivo da B3, depois do pregão. Ao vivo, faltam a varrida e as ondas de XP, BTG, Toro e UBS.
-- Em algumas corretoras, o MetaTrader 5 marca todo negócio como compra. Se for o caso da Clear, a página diz "A corretora não informa quem agrediu" em vez de mostrar números falsos.
+- O MetaTrader 5 não diz a corretora de cada negócio. A ProfitDLL manda o código dela, mas falta confirmar com a sua assinatura que ele vem nos minis. Entre as reações ao vivo, faltam a varrida e as ondas de XP, BTG, Toro e UBS.
+- O book depende de a corretora liberá-lo no MetaTrader 5. No leilão, a página diz que é leilão e não mostra os preços.
+- Em algumas corretoras, o MetaTrader 5 marca todo negócio como compra. Se for o caso da Clear, a página diz "A corretora não informa quem agrediu" em vez de mostrar números falsos, e a fita fica sem lado.
 - Se os agressores somarem menos de 90% ou mais de 110% dos contratos do dia, a página avisa.
-- Isso foi testado com um MetaTrader 5 simulado e com negócios reais da B3. Falta ver com a sua conta: no primeiro dia, compare o saldo de agressão com o do Profit. Com a ProfitDLL, confira também no manual que o negócio de tipo 2 é compra agressora e o 3, venda agressora.
+- Isso foi testado com um MetaTrader 5 simulado e com negócios reais da B3. Falta ver com a sua conta: no primeiro dia, compare o saldo de agressão, o book e a fita com os do Profit. Com a ProfitDLL, confira também no manual que o negócio de tipo 2 é compra agressora e o 3, venda agressora.
 
 **De onde vêm as contas antigas:** mini índice de dez/2010 a 2014 e de 2021 a 2023; mini dólar de 2017 a jan/2021. A página mostra quanto cada número muda entre as duas épocas. São dias passados: o mercado de hoje pode ser diferente.
 

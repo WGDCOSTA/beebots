@@ -6,8 +6,8 @@ import { KIND } from "../scalp/diary.js";
 import type { Asset } from "../scalp/download.js";
 import { STEP_MS } from "../scalp/flow.js";
 import { reactions, type Reaction } from "../scalp/reactions.js";
+import { assetOf, type Hit } from "../types.js";
 import type { B3Store } from "../store.js";
-import type { Hit } from "../types.js";
 
 export type Move = Reaction & { name: string; bet: "a favor" | "contra" };
 export interface PressureView {
@@ -26,13 +26,29 @@ export interface PressureView {
   coverage: number | null;
 }
 
+/** The day so far, for the charts. */
+export interface Flow {
+  /** Start of the minute, last price, and all that was bought less all that was sold until its end. */
+  minutes: Array<[at: number, price: number, net: number]>;
+  /** The highest first; each covers `step` from its price up. Within ten seconds everything counts at the last price. */
+  levels: Array<{ price: number; buy: number; sell: number }>;
+  step: number;
+  /** The level with most contracts, and the mean price of all of them. */
+  busiest: number;
+  average: number;
+}
+
 const MINUTE = 60_000;
+const LEVELS = 24;
+const STEPS = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000];
 const FIVE = 5 * MINUTE;
 const BLOCK = 15 * MINUTE;
 const STALE_MS = MINUTE;
 const SHOWN = 12;
 /** No session is this one-sided: past these contracts, the source is not telling who hit. */
 const [ENOUGH, ONE_SIDED] = [5000, 0.02];
+export const NOT_TOLD = "A corretora não informa quem agrediu";
+export const notTold = (x: { buy: number; sell: number }) => x.buy + x.sell >= ENOUGH && Math.min(x.buy, x.sell) < ONE_SIDED * (x.buy + x.sell);
 const NOBODY = 0;
 
 const total = <T>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
@@ -51,10 +67,44 @@ export class Pressure {
     const empty = { asset, until: null, five: null, day: { buy: 0, sell: 0 }, blocks: [], moves: [], coverage: null };
     const body = symbol ? this.body(asset, symbol, b3Date(now)) : null;
     if (!body) return { ...empty, gray: gray ?? "Sem dados de agressão hoje" };
-    const known = body.day.buy + body.day.sell;
-    if (known >= ENOUGH && Math.min(body.day.buy, body.day.sell) < ONE_SIDED * known) return { ...empty, gray: "A corretora não informa quem agrediu" };
+    if (notTold(body.day)) return { ...empty, gray: NOT_TOLD };
     const why = gray ?? (now - body.until! > STALE_MS ? "Agressão parada" : null);
     return { asset, gray: why, ...body, five: why ? null : body.five };
+  }
+
+  /** Null without data, or when the source does not tell who hit. */
+  flow(asset: Asset, symbol: string | null): Flow | null {
+    const s = sessionOn(asset === "WIN" ? "win" : "wdo", b3Date(this.now()));
+    if (!symbol || s.status !== "open" || !this.view(asset, symbol, null).until) return null;
+    const hits = this.store.hits(symbol, s.openMs, s.closeMs);
+    const minutes = new Map<number, [number, number, number]>();
+    let net = 0;
+    for (const h of hits) {
+      net += h.buy - h.sell;
+      const at = h.ts - (h.ts % MINUTE);
+      minutes.set(at, [at, h.price, net]);
+    }
+    const prices = hits.map((h) => h.price);
+    const range = Math.max(...prices) - Math.min(...prices);
+    const { tickSize } = assetOf(asset);
+    const step = tickSize * (STEPS.find((k) => range / (k * tickSize) < LEVELS - 1) ?? STEPS.at(-1)!);
+    const levels = new Map<number, { price: number; buy: number; sell: number }>();
+    for (const h of hits) {
+      const price = Math.floor(h.price / step) * step;
+      const l = levels.get(price) ?? { price, buy: 0, sell: 0 };
+      levels.set(price, l);
+      l.buy += h.buy;
+      l.sell += h.sell;
+    }
+    const all = [...levels.values()].sort((a, b) => b.price - a.price);
+    const traded = (h: { buy: number; sell: number }) => h.buy + h.sell;
+    return {
+      minutes: [...minutes.values()],
+      levels: all,
+      step,
+      busiest: all.reduce((a, l) => (traded(l) > traded(a) ? l : a)).price,
+      average: total(hits, (h) => h.price * traded(h)) / Math.max(1, total(hits, traded)),
+    };
   }
 
   /** Worked out again only when something new came. */

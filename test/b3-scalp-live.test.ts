@@ -64,7 +64,7 @@ class Scene {
   /** The price now, or `last`, one tick between the sides. */
   quote(last?: number) {
     const p = last ?? this.bars.findLast((b) => b.ts <= this.now)?.c ?? this.bars[0]!.o;
-    this.market.apply({ duplicate: false, rejected: 0, status: OK, quotes: [{ symbol: this.symbol, ts: this.now, bid: p, ask: p + 5, last: p, volume: 1 }] }, this.now);
+    this.market.apply({ duplicate: false, tape: null, rejected: 0, status: OK, quotes: [{ symbol: this.symbol, ts: this.now, bid: p, ask: p + 5, last: p, volume: 1 }] }, this.now);
   }
   /** Every minute closed by now. */
   feed(until = this.now) { this.store.upsertBars(this.symbol, this.bars.filter((b) => b.ts + MIN <= until)); }
@@ -116,7 +116,7 @@ describe("live signals", () => {
     expect(quote).toBeNull();
     s.store.setActive(date, "WDO", symbol);
     s.now = b3Time(date, "09:05");
-    s.market.apply({ duplicate: false, rejected: 0, status: OK, quotes: [{ symbol, ts: s.now, bid: 5500, ask: 5500.5, last: 5500, volume: 1 }] }, s.now);
+    s.market.apply({ duplicate: false, tape: null, rejected: 0, status: OK, quotes: [{ symbol, ts: s.now, bid: 5500, ask: 5500.5, last: 5500, volume: 1 }] }, s.now);
     expect(s.signals.dollar().quote).toEqual({ bid: 5500, ask: 5500.5 });
     s.now += 30_000;
     expect(s.signals.dollar().quote).toBeNull();

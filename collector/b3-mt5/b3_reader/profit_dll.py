@@ -78,12 +78,12 @@ class ProfitDll:
         def trade(asset, pointer, flags):
             t = self._translate(pointer)
             if t:
-                on.trade(asset.ticker, *t, bool(flags & EDITED))
+                on.trade(asset.ticker, *t[:5], bool(flags & EDITED), *t[5:])
 
         def history(asset, pointer, flags):
             t = self._translate(pointer)
             if t:
-                on.history(asset.ticker, *t, bool(flags & EDITED), bool(flags & LAST_PACKET))
+                on.history(asset.ticker, *t[:5], bool(flags & EDITED), bool(flags & LAST_PACKET))
 
         # The library keeps raw pointers to these: if Python freed them, the process would crash.
         self._keep = (
@@ -107,6 +107,18 @@ class ProfitDll:
             return None
         return g.price, bool(g.flags & THEORETICAL)
 
+    def levels(self, ticker: str, exchange: str, side: int, most: int) -> list[tuple[float, int, int]] | None:
+        """Price, contracts and orders of a side of the book, best first. None in an auction, whose price is theoretical."""
+        out = []
+        asset, g = self._asset(ticker, exchange), _PriceGroup()
+        for position in range(most):
+            if self._fn["GetPriceGroup"](byref(asset), side, position, byref(g)):
+                break
+            if g.flags & THEORETICAL:
+                return None
+            out.append((g.price, g.quantity, g.count))
+        return out
+
     def request_history(self, ticker: str, exchange: str, start: str, end: str) -> int:
         """Dates as DD/MM/YYYY HH:MM:SS, exchange time."""
         return self._fn["GetHistoryTrades"](ticker, exchange, start, end)
@@ -118,8 +130,8 @@ class ProfitDll:
     def _asset(ticker: str, exchange: str) -> _Asset:
         return _Asset(0, ticker, exchange, 0)
 
-    def _translate(self, pointer: int) -> tuple[int, float, int, int, int] | None:
-        """Exchange wall-clock ms (as if it were UTC), price, quantity, number, kind. Only valid inside a callback."""
+    def _translate(self, pointer: int) -> tuple[int, float, int, int, int, int, int] | None:
+        """Exchange wall-clock ms (as if it were UTC), price, quantity, number, kind, buying and selling broker. Only valid inside a callback."""
         t = _Trade()
         if self._fn["TranslateTrade"](pointer, byref(t)):
             return None
@@ -128,4 +140,4 @@ class ProfitDll:
         start = self._days.get(day)
         if start is None:
             start = self._days[day] = int(datetime(*day, tzinfo=timezone.utc).timestamp()) * 1000
-        return start + ((d.hour * 60 + d.minute) * 60 + d.second) * 1000 + d.ms, t.price, t.quantity, t.number, t.kind
+        return start + ((d.hour * 60 + d.minute) * 60 + d.second) * 1000 + d.ms, t.price, t.quantity, t.number, t.kind, t.buyer, t.seller

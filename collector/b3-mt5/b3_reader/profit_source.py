@@ -9,6 +9,7 @@ from .aggression import Steps
 from .bars import MINUTE_MS, SETTLE_MS
 from .clock import DEFAULT_TZ, server_to_utc_ms, utc_ms_to_server_s
 from .contracts import FUTURES, STOCKS, Candidate, listed, spec_of
+from .tape import LEVELS, Tape, ladder
 
 DAY_MS = 86_400_000
 MAX_DAYS = 29  # the server refuses a start older than 30 days
@@ -104,6 +105,7 @@ class ProfitSource:
         self._last: dict[str, tuple[int, float, int]] = {}
         self._live: dict[str, _Minutes] = {}
         self._live_from: dict[str, int] = {}
+        self._tapes: dict[str, Tape] = {}
         self._past: dict[str, _Minutes] = {}
         self._covered: dict[str, tuple[int, int]] = {}
         self._requests: dict[str, _Request] = {}
@@ -167,7 +169,7 @@ class ProfitSource:
                 r.moved_at = self._now()
                 r.complete = r.complete or percent >= 100
 
-    def trade(self, ticker: str, local_ms: int, price: float, quantity: int, number: int, kind: int, edited: bool) -> None:
+    def trade(self, ticker: str, local_ms: int, price: float, quantity: int, number: int, kind: int, edited: bool, buyer: int = 0, seller: int = 0) -> None:
         if edited or kind in NOT_IN_BOOK or price <= 0:
             return
         ts = self._utc(local_ms)
@@ -177,6 +179,9 @@ class ProfitSource:
                 self._last[ticker] = (ts, price, quantity)
             if ticker in self._live:
                 self._live[ticker].add(ts, price, quantity, number, kind)
+                if ticker not in STOCKS:
+                    side = SIDE.get(kind, 0)
+                    self._tapes.setdefault(ticker, Tape()).add(ts, side, quantity, price, (buyer if side > 0 else seller if side < 0 else 0) or None)
 
     def history(self, ticker: str, local_ms: int, price: float, quantity: int, number: int, kind: int, edited: bool, last: bool) -> None:
         with self._lock:
@@ -255,6 +260,20 @@ class ProfitSource:
     def aggression_from(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> list[dict]:
         self._follow(symbol)
         return self._between(symbol, from_utc_ms, to_utc_ms, lambda m: m.hits)
+
+    def tape(self, symbol: str) -> list[dict]:
+        """The orders since the last call, with the code of the broker that hit."""
+        self._follow(symbol)
+        with self._lock:
+            return self._tapes[symbol].take() if symbol in self._tapes else []
+
+    def book(self, symbol: str) -> dict | None:
+        self._follow(symbol)
+        sides = [self._dll.levels(symbol, _exchange(symbol), side, LEVELS) for side in (0, 1)]
+        if None in sides:
+            return None  # an auction
+        bids, asks = ladder(sides[0], True), ladder(sides[1], False)
+        return {"bids": bids, "asks": asks} if bids or asks else None
 
     def history_symbols(self) -> list[str]:
         today = datetime.fromtimestamp(utc_ms_to_server_s(self._now(), self._tz), timezone.utc).date()

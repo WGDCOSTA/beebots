@@ -11,6 +11,8 @@ fonte por vez**.
 |---|---|---|
 | Custo | Confirme com a Clear | Assinatura à parte (corporativo@nelogica.com.br) |
 | Histórico de 1 minuto | A medir; depende da corretora | **No máximo 30 dias** |
+| Book e fita ao vivo | Sim | Sim |
+| Corretora de quem agrediu, ao vivo | Não informa | Sim, a confirmar nos minis |
 | Senha | Digitada só no MT5 | Digitada na janela do leitor a cada abertura |
 
 O projeto precisa de pelo menos 12 meses de candles de 1 minuto para testar estratégias. Por isso, mesmo com a ProfitDLL
@@ -49,5 +51,5 @@ Para voltar ao MT5: `setx B3_FONTE mt5` e abra o atalho de novo.
 
 ## Para conferir com o manual da DLL
 Compare com o PDF que vem no `ProfitDLL.zip`: as assinaturas em `collector/b3-mt5/b3_reader/profit_dll.py`, os códigos de tipo de
-negócio (`NOT_IN_BOOK` em `profit_source.py`) e o limite de histórico.
+negócio (`NOT_IN_BOOK` em `profit_source.py`), o limite de histórico e, para o book, `SubscribePriceDepth` e `GetPriceGroup`.
 Os multiplicadores dos contratos vêm da tabela do Beebots, não da DLL.

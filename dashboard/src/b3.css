@@ -519,3 +519,485 @@ body:has(.b3),
   max-width: 1100px;
   margin: 4px 0 0;
 }
+
+/* #/b3/estatisticas: a dense, dark board. Numbers line up; colour never speaks alone. */
+.b3-wide {
+  max-width: 1480px;
+}
+.b3-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  margin: 0 -8px 12px;
+  padding: 10px 8px;
+  background: var(--page);
+  border-bottom: 1px solid var(--line);
+}
+.b3-bar p {
+  margin: 0 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+.b3-bar strong {
+  font-size: 1.25em;
+}
+.b3-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 0.875em;
+  list-style: none;
+}
+.b3-chips li {
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--text-2);
+}
+.b3-chips .b3-on {
+  border-color: var(--axis);
+  background: var(--card-2);
+  color: var(--text);
+}
+.b3-chips span {
+  color: var(--text-2);
+}
+.b3-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.b3-tiles > div,
+.b3-panel,
+.b3-wide .b3-chart,
+.b3-wide .b3-bee {
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.b3-tiles dt {
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-tiles dd {
+  margin: 4px 0 0;
+}
+.b3-tiles strong {
+  font-size: 1.35em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.b3-panel :is(h3, .b3-lead) {
+  margin: 0 0 6px;
+}
+.b3-panel .b3-lead {
+  color: var(--text-2);
+  font-size: 0.9375em;
+}
+.b3-panel > .b3-muted {
+  margin: 10px 0 0;
+}
+.b3-panel details {
+  margin: 8px 0 0;
+}
+.b3-wait {
+  margin: 12px 0;
+  color: var(--text-2);
+}
+.b3-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 740px;
+  align-items: start;
+  gap: 12px;
+}
+.b3-desk > div {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.b3-desk > .b3-side {
+  grid-template-columns: 310px minmax(0, 1fr);
+}
+.b3-wide h2 {
+  margin: 24px 0 8px;
+}
+.b3-board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.b3-span {
+  grid-column: 1 / -1;
+}
+
+.b3-track {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 12px;
+  overflow: hidden;
+}
+.b3-track i {
+  height: 100%;
+  background: var(--series);
+}
+.b3-track > i:last-of-type {
+  border-radius: 0 4px 4px 0;
+}
+.b3-duel {
+  height: 8px;
+  border-radius: 4px;
+}
+.b3-tiles .b3-ends {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.b3-profile,
+.b3-rank,
+.b3-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.b3-profile {
+  font-size: 0.8125em;
+}
+.b3-profile li {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.45;
+}
+.b3-profile li > span:first-child {
+  color: var(--text-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.b3-profile li:hover,
+.b3-rank li:hover {
+  background: var(--card-2);
+}
+.b3-profile .b3-here > span:first-child,
+.b3-rank .b3-here > span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+.b3-rank {
+  margin-top: 10px;
+}
+.b3-rank li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(60px, 1fr) minmax(5.5em, max-content);
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+  line-height: 1.3;
+}
+.b3-rank li > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.b3-hours li {
+  grid-template-columns: 3.2em minmax(60px, 1fr) minmax(9.5em, max-content);
+}
+.b3-two {
+  columns: 2;
+  column-gap: 40px;
+}
+.b3-two li {
+  break-inside: avoid;
+}
+.b3-rank .b3-track {
+  height: 16px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--grid) 60%, transparent);
+}
+/* Half of the way: a coin toss. */
+.b3-half::after,
+.b3-split::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--text-2);
+}
+.b3-split i {
+  position: absolute;
+}
+.b3-split .b3-buy {
+  left: 50%;
+}
+.b3-split .b3-sell {
+  right: 50%;
+  border-radius: 4px 0 0 4px !important;
+}
+.b3-track u {
+  position: absolute;
+  top: calc(50% - 1px);
+  height: 2px;
+  background: var(--text);
+  text-decoration: none;
+}
+.b3-track .b3-range {
+  inset-block: 3px;
+  height: auto;
+  border-radius: 4px;
+  background: #338ced;
+}
+.b3-track s {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: var(--text);
+}
+.b3-track em {
+  position: absolute;
+  inset-block: 0;
+  background: var(--axis);
+}
+.b3-track b {
+  position: absolute;
+  z-index: 1;
+  top: 3px;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: var(--series);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.b3-list li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.b3-list li:first-child {
+  border-top: 0;
+}
+
+.b3-s-price {
+  --series: var(--text);
+}
+.b3-dash {
+  height: 0;
+  border-top: 2px dashed var(--text-2);
+  border-radius: 0;
+  background: none;
+}
+.b3-average {
+  stroke: var(--text-2);
+  stroke-dasharray: 5 4;
+}
+.b3-plot polygon {
+  fill: var(--series);
+  opacity: 0.18;
+}
+.b3-three {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+}
+.b3-three figure {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.b3-three .b3-mine {
+  border-color: var(--axis);
+  background: var(--card-2);
+}
+.b3-mini {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.b3-mini text {
+  fill: var(--text-2);
+  font-size: 11px;
+}
+.b3-mini polyline {
+  fill: none;
+  stroke: var(--series);
+  stroke-width: 2;
+}
+.b3-mini circle {
+  fill: var(--series);
+  stroke: var(--card);
+  stroke-width: 1.5;
+}
+.b3-mini .b3-ring {
+  fill: none;
+  stroke: var(--text);
+}
+
+.b3-dom,
+.b3-tape {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
+}
+.b3-dom :is(td, th) {
+  width: 33%;
+  height: 25px;
+  padding: 0 4px;
+  text-align: center;
+}
+.b3-dom thead th,
+.b3-tape thead th {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.b3-dom tbody th {
+  font-weight: 600;
+}
+.b3-lot {
+  position: relative;
+  display: block;
+  line-height: 21px;
+}
+.b3-lot i {
+  position: absolute;
+  inset-block: 0;
+  background: color-mix(in srgb, var(--series) 45%, transparent);
+}
+.b3-lot.b3-buy {
+  text-align: right;
+}
+.b3-lot.b3-buy i {
+  right: 0;
+  border-radius: 4px 0 0 4px;
+}
+.b3-lot.b3-sell {
+  text-align: left;
+}
+.b3-lot.b3-sell i {
+  left: 0;
+  border-radius: 0 4px 4px 0;
+}
+.b3-lot b {
+  position: relative;
+  padding: 0 6px;
+  font-weight: 500;
+}
+.b3-mid td {
+  height: 36px;
+  border-block: 1px solid var(--axis);
+  color: var(--text-2);
+}
+.b3-mid strong {
+  margin-right: 6px;
+  color: var(--text);
+  font-size: 1.2em;
+}
+.b3-panel .b3-choice {
+  margin: 8px 0;
+}
+.b3-panel .b3-choice button,
+.b3-panel .b3-live-head button {
+  padding: 5px 12px;
+}
+.b3-scroll {
+  max-height: 520px;
+  overflow-y: auto;
+}
+.b3-scroll:focus-visible {
+  outline: 2px solid var(--text);
+}
+.b3-tape thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--card);
+}
+.b3-tape :is(td, th) {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.b3-tape :is(td, th):nth-child(2) {
+  text-align: left;
+}
+.b3-tape tbody tr:is(.b3-buy, .b3-sell) td:first-child {
+  box-shadow: inset 3px 0 var(--series);
+}
+.b3-tape .b3-big {
+  background: color-mix(in srgb, var(--series, var(--axis)) 22%, transparent);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .b3-track i,
+  .b3-lot i {
+    transition: width 200ms ease-out;
+  }
+}
+@media (max-width: 1360px) {
+  .b3-desk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .b3-desk > .b3-side {
+    order: -1;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 800px) {
+  .b3-desk > .b3-side,
+  .b3-board {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .b3-tape {
+    font-size: 0.8125em;
+  }
+  .b3-tape :is(td, th) {
+    padding: 4px 3px;
+  }
+  .b3-tiles .b3-ends {
+    font-size: 0.8125em;
+  }
+  .b3-tiles {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .b3-tiles > div {
+    padding: 10px 12px;
+  }
+  .b3-tiles > div:first-child {
+    grid-column: 1 / -1;
+  }
+  .b3-bar {
+    gap: 6px 12px;
+  }
+  .b3-bar .b3-choice button {
+    padding: 6px 10px;
+    font-size: 0.875em;
+  }
+  .b3-two {
+    columns: 1;
+  }
+  .b3-rank li {
+    grid-template-columns: minmax(0, 8.5em) minmax(50px, 1fr) minmax(5em, max-content);
+    gap: 8px;
+  }
+  .b3-hours li {
+    grid-template-columns: 3em minmax(50px, 1fr) minmax(8.5em, max-content);
+  }
+  .b3-scroll {
+    max-height: 360px;
+  }
+}
