@@ -492,6 +492,44 @@ A página **Início** também mostra, em **Lá fora**, S&P, petróleo, ouro, cob
 chamou atenção foi o ouro subindo a favor nos 30 minutos anteriores, no mini índice: R$ 30 por operação contra R$ 14. Contando por dia, fica abaixo do
 limite fixado antes, e no mini dólar o efeito é o contrário. Não vira regra.
 
+### Todas as estratégias com a direção do exterior
+
+A pedido do dono, em 28/12/2026. Rodamos de novo as **73 estratégias** do programa, com alvo curto e longo, aceitando a entrada só conforme o que o exterior
+indicava naquele minuto. **Nenhuma abelha mudou.** O critério foi escrito antes dos resultados, e a comparação com a sorte usa 200 sorteios com o S&P de outro dia.
+
+A direção é o S&P desde o fechamento da véspera, vezes quanto o mini costumou acompanhá-lo nos 60 pregões anteriores. No dólar, S&P em alta aponta para dólar em
+queda. Só o S&P entrou, porque Coreia, Taiwan e cobre não têm histórico de 5 minutos nesses anos.
+
+| Resultado médio por operação, 1 contrato, com custos | Período | A favor do exterior forte | Contra |
+|---|---|---|---|
+| Mini índice, 5 min | dez/2010 a 2014 | −R$ 3,40 | +R$ 0,90 |
+| Mini índice, 5 min | 2021 a 2023 | −R$ 5,50 | −R$ 5,00 |
+| Mini dólar, 5 min | 2017 e 2018 | −R$ 23,50 | −R$ 10,30 |
+| Mini dólar, 5 min | 2019 a jan/2021 | −R$ 24,00 | −R$ 11,30 |
+
+É a média de todas, boas e ruins: a maioria perde com ou sem filtro. O que importa é a diferença entre as colunas.
+
+- **Mini índice:** a direção não ajuda. Seguir ou contrariar dá quase no mesmo, em 2 e em 5 minutos. Os últimos 30 minutos do S&P também não ajudam.
+- **Mini dólar:** entrar **a favor** do exterior forte é pior nos dois períodos, em 85% das estratégias. No sorteio, uma diferença assim apareceu em cerca de 1% das vezes
+  ou menos. Quase todo o efeito está entre 9h e 13h. Combina com a Coruja: o dólar exagera na abertura e devolve. São os mesmos dados, então não é uma segunda prova.
+- **Dias "de fora" e "daqui":** nenhuma diferença que se repita nos dois períodos.
+- **Mini atrasado em relação ao S&P:** apostar que ele alcança não funcionou.
+
+**E se o dólar vetasse as entradas a favor do exterior?** Essa ideia nasceu depois de ver os números, por isso é hipótese. De 1 a 5 contratos, com risco de R$ 500:
+
+| Regras do mini dólar | Período | Sem veto, por dia | Com veto, por dia | Operações |
+|---|---|---|---|---|
+| Time (3) | 2017 e 2018 | R$ 55 | R$ 54 | 302 → 236 |
+| Time (3) | 2019 a jan/2021 | R$ 56 | R$ 60 | 408 → 347 |
+| Treino (8) | 2017 e 2018 | R$ 115 | R$ 92 | 1.185 → 1.039 |
+| Treino (8) | 2019 a jan/2021 | R$ 189 | R$ 209 | 1.475 → 1.307 |
+
+O veto corta de 11% a 22% das operações, mas o ganho por dia fica quase igual. Em 18 pregões de dezembro de 2026, o time e o treino perderam com e sem ele. Por isso não
+entrou. Para decidir, faltam dados do mini dólar de 2021 em diante, que o MetaTrader pode dar.
+
+Limites: as regras das abelhas foram escolhidas nesses mesmos anos, então os ganhos delas são otimistas; não aplicamos aqui a pausa por notícia nem o limite de perda do dia;
+e o índice de 2010 a 2014 é o contrato cheio, com o preço ajustado ao nível atual. A Coruja ficou de fora, porque já usa essa direção, e o ouro também, por ser outro mercado.
+
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
