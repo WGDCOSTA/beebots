@@ -963,6 +963,9 @@ body:has(.b3),
   }
 }
 @media (max-width: 800px) {
+  .b3-ohlc {
+    flex-direction: column-reverse;
+  }
   .b3-desk > .b3-side,
   .b3-board {
     grid-template-columns: minmax(0, 1fr);
@@ -1101,9 +1104,75 @@ body:has(.b3),
 .b3-reading strong {
   font-size: 1.25em;
 }
-.b3-band {
-  stroke: var(--text-2);
-  stroke-dasharray: 4 4;
+.b3-candles {
+  min-width: 0;
+  touch-action: pan-y;
+}
+.b3-candles:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.b3-ohlc {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 8px 0;
+}
+.b3-ohlc p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  min-height: 3em;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.875em;
+  font-variant-numeric: tabular-nums;
+}
+.b3-ohlc strong {
+  color: var(--text);
+}
+.b3-ohlc > div {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.b3-ohlc button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 6px 10px;
+}
+.b3-pick {
+  display: grid;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-pick select {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+}
+.b3-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin: 8px 0;
+}
+.b3-live-chart {
+  margin: 16px 0;
+}
+.b3-live-chart .b3-bar {
+  position: static;
+  padding: 0;
+  margin: 0 0 8px;
+  background: none;
+  border: 0;
 }
 .b3 .b3-roomy {
   margin: 12px 0;

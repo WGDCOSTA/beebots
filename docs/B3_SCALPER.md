@@ -144,6 +144,14 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 `#/b3/indicadores` mostra IFR (RSI), MACD, estocástico, ADX, ROC, CCI e MFI do mini índice, do mini dólar e do ouro, em candles de 1, 5, 15, 30 e 60 minutos. O **Placar** soma quantos esperam alta menos quantos esperam queda. Cada um traz o valor, o mostrador, o gráfico, a explicação e, no lugar de uma "confiança", **quantas vezes a mesma leitura deu certo em dias antigos**. Só candles fechados contam.
 
+**O gráfico** é de candles, com o indicador embaixo, e guarda até 300 candles. Arraste para ver o passado, use + e − (ou dois dedos no celular) para aproximar e **Agora** para voltar. Com a cotação ao vivo, o
+último candle se mexe a cada segundo; o indicador só usa candles fechados. O mesmo gráfico está na aba Scalper, em 1, 5 e 15 minutos.
+
+- Ele marca as operações **simuladas** do time. Ao escolher uma na lista, aparecem a entrada, o stop e o alvo. As regras em observação só aparecem quando escolhidas.
+- Sem cotação ao vivo, as operações abertas saem do gráfico, como nos cartões.
+- Um stop longe demais fica fora do desenho, para não achatar os candles, mas vem escrito embaixo.
+- O desenho usa a biblioteca gratuita Lightweight Charts™, da TradingView. **Os preços são os do Beebots**, não os da TradingView.
+
 **Como foi contado:** um caso é o candle em que o indicador entra na leitura. O preço é seguido por 1, 3 e 6 candles, dentro do mesmo dia. O acerto é comparado com o de um candle qualquer. A faixa do acaso tem 3 desvios e considera que os casos de um mesmo dia andam juntos. Um ● pede sair dessa faixa e ficar do mesmo lado nas duas épocas. "Pagou o custo" pede também ganho médio maior que entrar e sair nas duas.
 
 | Ativo | 1 minuto | 5 minutos a 1 hora |

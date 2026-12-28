@@ -2,51 +2,19 @@
 // how often each reading came true in the old years. The only signals here are those of the frozen rules.
 import { useEffect, useState } from "react";
 import { beeName } from "./B3Bee";
-import { Dial, Twin, type LineOf, type Zone } from "./B3Dial";
+import { useBoard, type After, type Board, type Id, type Item, type Past, type Side } from "./b3Board";
+import type { LineOf } from "./B3Candles";
+import type { Market } from "./b3Prices";
+import { Dial, type Zone } from "./B3Dial";
 import { useFeed, type B3Snapshot } from "./B3Feed";
 import { Card, state } from "./B3Live";
 import { Choice, Head, Login, NAME, Num, number, pct, signed, Table } from "./B3Shell";
 import { Waiting } from "./B3Tape";
-
-type Market = "WIN" | "WDO" | "XAU";
-type Id = "ifr" | "macd" | "estocastico" | "adx" | "roc" | "cci" | "mfi" | "placar";
-type Side = -1 | 0 | 1;
-interface Past {
-  n: number;
-  share: number;
-  chance: number;
-  luck: number;
-  shares: [number, number];
-  points: [number, number];
-  verdict: "acaso" | "contra" | "nao-paga" | "paga";
-}
-type After = [Past | null, Past | null, Past | null];
-interface Item {
-  id: Id;
-  value: number | null;
-  lines: Array<Array<number | null>>;
-  side: Side;
-  age: number;
-  past: { rise: After; fall: After };
-}
-interface Board {
-  market: Market;
-  minutes: number;
-  at: number | null;
-  price: number | null;
-  stale: boolean;
-  have: number;
-  need: number;
-  candles: Array<{ at: number; price: number }>;
-  items: Item[];
-  cost: number;
-  periods: [string, string];
-}
+import { TradeChart } from "./B3TradeChart";
 
 const AFTER = [1, 3, 6] as const;
 /** The one in the headline: neither the next candle nor half a session. */
 const MAIN = 1;
-const EVERY_MS = 5_000;
 const SIZES = ["1", "5", "15", "30", "60"] as const;
 type Size = (typeof SIZES)[number];
 const sizeName = (m: string | number) => (Number(m) === 60 ? "1 hora" : `${m} min`);
@@ -121,32 +89,6 @@ const full = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", d
 const EXPECTS: Record<Side, string> = { "1": "▲ os livros esperam alta", "0": "○ os livros não esperam nada", "-1": "▼ os livros esperam queda" };
 const ARROW: Record<Side, string> = { "1": "▲", "0": "○", "-1": "▼" };
 const valueOf = (i: Item) => (i.value === null ? "—" : i.id === "placar" || i.id === "roc" || i.id === "macd" ? signed(i.value, ABOUT[i.id].d) : signed(i.value, ABOUT[i.id].d).replace("+", "")) + (i.id === "roc" && i.value !== null ? "%" : "");
-
-function useBoard(market: Market, minutes: Size): [Board | null, string | null] {
-  const [got, setGot] = useState<Board | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    const stop = new AbortController();
-    setError(null);
-    const ask = async () => {
-      try {
-        const r = await fetch(`/b3/indicadores/${market}/${minutes}`, { cache: "no-store", signal: stop.signal });
-        if (r.ok) setGot((await r.json()) as Board);
-        // Without a session the page is already asking for the password.
-        setError(r.ok || r.status === 401 ? null : "Os preços não chegaram. O programa tenta de novo sozinho.");
-      } catch {
-        if (!stop.signal.aborted) setError("Os indicadores não carregaram. O programa tenta de novo sozinho.");
-      }
-    };
-    void ask();
-    const t = setInterval(() => void ask(), EVERY_MS);
-    return () => {
-      clearInterval(t);
-      stop.abort();
-    };
-  }, [market, minutes]);
-  return [got?.market === market && String(got.minutes) === minutes ? got : null, error];
-}
 
 export function B3Indicators() {
   const { view, live, offline, ask } = useFeed();
@@ -223,7 +165,7 @@ function Body({ market, setMarket, size, setSize, picked, setPicked, live }: { m
           </div>
           <div className="b3-desk">
             <div>
-              <Drawn b={b} i={now} m={m} />
+              <Drawn b={b} i={now} m={m} live={live} />
             </div>
             <div className="b3-side">
               <Now i={now} />
@@ -273,7 +215,7 @@ function Now({ i }: { i: Item }) {
   );
 }
 
-function Drawn({ b, i, m }: { b: Board; i: Item; m: (typeof MARKET)[Market] }) {
+function Drawn({ b, i, m, live }: { b: Board; i: Item; m: (typeof MARKET)[Market]; live: B3Snapshot | null }) {
   const a = ABOUT[i.id];
   const lines = a.lines.map(([name, tone], k): LineOf => ({ name, tone, values: i.lines[k]! }));
   const rows = b.candles.map((c, k) => ({ ...c, k })).slice(-12).reverse();
@@ -285,7 +227,10 @@ function Drawn({ b, i, m }: { b: Board; i: Item; m: (typeof MARKET)[Market] }) {
       </h3>
       <ul className="b3-legend">
         <li>
-          <i className="b3-key b3-s-price" aria-hidden /> Preço
+          <i className="b3-key b3-buy" aria-hidden /> Candle de alta
+        </li>
+        <li>
+          <i className="b3-key b3-sell" aria-hidden /> Candle de baixa
         </li>
         {lines.map((l) => (
           <li key={l.name}>
@@ -296,14 +241,14 @@ function Drawn({ b, i, m }: { b: Board; i: Item; m: (typeof MARKET)[Market] }) {
           <i className="b3-key b3-dash" aria-hidden /> {a.bands.map((v) => number(v)).join(" e ")}
         </li>
       </ul>
-      <Twin candles={b.candles} lines={lines} bands={a.bands} range={i.id === "cci" ? null : (a.range ?? null)} d={m.d} digits={a.d} />
+      <TradeChart b={b} live={live} d={m.d} lower={{ id: i.id, lines, bands: a.bands, range: i.id === "cci" ? null : (a.range ?? null), digits: a.d }} />
       <details>
         <summary>Ver os últimos {rows.length} em tabela</summary>
         <Table head={["Fechou às", "Preço", ...lines.map((l) => l.name)]}>
           {rows.map((c) => (
             <tr key={c.at} className="b3-row">
               <th scope="row">{full.format(c.at)}</th>
-              <Num label="Preço">{number(c.price, m.d)}</Num>
+              <Num label="Preço">{number(c.c, m.d)}</Num>
               {lines.map((l) => (
                 <Num key={l.name} label={l.name}>
                   {l.values[c.k] === null ? "—" : number(l.values[c.k]!, a.d)}

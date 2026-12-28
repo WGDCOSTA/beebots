@@ -1,8 +1,9 @@
 // The live signals, on top of #/b3/scalper. A direction is shown only with a live quote, and an invitation only while the
 // signal is fresh. It is a simulation: the page has no way to send an order.
 import { SoundButton } from "./B3Alarm";
-import { useFeed, type RuleView, type Signals, type SignalView } from "./B3Feed";
+import { useFeed, type B3Snapshot, type RuleView, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
+import { LiveChart, useChoice } from "./B3TradeChart";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const price = (a: Asset, x: number) => number(x, a === "WIN" ? 0 : 1);
@@ -23,6 +24,7 @@ interface Past {
 export function B3Live() {
   const { live, offline } = useFeed();
   const [past] = useAnswer<Past | { empty: true }>("/b3/scalp/diario");
+  const choice = useChoice();
 
   const records = past.kind === "ok" && "rules" in past.data ? past.data.rules : [];
   return (
@@ -36,13 +38,14 @@ export function B3Live() {
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.
         </p>
       )}
-      {live && <Board s={live.signals} now={live.now} records={records} />}
+      {live && <Board live={live} records={records} choice={choice} />}
       <Check />
     </section>
   );
 }
 
-function Board({ s, now, records }: { s: Signals; now: number; records: Past["rules"] }) {
+function Board({ live, records, choice }: { live: B3Snapshot; records: Past["rules"]; choice: ReturnType<typeof useChoice> }) {
+  const { signals: s, now } = live;
   const grayOf = (a: Asset) => s.assets.find((x) => x.asset === a)!.gray;
   const watched = s.rules.filter((r) => r.watch);
   const open = s.rules.filter((r) => !r.watch && r.signal && !r.signal.result).sort((a, b) => b.signal!.signalAt - a.signal!.signalAt);
@@ -72,6 +75,7 @@ function Board({ s, now, records }: { s: Signals; now: number; records: Past["ru
         ))}
         {!open.length && <p className="b3-lead">Nenhum sinal agora. As seis regras dão, somadas, cerca de 2 por dia.</p>}
       </div>
+      <LiveChart live={live} choice={choice} />
       <Situation rows={s.rules.filter((r) => !r.watch)} grayOf={grayOf} caption="Candidatas, ainda sem prova. Simulação de 1 contrato, já com custos: nada é enviado à corretora." />
       <details>
         <summary>Em observação: outras {watched.length} regras, só anotadas</summary>

@@ -36,6 +36,10 @@ export interface Item {
   age: number;
   past: { rise: After; fall: After };
 }
+/** `at`: when it closes. */
+interface Shown extends Omit<Candle, "ts"> {
+  at: number;
+}
 export interface BoardView {
   market: Market;
   minutes: Frame;
@@ -47,7 +51,9 @@ export interface BoardView {
   /** Closed candles at hand, and how many the slowest indicator needs. */
   have: number;
   need: number;
-  candles: Array<{ at: number; price: number }>;
+  candles: Shown[];
+  /** Not closed yet, or its last minute did not come: for the chart, and for nothing else. */
+  open: Shown[];
   items: Item[];
   /** To go in and out, in points. */
   cost: number;
@@ -56,7 +62,7 @@ export interface BoardView {
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
-const SHOWN = 90;
+const SHOWN = 300;
 const NEED = 34;
 /** What the reader has not sent by then never traded. */
 const LATE_MS = 10_000;
@@ -94,6 +100,7 @@ export class Board {
     const { base, until } = market === "XAU" ? this.metal(await this.d.gold(size), size) : this.contract(market, size, now);
     const s = group(base, minutes, Math.max(until, now - LATE_MS));
     const from = Math.max(0, s.length - SHOWN);
+    const shown = ({ ts, o, h, l, c, vol }: Candle): Shown => ({ at: ts + minutes * MINUTE, o, h, l, c, vol });
     const price = s.at(-1)?.c ?? null;
     const at = s.length ? s.at(-1)!.ts + minutes * MINUTE : null;
     const cost = market === "XAU" ? GOLD_COST : roundTrip(market);
@@ -118,7 +125,8 @@ export class Board {
       stale: at === null || now > at + (minutes + 2) * MINUTE,
       have: s.length,
       need: NEED,
-      candles: s.slice(from).map((c) => ({ at: c.ts + minutes * MINUTE, price: c.c })),
+      candles: s.slice(from).map(shown),
+      open: group(base, minutes, Infinity).slice(s.length).map(shown),
       items,
       cost,
       periods: periodsOf(market, minutes),

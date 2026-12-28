@@ -48,13 +48,23 @@ describe("indicators board", () => {
     expect(ifr.side).toBe(-1);
     // Overbought since long before: 111 candles, of which the first 14 have no value.
     expect(ifr.age).toBe(97);
-    expect(v.candles).toHaveLength(90);
-    expect(v.candles.at(-1)).toEqual({ at: OPEN + 55 * M, price: 171_540 });
-    expect(ifr.lines[0]).toHaveLength(90);
+    expect(v.candles).toHaveLength(111);
+    expect(v.candles.at(-1)).toEqual({ at: OPEN + 55 * M, o: 171_500, h: 171_545, l: 171_495, c: 171_540, vol: 50 });
+    expect(ifr.lines[0]).toHaveLength(111);
+    // Still being made: for the chart only, no indicator uses it.
+    expect(v.open).toEqual([{ at: OPEN + 60 * M, o: 171_550, h: 171_575, l: 171_545, c: 171_570, vol: 30 }]);
     // The last minute came: the candle is ready although its time has only just passed.
     bars("WING27", OPEN + 58 * M, [171_580, 171_590]);
     now = OPEN + 60 * M + 1000;
-    expect((await board.view("WIN", 5)).at).toBe(OPEN + 60 * M);
+    expect(await board.view("WIN", 5)).toMatchObject({ at: OPEN + 60 * M, open: [] });
+  });
+
+  it("shows three hundred candles at most", async () => {
+    gold = Array.from({ length: 500 }, (_, i) => ({ ts: OPEN - (500 - i) * 5 * M, o: 3600, h: 3602, l: 3599, c: 3601, vol: 0 }));
+    const v = await board.view("XAU", 5);
+    expect(v.have).toBe(500);
+    expect(v.candles).toHaveLength(300);
+    expect(v.items[0]!.lines[0]).toHaveLength(300);
   });
 
   it("waits for the last minute of a candle, but not for ever", async () => {
@@ -86,7 +96,7 @@ describe("indicators board", () => {
     store.close();
     store = new B3Store(":memory:");
     board = new Board({ store, before: () => [], gold: async () => [], now: () => now });
-    expect(await board.view("WIN", 60)).toMatchObject({ at: null, price: null, stale: true, have: 0, candles: [] });
+    expect(await board.view("WIN", 60)).toMatchObject({ at: null, price: null, stale: true, have: 0, candles: [], open: [] });
   });
 
   it("reads gold without the MFI, which needs volume", async () => {
