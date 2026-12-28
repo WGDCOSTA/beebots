@@ -30,6 +30,7 @@ export interface B3Snapshot {
   signals: Signals;
   team: TeamView;
   news: NewsView;
+  room: RoomView;
   gold: GoldView;
   night: NightView;
   stats: StatsView[];
@@ -147,6 +148,31 @@ export interface GoldView extends Account {
   limits: { risk: number; day: number };
 }
 
+interface Source {
+  outlet: string;
+  title: string;
+  link: string;
+  at: number | null;
+}
+interface NewsAlert {
+  at: number;
+  until: number;
+  name: string;
+  markets: Array<"WIN" | "WDO" | "XAU">;
+  why: string;
+  sources: Source[];
+  /** What each price did in the fifteen minutes after. */
+  after: Partial<Record<"WIN" | "WDO" | "XAU", number>> | null;
+}
+export interface RoomView {
+  alert: NewsAlert | null;
+  today: NewsAlert[];
+  headlines: Array<Source & { topic: string }>;
+  latest: Source[];
+  checkedAt: number | null;
+  silent: string[];
+  finnhub: { error: string | null } | null;
+}
 export interface NewsView {
   now: { name: string; until: number } | null;
   today: Array<{ name: string; at: number | null; pauses: boolean }>;

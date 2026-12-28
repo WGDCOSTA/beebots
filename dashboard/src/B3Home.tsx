@@ -5,6 +5,7 @@ import { BeeFace, beeName } from "./B3Bee";
 import { Direction } from "./B3Direction";
 import { Abroad, Owl } from "./B3Night";
 import { Gold } from "./B3Gold";
+import { Newsroom } from "./B3Newsroom";
 import { useFeed, type BeeView, type NewsView, type NightView, type Signals, type TeamView, type TradeView } from "./B3Feed";
 import { date, Head, Login, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 
@@ -61,6 +62,7 @@ export function B3Home() {
           </p>
         </section>
       )}
+      {live && <Newsroom r={live.room} />}
       {live && <Abroad n={live.night} />}
       {live && <Hive t={live.team} s={live.signals} news={live.news} night={live.night} old={old} />}
       {live && <Gold g={live.gold} />}

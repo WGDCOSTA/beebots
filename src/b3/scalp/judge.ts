@@ -16,7 +16,7 @@ export interface Stats {
 }
 
 const VERSIONS = 200;
-const MIN_CONTROL = 0.95;
+export const MIN_CONTROL = 0.95;
 const MIN_FACTOR = 1.15;
 const MAX_DAY = 0.25;
 const MAX_LUCK = 0.05;
@@ -41,14 +41,11 @@ export function stats(run: Run, days: number): Stats {
   };
 }
 
-/**
- * Share of 200 random versions that this run beats, in average reais per trade. Each version repeats the run's trades,
- * with the same stop and target distances and nearly the same time of day, on another day and to a random side.
- */
-export function beatsControl(run: Run, days: Day[], target: Target, seed: number): number {
-  const n = run.trades.length;
+/** The run's trades in 200 random versions, each with the same stop and target distances and nearly the same time of day, on
+ * any of `days` and to a random side: the reais of each version, and its trades. */
+function versions(run: Run, days: Day[], target: Target, seed: number): Array<{ reais: number; trades: number }> {
   const open = days.filter((d) => d.candles.length);
-  if (!n || !open.length) return 0;
+  if (!run.trades.length || !open.length) return [];
   let state = seed >>> 0 || 1;
   const random = () => {
     // xorshift32
@@ -64,24 +61,30 @@ export function beatsControl(run: Run, days: Day[], target: Target, seed: number
     const order = run.orders[i]!.order;
     return { clock: t.in - midnight(t.date), order: { ...order, stop: (t.entry - t.side * slip - order.stop) * t.side } };
   });
-  const mine = profit(run) / n;
-  let beaten = 0;
-  for (let v = 0; v < VERSIONS; v++) {
-    let sum = 0;
-    let count = 0;
+  return Array.from({ length: VERSIONS }, () => {
+    const out = { reais: 0, trades: 0 };
     for (const { clock, order } of trades) {
       const day = open[Math.floor(random() * open.length)]!;
       const wanted = midnight(day.date) + clock + (random() - 0.5) * 3_600_000;
       const at = Math.max(day.candles[0]!.end, Math.min(wanted, lastEntry(day) - 1));
       const t = single(day, at, { ...order, side: random() < 0.5 ? 1 : -1 }, target, target === "surf" ? Infinity : at + run.hold * length);
       if (!t) continue;
-      sum += t.reais;
-      count++;
+      out.reais += t.reais;
+      out.trades++;
     }
-    if (!count || mine > sum / count) beaten++;
-  }
-  return beaten / VERSIONS;
+    return out;
+  });
 }
+
+/** Share of the random versions that this run beats, in average reais per trade. */
+export function beatsControl(run: Run, days: Day[], target: Target, seed: number): number {
+  const all = versions(run, days, target, seed);
+  const mine = profit(run) / run.trades.length;
+  return all.filter((v) => !v.trades || mine > v.reais / v.trades).length / (all.length || 1);
+}
+
+/** For one session at a time, to add up later: what each random version made with its trades. Empty without trades. */
+export const chances = (run: Run, day: Day, target: Target, seed: number): number[] => versions(run, [day], target, seed).map((v) => Math.round(100 * v.reais) / 100);
 
 const CONTROL = (c: number) => `ganha de só ${pct(c, 1)} das versões com entrada aleatória (mínimo: ${pct(MIN_CONTROL)})`;
 

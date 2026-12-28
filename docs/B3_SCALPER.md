@@ -184,8 +184,51 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 - **Número do centro:** pregões novos contados pelo diário, dos 250 do primeiro veredito.
 - **Toque em uma abelha** para ver a origem, os indicadores, os resultados e quanto falta para ela se aposentar. Toque em um indicador para ver quem o usa.
 
-A página muda sozinha com as contas das abelhas, o diário e as aposentadorias. **As abelhas ainda não criam nem mudam regras sozinhas**: pelo projeto, isso só pode
-começar depois de 60 pregões novos, e essa parte não está programada. Uma regra nova entra à mão em `dashboard/src/b3Lineage.ts`; um teste falha se ela for esquecida.
+A página muda sozinha com as contas das abelhas, o diário e as aposentadorias. Uma regra nova feita por nós entra à mão em
+`dashboard/src/b3Lineage.ts`; um teste falha se ela for esquecida. As criadas pelas próprias abelhas aparecem em **Ideias em teste**.
+
+## Como as abelhas aprendem sozinhas
+
+Acontece no comando da noite, `pnpm b3:scalp diario`. Se o aprendizado falhar, o time segue com as mesmas regras. Rode `pnpm b3:scalp antigos` uma vez:
+sem os anos antigos, quase nenhuma ideia tem motivo suficiente.
+
+1. **A ideia.** Uma vez por semana nascem até 5 ideias, no máximo uma por regra. Cada uma é uma regra que já existe com **uma peça trocada**: o horário, o tipo
+   de mercado (agitado, calmo, com tendência ou de lado), a distância do stop ou a saída. O motivo, com números, é gravado antes do teste e não pode ser alterado.
+2. **O passado só reprova.** A ideia é testada nos últimos 60 pregões e nos anos antigos. Passar aqui não prova nada, porque foi olhando o passado que ela nasceu.
+   O período do cofre fica de fora.
+3. **O estágio.** Até 6 ideias por vez operam só no papel, em pregões que vieram depois delas. Com 60 pregões e 30 operações, cada uma é julgada **uma única
+   vez**: precisa dar lucro com o dobro dos custos e ganhar de 95% das entradas sorteadas. Quem opera pouco sai aos 250 pregões.
+4. **O time.** Uma ideia aprovada só entra quando uma regra do mesmo ativo se aposenta. São 3 lugares por ativo, e ninguém é trocado por ter ido melhor nos
+   últimos dias. Ela entra com um limite de queda próprio e se aposenta se passar dele.
+5. **O selo “comprovada”.** Só sai com 250, 500 ou 750 pregões no time, e fica mais difícil a cada ideia que chega ao estágio. Em simulações sem vantagem nenhuma,
+   o processo inteiro deu esse selo em menos de 5% das vezes.
+
+Como a contagem começa em 04/01/2027, a primeira ideia só pode ser julgada por volta de abril. As abelhas nunca mudam os limites de perda, o número de contratos,
+estas regras nem o que já foi anotado. Ideias que usem os marcadores e o agressor ficam para depois: precisam de 60 pregões novos com esses dados.
+
+## A Gazeta: notícias e alertas
+
+A Gazeta lê, a cada 2 minutos, InfoMoney, Money Times, Investing, MarketWatch, Agência Brasil e o Fed. Com a sua chave gratuita da **Finnhub**, lê também as
+manchetes internacionais dela: abra **Dados**, **Notícias da Finnhub**, e cole a chave no computador onde o Beebots roda. Ela fica em `data\b3\finnhub.json`, não
+aparece mais na tela e não entra na cópia de segurança.
+
+- **Uma fonte sozinha** só aparece na página inicial, com o link.
+- **Alerta:** duas fontes diferentes com o mesmo assunto grave em até 30 minutos, ou uma fonte e um salto do preço em 10 minutos (0,5% no mini índice, 0,4% no mini dólar).
+- **O que o alerta faz:** as abelhas dos mercados atingidos ficam 15 minutos sem entrar, e o celular toca (dias úteis, das 8h às 18h30). Quem está em operação
+  continua com o stop. São no máximo 4 alertas por dia, e o mesmo assunto só repete depois de 1 hora e com um novo salto do preço.
+
+**Limites:** as manchetes chegam de segundos a vários minutos depois do preço. É uma proteção, e não um sinal: não adivinha o lado e não abre operação. O assunto é
+reconhecido por palavras fixas, em `src/b3/news/topics.ts`, que podem errar. Guerras que são notícia todo dia (Ucrânia, Gaza e Líbano) não contam. Cada alerta
+anota o que o preço fez nos 15 minutos seguintes, em `alertas.sqlite`, para medir depois se vale a pena.
+
+## A página de mercados
+
+`#/b3/mercados` mostra 46 índices de bolsas do mundo, mais dólar, petróleo, metais, VIX e Bitcoin: preço, variação do dia, do dia anterior, da semana, do mês e do
+ano, a posição entre a mínima e a máxima de 12 meses e o horário de cada bolsa **em Brasília**, com a mudança de horário de cada país.
+
+**Limites:** os preços vêm do serviço público do site do Yahoo, com até 20 minutos de atraso. Ele não é uma API oficial e pode mudar ou parar sem aviso. São pedidos só com a página
+aberta, e nenhuma abelha os usa. Os horários são os normais: em feriado, a bolsa aparece como “Sem negócios” cerca de uma hora depois da abertura. Para seis
+índices (Polônia, Tailândia, Vietnã, Filipinas, Arábia Saudita e Egito) a fonte só traz a variação do dia. Argentina, Chile e Colômbia ficaram de fora por falta de dados.
 
 ## O diário dos sinais
 

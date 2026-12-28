@@ -14,6 +14,9 @@ import { LiveStore } from "../src/b3/scalp/live-store.js";
 import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { GoldAgent } from "../src/b3/gold/agent.js";
+import { NewsKey } from "../src/b3/news/finnhub.js";
+import { Newsroom } from "../src/b3/news/room.js";
+import { World } from "../src/b3/world/markets.js";
 import { NightAgent } from "../src/b3/night/agent.js";
 import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
@@ -87,7 +90,8 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    const newsKey = new NewsKey(dir);
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -115,6 +119,27 @@ describe("B3 server", () => {
     expect(r.status).toBe(200);
     expect(JSON.parse(r.body)).toMatchObject({ trusted: true });
     expect(JSON.parse(r.body).assets).toHaveLength(7);
+  });
+
+  it("shows the markets of the world and what the bees learned, for the owner only", async () => {
+    for (const p of ["/b3/mercados", "/b3/scalp/aprendizado"]) expect((await call("GET", p)).status, p).toBe(401);
+    const s = await session();
+    const world = JSON.parse((await call("GET", "/b3/mercados", s)).body) as { markets: Array<{ id: string; price: number | null }> };
+    expect(world.markets.find((m) => m.id === "ibovespa")).toMatchObject({ price: null, phase: { state: "aberta" } });
+    expect(JSON.parse((await call("GET", "/b3/scalp/aprendizado", s)).body)).toMatchObject({ tried: 0, ideas: [], places: { stage: { used: 0, of: 6 }, team: { WIN: { used: 3, of: 3 }, WDO: { used: 3, of: 3 } } } });
+    expect(JSON.parse((await call("GET", "/b3/snapshot", s)).body)).toMatchObject({ room: { alert: null, headlines: [] } });
+  });
+
+  it("keeps the news key without ever showing it again", async () => {
+    const key = "abcdefghij0123456789";
+    expect((await call("POST", "/b3/avisos/noticias", {}, JSON.stringify({ key }))).status).toBe(401);
+    const s = await session();
+    expect((await call("POST", "/b3/avisos/noticias", s, '{"key":"curta"}')).status).toBe(400);
+    const r = await call("POST", "/b3/avisos/noticias", s, JSON.stringify({ key }));
+    expect(JSON.parse(r.body)).toMatchObject({ news: { on: true } });
+    for (const p of ["/b3/avisos", "/b3/snapshot"]) expect((await call("GET", p, s)).body, p).not.toContain(key);
+    expect(r.body).not.toContain(key);
+    expect(JSON.parse((await call("POST", "/b3/avisos/noticias", s, '{"key":null}')).body)).toMatchObject({ news: { on: false } });
   });
 
   it("turns the phone on, tests it and copies, for the owner only", async () => {

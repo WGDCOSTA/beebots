@@ -7,7 +7,7 @@ import { b3Time } from "../src/b3/calendar.js";
 import type { ReaderStatus } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { fromBars } from "../src/b3/scalp/candles.js";
-import { FROZEN } from "../src/b3/scalp/frozen.js";
+import { FROZEN, type Rule } from "../src/b3/scalp/frozen.js";
 import { LiveStore } from "../src/b3/scalp/live-store.js";
 import { checkLive, LiveSignals } from "../src/b3/scalp/live.js";
 import { DiaryStore } from "../src/b3/scalp/diary-store.js";
@@ -61,7 +61,8 @@ class Scene {
     this.market = new B3Market(this.store, () => this.now);
     this.signals = this.engine();
   }
-  engine = () => new LiveSignals({ dir: this.dir, store: this.store, market: this.market, live: this.live, now: () => this.now, log: (s) => this.said.push(s) });
+  engine = () => new LiveSignals({ dir: this.dir, store: this.store, market: this.market, live: this.live, born: () => this.born, now: () => this.now, log: (s) => this.said.push(s) });
+  born: Rule[] = [];
   restart() { this.market = new B3Market(this.store, () => this.now); this.signals = this.engine(); }
   /** The price now, or `last`, one tick between the sides. */
   quote(last?: number) {
@@ -88,6 +89,21 @@ const pick = (keep: (w: Wanted) => boolean = () => true) => {
 const s0 = (method: string) => FROZEN.rules.find((r) => r.method === method)!;
 
 describe("live signals", () => {
+  it("a rule born from another gives its own signals, when its parent does and its condition allows", async () => {
+    const date = BEFORE.slice(6).find((d) => wanted.get(d)!.length)!;
+    const first = wanted.get(date)![0]!;
+    const hour = Math.floor((first.at - b3Time(date, "00:00")) / 3_600_000);
+    const s = new Scene(date);
+    const born = (code: string): Rule => ({ ...s0(first.method), method: `${first.method}~${code}`, watch: false });
+    s.born = [born(`h${hour}-${hour + 1}`), born(`h${hour + 1}-${hour + 2}`)];
+    s.restart();
+    await s.signals.ready();
+    s.at(first.at + 1000);
+    const at = (r: Rule) => s.kept().filter((x) => x.method === r.method && x.signalAt === first.at).length;
+    expect(s.born.map(at)).toEqual([1, 0]);
+    expect(s.rule(s.born[0]!.method)).toMatchObject({ watch: false, signal: { signalAt: first.at, late: false } });
+  });
+
   it("minute by minute, are the simulator's, each one on time and written once", async () => {
     let n = 0;
     for (const date of BEFORE.slice(7)) {

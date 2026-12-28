@@ -58,6 +58,35 @@ describe("following a signal", () => {
     }
     expect(n).toBeGreaterThan(20);
   });
+  it("in surf, the stop follows the closed candles as in the simulator", () => {
+    const ends = new Set<string>();
+    let n = 0;
+    for (const r of FROZEN.rules.filter((x) => x.minutes === 5)) {
+      const days = BEFORE.map((d) => { const t = ticks(r.asset, d); return fromBars(t.symbol, d, minutes(t), r.asset, 5); });
+      const { trades, orders } = simulate(METHODS.find((m) => m.id === r.method)!, days, "surf");
+      trades.forEach((t, i) => {
+        const day = days.find((d) => d.date === t.date)!;
+        const signalAt = Math.floor(t.in / 300_000) * 300_000;
+        // One that waits for its price may go in at any minute; the live screen goes in at the close.
+        if (t.in !== signalAt || orders[i]!.order.level !== null) return;
+        const f = new Follow({ asset: r.asset, side: t.side, entry: t.entry, leave: leaveOf(t.in, Infinity, 5, day.closeMs), ...plan(orders[i]!.order, "surf", r.asset, t.entry), trail: { minutes: 5, before: day.bars!.filter((b) => b.ts < signalAt && b.ts >= signalAt - 300_000) } });
+        const end = day.bars!.filter((b) => b.ts >= t.in).reduce<ReturnType<Follow["bar"]>>((e, b) => e ?? f.bar(b), null) ?? f.last(day.bars!.at(-1)!);
+        expect([end.why, end.reais.toFixed(4)], `${r.method} ${t.date}`).toEqual([t.why, t.reais.toFixed(4)]);
+        ends.add(end.why);
+        n++;
+      });
+    }
+    expect(n).toBeGreaterThan(20);
+    expect(ends).toContain("stop móvel");
+  });
+  it("in surf, the quotes follow the stop that the minutes moved", () => {
+    const make = () => new Follow({ asset: "WIN", side: 1, entry: 1000, stop: 900, target: null, breakeven: null, leave: { at: 1e9, why: "fechamento" }, trail: { minutes: 5, before: [] } });
+    const [m, q] = [make(), make()];
+    for (let i = 0; i < 5; i++) expect(m.bar({ ts: i * 60_000, o: 1000 + 40 * i, l: 1000 + 40 * i, h: 1050 + 40 * i, c: 1040 + 40 * i, vol: 1, trades: 1 })).toBeNull();
+    q.learn(m);
+    expect(q.stop).toBe(995);
+    expect(q.quote(990, 995, 400_000)).toMatchObject({ price: 990, why: "stop móvel" });
+  });
 });
 
 describe("size of a position", () => {

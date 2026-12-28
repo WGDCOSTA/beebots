@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import type { DiaryDay } from "../src/b3/scalp/diary-store.js";
-import { FROZEN } from "../src/b3/scalp/frozen.js";
+import { FROZEN, type Rule } from "../src/b3/scalp/frozen.js";
 import { LiveStore, type LiveSignal, type Result } from "../src/b3/scalp/live-store.js";
 import { LIMITS, Team } from "../src/b3/scalp/team.js";
 
@@ -15,11 +15,13 @@ class Scene {
   said: string[] = [];
   team = this.engine();
   news: { name: string; from: number; until: number } | null = null;
-  engine() { return new Team({ live: this.live, days: () => this.days, pause: (at) => (this.news && at >= this.news.from && at < this.news.until ? this.news : null), now: () => this.now, log: (s) => this.said.push(s) }); }
+  /** Born from another rule, and in the team. */
+  born: Rule[] = [];
+  engine() { return new Team({ live: this.live, born: () => this.born, days: () => this.days, pause: (at) => (this.news && at >= this.news.from && at < this.news.until ? this.news : null), now: () => this.now, log: (s) => this.said.push(s) }); }
   /** A signal at the close of a candle, looked at a second later. The stop, in WIN, is worth R$ 100 a contract. */
   signal(method: string, time: string, o: Partial<LiveSignal> = {}, date = DAY) {
     const signalAt = b3Time(date, time);
-    const asset = FROZEN.rules.find((r) => r.method === method)!.asset;
+    const asset = [...FROZEN.rules, ...this.born].find((r) => r.method === method)!.asset;
     const price = asset === "WIN" ? { entry: 130000, stop: 129500 } : { entry: 5400, stop: 5390 };
     const s: LiveSignal = { asset, date, symbol: `${asset}G27`, method, signalAt, side: 1, shownAt: signalAt + 1000, late: false, ...price, far: 1000, breakeven: null, ...o };
     this.live.add(s);
@@ -48,6 +50,21 @@ describe("the team", () => {
     const { bees } = new Scene().team.view();
     expect(bees.map((b) => b.method)).toEqual(FROZEN.rules.map((r) => r.method));
     expect(bees.filter((b) => !b.training)).toHaveLength(6);
+  });
+
+  it("one born from another works in the team, under the same limits, and leaves at its own fall", () => {
+    const s = new Scene();
+    const id = "engolfo-manha~s2";
+    s.born = [{ method: id, asset: "WIN", minutes: 5, target: "curto", fall: 250, watch: false }];
+    s.play(id, "09:30", -100);
+    expect(s.bee(id)).toMatchObject({ training: false, name: "Engolfo da manhã em dia curto (nosso), stop 2 vezes", today: { trades: 1, reais: -500 } });
+    expect(s.team.view()).toMatchObject({ today: -500, room: LIMITS.day - 500 });
+    s.play(id, "10:00", -200, {});
+    s.now = b3Time(NEXT, "09:00");
+    s.signal(id, "09:30", {}, NEXT);
+    s.team.tick();
+    expect(s.did().at(-1)).toBe("regra aposentada");
+    expect(s.bee(id).retired).toMatchObject({ date: NEXT, fall: 300 });
   });
 
   it("goes in once on a fresh signal, with the contracts that fit in the risk of a trade", () => {

@@ -163,7 +163,7 @@ export function screenAll(d: Common & { dir: string }): ScalpReport {
 }
 
 /** `coarse`: this month's sessions, as if only candles of the old years' size were known. */
-function inThePast(c: Combination, past: Day[], coarse: Day[], now: Stats): Old | null {
+export function inThePast(c: Pick<Combination, "m" | "target">, past: Day[], coarse: Day[], now: Stats): Old | null {
   if (!past.length) return null;
   const { trades, perTrade, total } = stats(simulate(c.m, past, c.target), past.length);
   const month = stats(simulate(c.m, coarse, c.target), coarse.length);

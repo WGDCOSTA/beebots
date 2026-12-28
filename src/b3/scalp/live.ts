@@ -7,8 +7,9 @@ import type { Dollar, Index } from "../night/agent.js";
 import type { B3Store } from "../store.js";
 import type { Bar } from "../types.js";
 import { fromBars, type C, type Minutes } from "./candles.js";
+import { methodOf } from "./change.js";
 import type { DiaryDay } from "./diary-store.js";
-import { BEFORE, closeBefore, Days, methodOf, minutesOf } from "./diary.js";
+import { BEFORE, closeBefore, Days, minutesOf } from "./diary.js";
 import { ASSETS, contractOn, lastSession, type Asset } from "./download.js";
 import { contractsFor, Follow, leaveOf, reaisAt, type Exit } from "./follow.js";
 import { FROZEN, type Rule } from "./frozen.js";
@@ -25,7 +26,6 @@ const BLIND_MS = 5_000;
 /** For who enters by hand. A warning, not a tested rule. */
 const INVITE_MS = 60_000;
 const INVITE_MOVE = 0.25;
-const RULES: readonly Rule[] = FROZEN.rules;
 /** More minutes missing than this, and today's averages would be of another market. */
 const MAX_MISSING = 5;
 /** Earlier sessions of the same prices that the rules need. */
@@ -138,6 +138,8 @@ interface Deps {
   store: B3Store;
   market: B3Market;
   live: LiveStore;
+  /** The rules that were born from others and are in the team since before a day. */
+  born?(date: string): Rule[];
   now?: () => number;
   log(s: string): void;
 }
@@ -149,6 +151,7 @@ export class LiveSignals {
   private loading: Promise<void> = Promise.resolve();
   private retryAt = 0;
   private error: string | null = null;
+  private rules: readonly Rule[] = FROZEN.rules;
   private now: () => number;
 
   constructor(private d: Deps) {
@@ -163,6 +166,7 @@ export class LiveSignals {
 
   private open(date: string): void {
     this.date = date;
+    this.rules = [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
     this.days = new Days({ dir: this.d.dir, candles: fromStore(this.d.store) });
     this.sides = ASSETS.map((asset): Side => ({ asset, history: null, note: null, seen: "", signals: [], results: new Map(), held: new Map(), passed: new Set(), since: Infinity, until: -Infinity }));
     for (const s of this.d.live.signals(date)) {
@@ -247,6 +251,7 @@ export class LiveSignals {
 
   /** The mini index, to tell whether its move comes from abroad. */
   index = (): Index => this.level("WIN");
+  symbol = (asset: Asset): string | null => (this.date ? contractOn(asset, this.date) : null);
   /** Where a contract is, and where it closed on the eve. */
   level(asset: Asset): Index {
     return { quote: this.trusted(asset), close: this.earlier(asset).at(-1)?.c ?? null };
@@ -282,7 +287,7 @@ export class LiveSignals {
       const end = closeBefore(last.ts + MINUTE, m);
       return [m, { end, day: { ...fromBars(symbol, this.date, bars.filter((b) => b.ts < end), side.asset, m), bars } }];
     }));
-    for (const rule of RULES.filter((r) => r.asset === side.asset)) {
+    for (const rule of this.rules.filter((r) => r.asset === side.asset)) {
       const { end, day } = known.get(rule.minutes)!;
       for (const { at, order } of simulateDay(methodOf(rule.method), day, past.get(rule.minutes)!, rule.target).orders) {
         const signalAt = closeBefore(at, rule.minutes);
@@ -314,8 +319,10 @@ export class LiveSignals {
     if (s.entry === null && !first) return null;
     const entry = s.entry ?? first!.o + s.side * ENTRY_TICKS * tick;
     const away = (d: number | null) => (d === null ? null : onTick(entry + s.side * d, tick));
-    const leave = leaveOf(s.signalAt, methodOf(s.method).hold ?? HOLD, RULES.find((r) => r.method === s.method)!.minutes, closeMs);
-    const follow = () => new Follow({ asset: s.asset, side: s.side, entry, stop: s.stop, target: away(s.far), breakeven: away(s.breakeven), leave });
+    const { minutes = 5, target } = this.rules.find((r) => r.method === s.method) ?? {};
+    const surf = target === "surf";
+    const leave = leaveOf(s.signalAt, surf ? Infinity : (methodOf(s.method).hold ?? HOLD), minutes, closeMs);
+    const follow = () => new Follow({ asset: s.asset, side: s.side, entry, stop: s.stop, target: away(s.far), breakeven: away(s.breakeven), leave, ...(surf && { trail: { minutes, before: bars.filter((b) => b.ts < s.signalAt && b.ts >= s.signalAt - minutes * MINUTE) } }) });
     return { signal: s, entry, quotes: follow(), minutes: follow(), next: s.signalAt };
   }
 
@@ -373,7 +380,7 @@ export class LiveSignals {
     });
     return {
       assets, error: this.error,
-      rules: FROZEN.rules.map((r) => {
+      rules: this.rules.map((r) => {
         const side = this.sides.find((x) => x.asset === r.asset)!;
         const quote = snap.assets.find((a) => a.root === r.asset)!;
         const last = side.signals.findLast((s) => s.method === r.method);

@@ -3,8 +3,9 @@
 // screen found. It leaves a rule for good when the rule falls too much, and never runs after the one that did best
 // lately. The rules that are only watched train apart: their money is not the team's. It cannot send an order.
 import { b3Date } from "../calendar.js";
+import { methodOf } from "./change.js";
 import type { DiaryDay } from "./diary-store.js";
-import { largestFall, methodOf } from "./diary.js";
+import { largestFall } from "./diary.js";
 import type { Asset } from "./download.js";
 import { contractsFor, reaisAt } from "./follow.js";
 import { FROZEN, type Rule } from "./frozen.js";
@@ -20,9 +21,6 @@ const GOAL = 500;
 const LATE_MS = 10_000;
 const LAST = 10;
 
-const RULES: readonly Rule[] = FROZEN.rules;
-const orderOf = (method: string) => RULES.findIndex((r) => r.method === method);
-const trains = (method: string) => RULES[orderOf(method)]!.watch;
 const keyOf = (s: Pick<LiveSignal, "date" | "method" | "signalAt">) => `${s.date} ${s.method} ${s.signalAt}`;
 const sum = (a: number[]) => a.reduce((t, x) => t + x, 0);
 
@@ -81,10 +79,12 @@ export interface TeamView extends Account {
 
 interface Deps {
   live: LiveStore;
+  /** The rules that were born from others and are in the team since before a day. */
+  born?(date: string): Rule[];
   /** What the nights wrote down. */
   days(): DiaryDay[];
   /** The news that keeps everyone out at a time. */
-  pause(at: number): { name: string } | null;
+  pause(at: number, asset: Asset): { name: string } | null;
   now?: () => number;
   log(s: string): void;
 }
@@ -100,6 +100,9 @@ export class Team {
   private ops = new Map<string, Op>();
   private date = "";
   private error: string | null = null;
+  private rules: readonly Rule[] = FROZEN.rules;
+  private orderOf = (method: string) => this.rules.findIndex((r) => r.method === method);
+  private trains = (method: string) => this.rules[this.orderOf(method)]?.watch ?? true;
   private now: () => number;
 
   constructor(private d: Deps) {
@@ -113,6 +116,7 @@ export class Team {
       const now = this.now();
       const date = b3Date(now);
       if (date !== this.date) {
+        this.rules = [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
         this.read();
         this.retire(date);
         this.date = date;
@@ -122,8 +126,8 @@ export class Team {
         op.result = this.d.live.result(op.signal);
         if (op.result) changed = true;
       }
-      const fresh = this.d.live.signals(date).filter((s) => orderOf(s.method) >= 0 && !this.ops.has(keyOf(s)));
-      for (const signal of fresh.sort((a, b) => a.signalAt - b.signalAt || orderOf(a.method) - orderOf(b.method))) {
+      const fresh = this.d.live.signals(date).filter((s) => this.orderOf(s.method) >= 0 && !this.ops.has(keyOf(s)));
+      for (const signal of fresh.sort((a, b) => a.signalAt - b.signalAt || this.orderOf(a.method) - this.orderOf(b.method))) {
         const size = this.size(signal, now);
         const decision = typeof size === "string" ? { taken: false, why: size, contracts: 0 } : { taken: true, why: null, contracts: size };
         // Written first: a position that could not be kept is not opened.
@@ -155,7 +159,7 @@ export class Team {
     const days = this.d.days().filter((x) => x.state === "ok" && x.date >= FROZEN.from && x.date < today);
     const night = new Set(days.map((x) => `${x.asset} ${x.date}`));
     const signals = this.d.live.signals().filter((s) => s.date >= FROZEN.from && s.date < today && !night.has(`${s.asset} ${s.date}`));
-    for (const r of RULES) {
+    for (const r of this.rules) {
       if (known.has(r.method)) continue;
       const seen = [
         ...days.flatMap((x) => (x.asset === r.asset ? x.entries.filter((e) => e.method === r.method).map((e) => ({ at: e.signalAt, reais: e.trade.reais })) : [])),
@@ -170,7 +174,7 @@ export class Team {
 
   /** What can still be lost today. A gain does not make room for a larger loss. */
   private room(date: string, training: boolean): number {
-    const ops = this.taken(date, (m) => trains(m) === training);
+    const ops = this.taken(date, (m) => this.trains(m) === training);
     const atRisk = sum(ops.filter((o) => !o.result).map((o) => o.contracts * atStop(o.signal)));
     return Math.max(0, LIMITS.day + Math.min(0, sum(ops.map(reaisOf))) - atRisk);
   }
@@ -185,7 +189,7 @@ export class Team {
   private size(s: LiveSignal, now: number): number | string {
     if (s.late || s.entry === null || now - s.shownAt > LATE_MS) return "atrasado";
     if (this.d.live.retired().some((r) => r.method === s.method)) return "regra aposentada";
-    const news = this.d.pause(now);
+    const news = this.d.pause(now, s.asset);
     if (news) return `notícia: ${news.name}`;
     if (this.taken(s.date, (m) => m === s.method).some((o) => !o.result)) return "posição aberta";
     const points = (s.entry - s.stop) * s.side;
@@ -193,20 +197,20 @@ export class Team {
     const limit = this.limit(s.method, s.date);
     if (limit) return limit;
     const wanted = Math.min(LIMITS.contracts, Math.max(1, contractsFor(s.asset, points, LIMITS.risk)));
-    return Math.min(wanted, Math.floor(this.room(s.date, trains(s.method)) / atStop(s))) || "limite de perda do dia";
+    return Math.min(wanted, Math.floor(this.room(s.date, this.trains(s.method)) / atStop(s))) || "limite de perda do dia";
   }
 
   view(): TeamView {
     const today = b3Date(this.now());
-    const all = [...this.ops.values()].sort((a, b) => a.signal.signalAt - b.signal.signalAt || orderOf(a.signal.method) - orderOf(b.signal.method));
+    const all = [...this.ops.values()].sort((a, b) => a.signal.signalAt - b.signal.signalAt || this.orderOf(a.signal.method) - this.orderOf(b.signal.method));
     const done = all.filter(ended);
-    const own = done.filter((o) => !trains(o.signal.method));
+    const own = done.filter((o) => !this.trains(o.signal.method));
     const byDay = new Map<string, number>();
     for (const o of own.filter(counts)) byDay.set(o.signal.date, (byDay.get(o.signal.date) ?? 0) + reaisOf(o));
     const days = [...byDay.values()];
     const retired = this.d.live.retired();
     return {
-      bees: RULES.map((r): BeeView => {
+      bees: this.rules.map((r): BeeView => {
         const mine = all.filter((o) => o.signal.method === r.method);
         const day = mine.filter((o) => o.taken && o.signal.date === today);
         const open = day.find((o) => !o.result);

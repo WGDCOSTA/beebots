@@ -1,4 +1,6 @@
 // Why each rule gives a signal, in the owner's language. The words must say what `own.ts` checks, and no more.
+import { labelOf, parentOf } from "./change.js";
+
 interface Reason {
   buy: string;
   sell: string;
@@ -113,4 +115,12 @@ const REASONS: Record<string, Reason> = {
   },
 };
 
-export const reasonOf = (method: string): Reason => REASONS[method]!;
+export function reasonOf(method: string): Reason {
+  const born = parentOf(method);
+  if (!born) return REASONS[method]!;
+  const parent = REASONS[born.parent]!;
+  const { change } = born;
+  const add = ` Versão com ${labelOf(change).replace(/^só com /, "").replace(/^só /, "entrada ")}.`;
+  const hours = change.piece === "horario" ? { from: Math.max(parent.from ?? 0, change.from), until: Math.min(parent.until ?? 24, change.until) } : {};
+  return { ...parent, buy: parent.buy + add, sell: parent.sell + add, ...hours };
+}

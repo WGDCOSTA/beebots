@@ -78,7 +78,7 @@ const COST_GATE = 2;
 /** Zero: how far the price goes beyond the new stop before the stop moves there. */
 const ROOM_TICKS = 2;
 /** Surf: the stop goes behind this many closed candles. */
-const TRAIL_CANDLES = 2;
+export const TRAIL_CANDLES = 2;
 /** Earlier candles handed to a method: more than any of its indicators remembers. */
 const KEEP = 14 * 600;
 
@@ -267,6 +267,9 @@ export function distanceTo(target: Target, o: Order, asset: Asset): number {
   return Math.ceil((Number(target.slice("lucro".length)) + 2 * fee) / point / tick - 1e-9) * tick;
 }
 
+/** A tick beyond all of these candles, against the position. */
+export const behind = (candles: Array<{ h: number; l: number }>, side: 1 | -1, tick: number): number => (side > 0 ? Math.min(...candles.map((x) => x.l)) : Math.max(...candles.map((x) => x.h))) - side * tick;
+
 /** Surf, at the close of candle i: once the gain has equalled the first risk, the stop goes behind the last candles. */
 function trail(p: Position, candles: C[], i: number, tick: number): void {
   const t = p.trail!;
@@ -275,9 +278,7 @@ function trail(p: Position, candles: C[], i: number, tick: number): void {
   const far = c.ts >= p.at ? (p.side > 0 ? c.h : c.l) : c.c;
   t.best = Math.max(t.best, (far - p.entry) * p.side);
   if (t.best < t.risk) return;
-  let behind = p.side > 0 ? Infinity : -Infinity;
-  for (const x of candles.slice(Math.max(0, i + 1 - TRAIL_CANDLES), i + 1)) behind = p.side > 0 ? Math.min(behind, x.l) : Math.max(behind, x.h);
-  const stop = behind - p.side * tick;
+  const stop = behind(candles.slice(Math.max(0, i + 1 - TRAIL_CANDLES), i + 1), p.side, tick);
   if ((stop - p.stop) * p.side <= 0) return;
   p.stop = stop;
   t.moved = true;

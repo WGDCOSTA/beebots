@@ -1,5 +1,5 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
-// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent and an agent of the night read public prices abroad. It cannot trade: there is no order code here or in the reader.
+// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent and an agent of the night read public prices abroad, and one more reads the news. It cannot trade: there is no order code here or in the reader.
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,9 +15,13 @@ import { GoldAgent } from "./gold/agent.js";
 import { Board } from "./indicators/board.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
+import { NewsKey } from "./news/finnhub.js";
+import { Newsroom } from "./news/room.js";
+import type { Market } from "./news/topics.js";
 import { NightAgent } from "./night/agent.js";
 import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
+import { LearnStore } from "./scalp/learn-store.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
 import { Agenda } from "./scalp/news.js";
@@ -30,9 +34,11 @@ import { Tape } from "./stats/tape.js";
 import { B3Store } from "./store.js";
 import { ASSETS } from "./types.js";
 import { WarningWatch } from "./watch.js";
+import { World } from "./world/markets.js";
 
 const CHECK_MS = 5000;
 const DAY_MS = 86_400_000;
+const MOVE_MS = 10 * 60_000;
 const COPY_CHECK_MS = 60_000;
 const COPY_TIMEOUT_MS = 10 * 60_000;
 const CLI = fileURLToPath(new URL(`../tools/b3${import.meta.url.endsWith(".ts") ? ".ts" : ".js"}`, import.meta.url));
@@ -68,28 +74,55 @@ function main(): void {
 
   const file = join(cfg.dir, "sinais.sqlite");
   const live = new LiveStore(file);
-  const signals = new LiveSignals({ dir: cfg.dir, store, market, live, log: (s) => log.warn(redactString(s)) });
+  const learned = <T>(read: (x: LearnStore) => T): T => {
+    const book = new LearnStore(file, { readOnly: true });
+    try {
+      return read(book);
+    } finally {
+      book.close();
+    }
+  };
+  /** Read when the day starts: who the night put into the team works from the next session on. */
+  const born = (date: string) => learned((x) => x.team().filter((t) => t.after < date).map((t) => t.rule));
+  const signals = new LiveSignals({ dir: cfg.dir, store, market, live, born, log: (s) => log.warn(redactString(s)) });
   const nights = () => {
     const diary = new DiaryStore(file, { readOnly: true });
     try {
-      return diary.days();
+      return learned((x) => x.joined(diary.days()));
     } finally {
       diary.close();
     }
   };
   const agenda = new Agenda(cfg.dir);
-  const team = new Team({ live, days: nights, pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)) });
+  const priceOf = (m: Market): number | null => {
+    if (m === "XAU") return gold.view().price;
+    const { quote } = signals.level(m);
+    return quote && (quote.bid + quote.ask) / 2;
+  };
+  const newsKey = new NewsKey(cfg.dir);
+  const newsroom: Newsroom = new Newsroom({
+    path: join(cfg.dir, "alertas.sqlite"), fetch, key: newsKey.get, price: priceOf, tell: (n) => void phone.send(n), log: (s) => log.warn(redactString(s)),
+    move: (m) => {
+      if (m === "XAU") return null;
+      const [now, symbol] = [priceOf(m), signals.symbol(m)];
+      if (now === null || !symbol) return null;
+      const at = Date.now();
+      const [first] = store.bars(symbol, at - MOVE_MS, at);
+      return first ? now / first.o - 1 : null;
+    },
+  });
+  const team = new Team({ live, born, days: nights, pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) });
   // Gold moves with the American numbers; Brazil's do not matter to it.
   const abroad = (at: number) => {
     const news = agenda.pause(at);
     return news?.name.includes("EUA") ? news : null;
   };
-  const gold = new GoldAgent({ path: join(cfg.dir, "ouro.sqlite"), fetch, pause: abroad, log: (s) => log.warn(redactString(s)) });
+  const gold = new GoldAgent({ path: join(cfg.dir, "ouro.sqlite"), fetch, pause: (at) => abroad(at) ?? newsroom.pause(at, "XAU"), log: (s) => log.warn(redactString(s)) });
   const night = new NightAgent({
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
-    pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
+    pause: (at) => agenda.pause(at) ?? newsroom.pause(at, "WDO"), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, newsroom, newsKey, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -119,6 +152,7 @@ function main(): void {
       live.stop();
       gold.stop();
       night.stop();
+      newsroom.stop();
       process.exit(0);
     });
     server.closeAllConnections();

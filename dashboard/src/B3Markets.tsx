@@ -1,0 +1,221 @@
+// #/b3/mercados: the stock indexes of the world, how much each moved, and when it opens, in Brasília's time. To look at
+// only: no bee follows these prices, which come up to 20 minutes late.
+import { useEffect, useState } from "react";
+import { Choice, Head, Login, number, useAnswer } from "./B3Shell";
+import { Waiting } from "./B3Tape";
+
+type Region = "americas" | "europa" | "asia" | "oriente" | "outros";
+type State = "aberta" | "almoco" | "fechada" | "parada";
+interface Market {
+  id: string;
+  name: string;
+  country: string;
+  code: string;
+  region: Region;
+  digits: number;
+  price: number | null;
+  at: number | null;
+  high: number | null;
+  low: number | null;
+  day: number | null;
+  before: number | null;
+  week: number | null;
+  month: number | null;
+  year: number | null;
+  line: number[];
+  hours: Array<[number, number]>;
+  phase: { state: State; until: number | null } | null;
+}
+interface World {
+  now: number;
+  day: number;
+  markets: Market[];
+}
+type Shown = "todos" | "abertas" | Region;
+type Order = "regiao" | "day" | "week" | "month";
+
+const REGIONS: Array<[Region, string]> = [["americas", "Américas"], ["europa", "Europa"], ["asia", "Ásia e Oceania"], ["oriente", "Oriente Médio e África"], ["outros", "Dólar, petróleo, metais e medo"]];
+const STATES: Record<State, string> = { aberta: "● Aberta", almoco: "◐ Almoço", fechada: "○ Fechada", parada: "■ Sem negócios" };
+const EVERY_MS = 60_000;
+const DAY_MS = 86_400_000;
+const zone = { timeZone: "America/Sao_Paulo" } as const;
+const clock = new Intl.DateTimeFormat("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" });
+const dayOf = new Intl.DateTimeFormat("pt-BR", { ...zone, day: "2-digit", month: "2-digit" });
+const weekday = new Intl.DateTimeFormat("pt-BR", { ...zone, weekday: "long" });
+const tone = (x: number | null) => (x === null || Math.abs(x) < 0.00005 ? undefined : x > 0 ? "b3-good" : "b3-bad");
+const move = (x: number | null) => (x === null ? "—" : `${Math.abs(x) < 0.00005 ? "=" : x > 0 ? "▲" : "▼"} ${number(Math.abs(100 * x), 2)}%`);
+
+export function B3Markets() {
+  const [answer, again] = useAnswer<World>("/b3/mercados");
+  // The last ones stay on the screen while the next come.
+  const [kept, setKept] = useState<World | null>(null);
+  useEffect(() => {
+    document.title = "Beebots B3 · Mercados";
+    const every = setInterval(() => !document.hidden && again(), EVERY_MS);
+    return () => clearInterval(every);
+  }, [again]);
+  useEffect(() => {
+    if (answer.kind === "ok") setKept(answer.data);
+  }, [answer]);
+  if (answer.kind === "login")
+    return (
+      <main className="b3">
+        <Login onDone={again} />
+      </main>
+    );
+  return (
+    <main className="b3 b3-wide">
+      <Head tab="mercados" onLeft={again} />
+      {answer.kind === "offline" && (
+        <p className="b3-warning" role="alert">
+          ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.
+        </p>
+      )}
+      <h2>Mercados do mundo</h2>
+      {kept ? <Body w={kept} /> : answer.kind === "loading" && <Waiting>Buscando os preços</Waiting>}
+      <footer className="b3-muted">Preços públicos do Yahoo, com até 20 minutos de atraso. Só para consulta: nenhuma abelha opera por eles.</footer>
+    </main>
+  );
+}
+
+function Body({ w }: { w: World }) {
+  const [shown, setShown] = useState<Shown>("todos");
+  const [order, setOrder] = useState<Order>("regiao");
+  const exchanges = w.markets.filter((m) => m.phase);
+  const open = exchanges.filter((m) => m.phase!.state === "aberta");
+  const next = exchanges.filter((m) => m.phase!.state !== "aberta" && m.phase!.until !== null).sort((a, b) => a.phase!.until! - b.phase!.until!);
+  const count = (f: (x: number) => boolean) => exchanges.filter((m) => m.day !== null && f(m.day)).length;
+  const here = w.markets.filter((m) => shown === "todos" || (shown === "abertas" ? m.phase?.state === "aberta" : m.region === shown));
+  const cards = (list: Market[]) => (
+    <div className="b3-world">
+      {list.map((m) => (
+        <Card key={m.id} m={m} w={w} />
+      ))}
+    </div>
+  );
+  return (
+    <>
+      {w.markets.every((m) => m.price === null) && (
+        <p className="b3-warning" role="alert">
+          ■ Os preços não chegaram. O programa tenta de novo sozinho.
+        </p>
+      )}
+      <p className="b3-lead">
+        <strong>
+          {open.length} de {exchanges.length} abertas agora.
+        </strong>{" "}
+        Na última sessão de cada uma, {count((x) => x > 0)} subiram e {count((x) => x < 0)} caíram.
+        {next[0] && ` Próxima a abrir: ${next.filter((m) => m.phase!.until === next[0]!.phase!.until).slice(0, 3).map((m) => m.name).join(", ")}, ${whenOf(next[0].phase!.until!, w.now)}.`}
+      </p>
+      <div className="b3-choices">
+        <Choice label="Quais mercados" options={[["todos", "Todos"], ["abertas", "Abertas agora"], ...REGIONS.map(([id, name]): [Shown, string] => [id, id === "outros" ? "Dólar e matérias-primas" : name])]} value={shown} onChange={setShown} />
+        <Choice label="Ordem" options={[["regiao", "Por região"], ["day", "Alta no dia"], ["week", "Na semana"], ["month", "No mês"]]} value={order} onChange={setOrder} />
+      </div>
+      {!here.length && <p className="b3-lead">Nenhuma bolsa aberta agora.</p>}
+      {order === "regiao"
+        ? REGIONS.map(([id, name]) => {
+            const mine = here.filter((m) => m.region === id);
+            return (
+              mine.length > 0 && (
+                <section key={id}>
+                  <h3>{name}</h3>
+                  {cards(mine)}
+                </section>
+              )
+            );
+          })
+        : cards([...here].sort((a, b) => (b[order] ?? -Infinity) - (a[order] ?? -Infinity)))}
+      <details>
+        <summary>Como ler</summary>
+        <p className="b3-lead">Todos os horários são de Brasília e os normais de cada bolsa. “Sem negócios” quer dizer que ela deveria estar aberta, mas os preços pararam: é o que acontece em feriados e em dias mais curtos.</p>
+        <p className="b3-lead">Dia anterior é a sessão antes da última. Semana, mês e ano contam desde o último fechamento da semana, do mês e do ano anteriores, na moeda de cada país. Um traço quer dizer que a fonte não traz os dias antigos daquele índice.</p>
+        <p className="b3-lead">A barra de 12 meses mostra onde o preço está entre o menor e o maior valor do último ano.</p>
+      </details>
+    </>
+  );
+}
+
+function whenOf(ts: number, now: number): string {
+  const time = clock.format(ts);
+  const day = dayOf.format(ts);
+  return day === dayOf.format(now) ? `às ${time}` : `${day === dayOf.format(now + DAY_MS) ? "amanhã" : weekday.format(ts)} às ${time}`;
+}
+
+function Card({ m, w }: { m: Market; w: World }) {
+  const { phase } = m;
+  const facts: Array<[string, number | null]> = [["Dia anterior", m.before], ["Semana", m.week], ["Mês", m.month], ["Ano", m.year]];
+  const place = m.price !== null && m.high !== null && m.low !== null && m.high > m.low ? Math.min(1, Math.max(0, (m.price - m.low) / (m.high - m.low))) : null;
+  const stale = m.at !== null && dayOf.format(m.at) !== dayOf.format(w.now);
+  return (
+    <article className={`b3-panel${phase?.state === "aberta" ? " b3-open" : ""}`}>
+      <header>
+        <b aria-hidden>{m.code}</b>
+        <div>
+          <h4>{m.name}</h4>
+          <span className="b3-muted">{m.country}</span>
+        </div>
+        {phase && <span className="b3-phase">{STATES[phase.state]}</span>}
+      </header>
+      <div className="b3-now">
+        <div>
+          <strong>{m.price === null ? "—" : number(m.price, m.digits)}</strong>
+          <span className={tone(m.day)}>{move(m.day)}</span>
+          <span className="b3-muted">{m.at === null ? "sem preço agora" : `${stale ? `sessão de ${dayOf.format(m.at)}` : `hoje, ${clock.format(m.at)}`}`}</span>
+        </div>
+        <Line values={m.line} />
+      </div>
+      <dl>
+        {facts.map(([label, x]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className={tone(x)}>{move(x)}</dd>
+          </div>
+        ))}
+      </dl>
+      {phase && <Hours m={m} w={w} state={phase.state} until={phase.until} />}
+      {place !== null && (
+        <div className="b3-year" role="img" aria-label={`Em 12 meses: de ${number(m.low!, m.digits)} a ${number(m.high!, m.digits)}`}>
+          <span>12 meses</span>
+          <span>{number(m.low!, m.digits)}</span>
+          <i>
+            <b style={{ left: `${100 * place}%` }} />
+          </i>
+          <span>{number(m.high!, m.digits)}</span>
+        </div>
+      )}
+    </article>
+  );
+}
+
+/** Brasília's day, with the part of it when the exchange is open. */
+function Hours({ m, w, state, until }: { m: Market; w: World; state: State; until: number | null }) {
+  const at = (ts: number) => `${(100 * (ts - w.day)) / DAY_MS}%`;
+  const spans = m.hours.map(([a, b]) => `${clock.format(a)} a ${b === w.day + DAY_MS ? "24:00" : clock.format(b)}`);
+  return (
+    <div className="b3-hours-of">
+      <div className="b3-clock" aria-hidden>
+        {m.hours.map(([a, b]) => (
+          <i key={a} style={{ left: at(a), width: `${(100 * (b - a)) / DAY_MS}%` }} />
+        ))}
+        <b style={{ left: at(w.now) }} />
+      </div>
+      <p>
+        {spans.length ? `Hoje: ${spans.join(" · ")}` : "Não abre hoje"}
+        <span className="b3-muted b3-sub">{until === null ? "" : `${state === "aberta" ? "Fecha" : "Abre"} ${whenOf(until, w.now)}`}</span>
+      </p>
+    </div>
+  );
+}
+
+const [WIDE, TALL] = [120, 40];
+function Line({ values }: { values: number[] }) {
+  if (values.length < 2) return null;
+  const [low, high] = [Math.min(...values), Math.max(...values)];
+  const [x, y] = [(i: number) => 3 + (i * (WIDE - 6)) / (values.length - 1), (v: number) => TALL - 4 - ((v - low) / (high - low || 1)) * (TALL - 8)];
+  return (
+    <svg viewBox={`0 0 ${WIDE} ${TALL}`} width={WIDE} height={TALL} role="img" aria-label={`Últimas ${values.length} sessões`}>
+      <polyline points={values.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
+      <circle cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="3" />
+    </svg>
+  );
+}

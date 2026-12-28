@@ -43,6 +43,7 @@ const BEES: Record<string, Bee> = {
   "camarilla-volume": { name: "Corneta", back: "#6a7a2f", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M38 26l34-13v32L38 34z" fill="#ffd34d" /><path d="M72 13c8 4 8 28 0 32" fill="#ffb03a" /><path d="M30 25h8v10h-8z" fill="#c98a4b" /><path d="M86 18l8-5M88 29h10M86 40l8 5" stroke="#fff" strokeLinecap="round" /></g> },
   "vwap-topo": { name: "Astronauta", back: "#2b2f5c", brow: "calm", wears: <g><path d="M24 62a36 40 0 0 1 72 0" fill="#cfe8ff" fillOpacity=".35" stroke="#e9eef5" strokeWidth="5" /><circle cx="60" cy="14" r="5" fill="#ef4d5e" stroke={INK} strokeWidth="2.5" /><g fill="#ffe066"><circle cx="15" cy="16" r="2.5" /><circle cx="103" cy="42" r="2" /><circle cx="106" cy="9" r="2.5" /></g></g> },
   "estocastico-topo": { name: "Gangorra", back: "#5b4a8f", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M60 26l11 19H49z" fill="#ffd34d" /><path d="M24 33l70-19 2 7-70 19z" fill="#ef4d5e" /><circle cx="34" cy="22" r="7" fill="#7ee08a" /><circle cx="85" cy="9" r="6" fill="#9fd8ff" /></g> },
+  noticias: { name: "Gazeta", back: "#4a5260", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M32 44c0-26 56-26 56 0z" fill="#8a6a4a" /><path d="M24 42h72v7H24z" fill="#5f4630" /><path d="M66 12l22 6-5 19-22-6z" fill="#fdf6e3" /><path d="M69 20l12 3M68 26l12 3" stroke="#6b6a78" /></g> },
   "noite-sp500": { name: "Coruja", back: "#26335f", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M33 47l-5-25 19 13c8-4 18-4 26 0l19-13-5 25c-15-8-39-8-54 0z" fill="#a9794f" /><path d="M54 36l6 8 6-8z" fill="#ffd34d" /><path d="M101 8a13 13 0 1 0 9 21 11 11 0 0 1-9-21z" fill="#ffe98f" /></g> },
   "redondo-10": { name: "Garimpeira", back: "#8a5a1c", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M31 45a29 31 0 0 1 58 0z" fill="#ffd34d" /><path d="M25 44h70v7H25z" fill="#ffd34d" /><circle cx="60" cy="30" r="9" fill="#fffbe0" /><path d="M96 74l-9 30" stroke="#8a5a2b" strokeWidth="5" strokeLinecap="round" /><path d="M82 70c8-6 22-3 27 6-9-4-18-5-27-6z" fill="#d8dee6" /></g> },
   "redondo-50": { name: "Pepita", back: "#1f5c4a", brow: "calm", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M38 45l7-17h30l7 17z" fill="#ffd34d" /><path d="M45 28l6-6h30l-6 6z" fill="#ffe98f" /><path d="M75 28l6-6 7 17-6 6z" fill="#d99a1c" /><path d="M52 37h16" stroke="#b87d10" /><path d="M95 12l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fff" stroke="none" /></g> },
@@ -50,11 +51,16 @@ const BEES: Record<string, Bee> = {
 };
 const BROW = { calm: "M36 52q8-5 15 0M69 52q7-5 15 0", up: "M35 50q8-9 16-3M69 47q8-6 16 3", angry: "M36 48l16 6M84 48l-16 6" };
 
-export const beeName = (method: string) => BEES[method]?.name ?? method;
+/** An idea born from a rule is its young: `parent~what changed`. */
+const parentOf = (method: string) => method.split("~")[0]!;
+export const beeName = (method: string) => {
+  const name = BEES[parentOf(method)]?.name;
+  return !name ? method : method.includes("~") ? `${name} · cria` : name;
+};
 
 /** Decoration: its name is always written beside it. */
 export function BeeFace({ method, size }: { method: string; size: number }) {
-  const bee = BEES[method];
+  const bee = BEES[parentOf(method)];
   return (
     <svg className="b3-face" viewBox="0 0 120 120" width={size} height={size} aria-hidden>
       <rect width="120" height="120" rx="22" fill={bee?.back ?? INK} />

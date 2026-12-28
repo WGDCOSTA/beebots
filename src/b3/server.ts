@@ -15,8 +15,12 @@ import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { diaryReport } from "./scalp/diary.js";
+import { LearnStore } from "./scalp/learn-store.js";
+import { learnReport } from "./scalp/learn.js";
 import type { LiveStore } from "./scalp/live-store.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { NewsKey } from "./news/finnhub.js";
+import type { Newsroom } from "./news/room.js";
 import type { NightAgent } from "./night/agent.js";
 import type { Agenda } from "./scalp/news.js";
 import type { Team } from "./scalp/team.js";
@@ -35,6 +39,7 @@ import type { Copier } from "./backup.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
 import { SignalNotices, type Phone } from "./phone.js";
+import type { World } from "./world/markets.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const SESSION_MS = 12 * 3_600_000;
@@ -58,7 +63,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -83,7 +88,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), gold: d.gold.view(), night, stats };
+    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), gold: d.gold.view(), night, stats };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
@@ -145,10 +150,12 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/logout":
       case "GET /b3/snapshot":
       case "GET /b3/events":
+      case "GET /b3/mercados":
       case "GET /b3/avisos":
       case "POST /b3/avisos/celular":
       case "POST /b3/avisos/teste":
       case "POST /b3/avisos/copia":
+      case "POST /b3/avisos/noticias":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -158,6 +165,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
+    if (path === "/b3/mercados") return send(res, 200, await d.world.view());
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
@@ -179,9 +187,15 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (typeof on !== "boolean") return send(res, 400, { error: "invalid body" });
       d.phone.turn(on);
     }
+    if (path.endsWith("/noticias")) {
+      const key = ((await readJson(req, 1024).catch(() => null)) as { key?: unknown } | null)?.key;
+      if (key === null) d.newsKey.clear();
+      else if (typeof key !== "string" || !d.newsKey.set(key)) return send(res, 400, { error: "invalid key" });
+      await d.newsroom.recheck();
+    }
     if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
     if (path.endsWith("/copia")) await d.copier.copy();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view() });
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null } });
   }
 
   /** Null when no item was asked for. A malformed name is one that no lab has. */
@@ -211,6 +225,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const store = existsSync(file) ? new ScalpStore(file, true) : null;
     try {
       if (id === "diario") return send(res, 200, signalsDiary(store));
+      if (id === "aprendizado") return send(res, 200, learning());
       if (id === "conferencia") return send(res, 200, liveCheck());
       if (id === null) return send(res, 200, { reports: (["negocios", "candles"] as const).flatMap((s) => store?.report(s) ?? []) });
       const detail = store?.detail(id);
@@ -251,10 +266,23 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   }
 
   function liveCheck(): object {
-    const diary = new DiaryStore(join(d.cfg.dir, "sinais.sqlite"), { readOnly: true });
+    const file = join(d.cfg.dir, "sinais.sqlite");
+    const [diary, book] = [new DiaryStore(file, { readOnly: true }), new LearnStore(file, { readOnly: true })];
     try {
-      return checkLive(diary.days(), d.live) ?? { empty: true };
+      return checkLive(book.joined(diary.days()), d.live) ?? { empty: true };
     } finally {
+      book.close();
+      diary.close();
+    }
+  }
+
+  function learning(): object {
+    const file = join(d.cfg.dir, "sinais.sqlite");
+    const [diary, book] = [new DiaryStore(file, { readOnly: true }), new LearnStore(file, { readOnly: true })];
+    try {
+      return learnReport(book, diary.days(), d.live.retired().map((r) => r.method));
+    } finally {
+      book.close();
       diary.close();
     }
   }
@@ -312,6 +340,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   }
   const tick = setInterval(() => {
     d.gold.tick();
+    d.newsroom.tick();
     act();
     keep();
     broadcast();

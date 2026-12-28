@@ -1,0 +1,52 @@
+// Finnhub's news, with the owner's own free key. The key is typed on the owner's page, stays in a private file on this
+// computer, goes only to Finnhub, in a header, and is never shown again nor copied with the rest.
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { writePrivateJson } from "../../settings.js";
+import { titleOf, type Headline } from "./feeds.js";
+
+export const FINNHUB = "https://finnhub.io/api/v1/news?category=general";
+const KEY = /^[\w-]{16,80}$/;
+
+export class NewsKey {
+  private key: string | null = null;
+  private file: string;
+  constructor(dir: string) {
+    this.file = join(dir, "finnhub.json");
+    try {
+      const { key } = JSON.parse(readFileSync(this.file, "utf8")) as { key?: unknown };
+      if (typeof key === "string" && KEY.test(key)) this.key = key;
+    } catch {
+      // None yet.
+    }
+  }
+  get = (): string | null => this.key;
+  /** False when it does not look like one. */
+  set(text: string): boolean {
+    const key = text.trim();
+    if (!KEY.test(key)) return false;
+    writePrivateJson(this.file, { key });
+    this.key = key;
+    return true;
+  }
+  clear(): void {
+    rmSync(this.file, { force: true });
+    this.key = null;
+  }
+}
+
+/** Why it did not answer, in the owner's words. */
+export const finnhubError = (status: number): string =>
+  status === 401 || status === 403 ? "A Finnhub recusou a chave. Confira e cole de novo." : status === 429 ? "A Finnhub recusou: passou do limite de pedidos da chave." : `A Finnhub respondeu com erro ${status}.`;
+
+/** Its headlines name who wrote them, and each of those is an outlet. */
+export function parseFinnhub(body: unknown): Headline[] {
+  if (!Array.isArray(body)) return [];
+  return body.flatMap((x: { headline?: unknown; source?: unknown; url?: unknown; datetime?: unknown } | null) => {
+    if (typeof x?.headline !== "string" || typeof x.url !== "string") return [];
+    const [title, link] = [titleOf(x.headline), URL.canParse(x.url) ? new URL(x.url) : null];
+    if (!title || link?.protocol !== "https:") return [];
+    const outlet = (typeof x.source === "string" ? titleOf(x.source).slice(0, 40) : "") || "Finnhub";
+    return [{ outlet, title, link: link.href, at: typeof x.datetime === "number" && x.datetime > 0 ? x.datetime * 1000 : null }];
+  });
+}

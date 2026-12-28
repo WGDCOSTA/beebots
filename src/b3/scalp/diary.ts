@@ -6,12 +6,12 @@ import { join } from "node:path";
 import { b3Time } from "../calendar.js";
 import { fromBars, fromTicks, type C, type Day, type Minutes } from "./candles.js";
 import type { DiaryDay, DiaryStore, Entry } from "./diary-store.js";
+import { methodOf } from "./change.js";
 import { ASSETS, contractOn, days as savedDays, flowOf, gapBefore, lastReady, lastSession, nextSession, type Asset } from "./download.js";
 import { FROZEN, type Rule } from "./frozen.js";
 import { MIN_BARS, type Candles, type ScalpReport, type Source } from "./lab.js";
 import { MARKERS, snapshot } from "./markers.js";
 import { AFTER, KINDS, reactions, type Kind } from "./reactions.js";
-import { METHODS } from "./setups.js";
 import { carry, COST, roundTrip, simulateDay } from "./sim.js";
 import { unpack } from "./trades.js";
 
@@ -29,7 +29,6 @@ export const BEFORE = 25;
 const USUAL = 20;
 const VERDICTS = [250, 500, 750] as const;
 
-export const methodOf = (id: string) => METHODS.find((m) => m.id === id)!;
 const otherOf = (a: Asset): Asset => (a === "WIN" ? "WDO" : "WIN");
 
 interface Deps {

@@ -2,13 +2,14 @@
 // change a rule, add a version here and start counting again. Results seen before `from` prove nothing.
 import type { Minutes } from "./candles.js";
 import type { Asset } from "./download.js";
+import type { Target } from "./sim.js";
 
 export interface Rule {
   method: string;
   asset: Asset;
   /** Of each candle. */
   minutes: Minutes;
-  target: "curto" | "longo";
+  target: Target;
   /** Reais per contract. A larger fall from the highest point retires the rule. */
   fall: number;
   /** Written down like the others, but it is not a candidate for signals. */

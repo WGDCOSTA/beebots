@@ -3,11 +3,15 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { makeCopy } from "../b3/backup.js";
+import { Phone } from "../b3/phone.js";
 import { loadB3Config } from "../b3/config.js";
 import { DiaryStore } from "../b3/scalp/diary-store.js";
 import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
 import { approveAll, checklist, fromStore, historyCheck, openVault, screenAll, targetName, type ScalpReport } from "../b3/scalp/lab.js";
+import { LearnStore } from "../b3/scalp/learn-store.js";
+import { learn } from "../b3/scalp/learn.js";
+import { LiveStore } from "../b3/scalp/live-store.js";
 import { collectOld } from "../b3/scalp/old.js";
 import { refreshNews } from "../b3/scalp/news.js";
 import { ScalpStore } from "../b3/scalp/store.js";
@@ -54,6 +58,20 @@ async function main(): Promise<number> {
     const r = await collect({ fetch, log, sleep: (ms) => new Promise((ok) => setTimeout(ok, ms)), dir, now: Date.now() });
     log(`Pronto: ${r.saved} arquivos novos.${r.pending.length ? ` Faltam: ${r.pending.join(", ")}. Rode de novo amanhã.` : ""}`);
   };
+  /** The bees' own learning. It changes nothing that was written, and without it the team stays as it is. */
+  const study = async (file: string, diary: DiaryStore, minutes: ReturnType<typeof candles> | null) => {
+    const team = new LiveStore(file);
+    const book = new LearnStore(file);
+    try {
+      log("\nO que as abelhas aprenderam:");
+      const said = learn({ dir, diary: diary.days(), store: book, candles: minutes, retired: team.retired().map((r) => r.method), hidden: store.vaultPeriod()?.to ?? null, now: Date.now(), log });
+      for (const line of said.length ? said : ["Nada mudou hoje."]) log(`- ${line}`);
+      if (said.length) await new Phone({ dir, fetch }).send({ title: "Beebots B3: o que as abelhas aprenderam", message: said.join("\n").slice(0, 1500) });
+    } finally {
+      book.close();
+      team.stop();
+    }
+  };
   try {
     switch (command) {
       case "baixar":
@@ -73,10 +91,17 @@ async function main(): Promise<number> {
         } catch (err) {
           log(`As datas de notícias do IBGE não foram atualizadas: ${err instanceof Error ? err.message : String(err)}`);
         }
-        const diary = new DiaryStore(join(dir, "sinais.sqlite"));
+        const file = join(dir, "sinais.sqlite");
+        const diary = new DiaryStore(file);
         try {
-          const { waiting } = updateDiary({ dir, store: diary, candles: existsSync(live) ? candles() : null, now: Date.now(), log });
+          const minutes = existsSync(live) ? candles() : null;
+          const { waiting } = updateDiary({ dir, store: diary, candles: minutes, now: Date.now(), log });
           for (const line of diarySummary(diaryReport(diary, store.report("negocios")), waiting)) log(line);
+          try {
+            await study(file, diary, minutes);
+          } catch (err) {
+            log(`O aprendizado falhou, e o time segue com as mesmas regras: ${err instanceof Error ? err.message : String(err)}`);
+          }
         } finally {
           diary.close();
         }

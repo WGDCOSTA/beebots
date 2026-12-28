@@ -1,12 +1,13 @@
-// The notices on the phone and the safety copy, on #/b3/dados.
+// The notices on the phone, the safety copy and the key of the news, on #/b3/dados.
 import { useEffect, useState } from "react";
 import { useAnswer } from "./B3Shell";
 
 interface Care {
   phone: { topic: string | null; last: { at: number; error: string | null } | null };
   copies: { dest: string; apart: boolean; busy: boolean; last: number | null; days: number; error: string | null };
+  news: { on: boolean; error: string | null };
 }
-type Action = "celular" | "teste" | "copia";
+type Action = "celular" | "teste" | "copia" | "noticias";
 const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const at = (ts: number) => when.format(ts).replace(",", " às");
 
@@ -15,6 +16,7 @@ export function B3Care() {
   const [care, setCare] = useState<Care | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [failed, setFailed] = useState(false);
+  const [key, setKey] = useState("");
   useEffect(() => {
     if (first.kind === "ok") setCare(first.data);
   }, [first]);
@@ -32,7 +34,7 @@ export function B3Care() {
     }
     setBusy(null);
   };
-  const { phone, copies } = care;
+  const { phone, copies, news } = care;
   return (
     <section className="b3-care">
       <article>
@@ -92,9 +94,38 @@ export function B3Care() {
           {busy === "copia" ? "Copiando…" : "Copiar agora"}
         </button>
       </article>
+      <article>
+        <h2>Notícias da Finnhub</h2>
+        <p>
+          <strong>{!news.on ? "○ Sem chave" : news.error ? "■ Com problema" : "● Ligada"}</strong>
+        </p>
+        {news.error && <p className="b3-warning">■ {news.error}</p>}
+        <p>Junta as manchetes internacionais da Finnhub às dos sites brasileiros que a Gazeta já lê.</p>
+        {news.on ? (
+          <button type="button" disabled={busy !== null} onClick={() => void act("noticias", { key: null })}>
+            Apagar a chave
+          </button>
+        ) : (
+          <form
+            className="b3-buttons"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void act("noticias", { key });
+              setKey("");
+            }}
+          >
+            <label htmlFor="b3-key">API Key da sua conta na finnhub.io</label>
+            <input id="b3-key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
+            <button type="submit" disabled={busy !== null || !key.trim()}>
+              {busy === "noticias" ? "Salvando…" : "Salvar"}
+            </button>
+          </form>
+        )}
+        <p className="b3-muted">A chave fica só neste computador, vai só para a Finnhub e não aparece mais na tela. Não a envie por mensagem a ninguém.</p>
+      </article>
       {failed && (
         <p className="b3-warning" role="alert">
-          ■ Não foi possível concluir. Confira se o Beebots B3 está aberto e tente de novo.
+          ■ Não foi possível concluir. Se colou uma chave, veja se ela está inteira. Confira também se o Beebots B3 está aberto e tente de novo.
         </p>
       )}
     </section>

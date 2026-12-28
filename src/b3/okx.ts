@@ -1,4 +1,4 @@
-// The public prices of OKX, which need no account: the only thing the B3 engine asks of the internet by itself.
+// The public prices of OKX, which need no account.
 const OKX = "https://www.okx.com/api/v5/market";
 const TIMEOUT_MS = 10_000;
 

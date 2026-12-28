@@ -5,6 +5,7 @@ import { keep, SCHEMA as DIARY } from "./diary-store.js";
 import type { Asset } from "./download.js";
 import type { Exit } from "./follow.js";
 import { FROZEN } from "./frozen.js";
+import { LEARN_SCHEMA } from "./learn-store.js";
 
 export interface LiveSignal {
   asset: Asset;
@@ -54,7 +55,7 @@ export class LiveStore {
   private db: DatabaseSync;
   constructor(path: string) {
     this.db = new DatabaseSync(path);
-    this.db.exec(`PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL; ${DIARY} ${SCHEMA}`);
+    this.db.exec(`PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL; ${DIARY} ${SCHEMA} ${LEARN_SCHEMA}`);
   }
 
   private put(table: "live_signals" | "live_results" | "agent_decisions", k: Key, body: object): boolean {

@@ -1,7 +1,8 @@
 // #/b3/evolucao: the bees around what their rules look at, by generation, with what each one did in the old years and is
-// doing in the days that count. It shows how the rules came to be; no bee changes its own rule yet, and the page says so.
+// doing in the days that count; and the ideas that they are testing by themselves.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BeeFace, beeName } from "./B3Bee";
+import { Ideas } from "./B3Ideas";
 import { useFeed, type B3Snapshot } from "./B3Feed";
 import { BEES, GENERATIONS, ring, spread, TOOLS, usersOf, type Origin, type ToolId } from "./b3Lineage";
 import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer } from "./B3Shell";
@@ -43,7 +44,7 @@ const LEGEND: Record<Look, Array<[Mark, string]>> = {
   antigos: [[GAIN, "Ganhou nos anos antigos"], [LOSS, "Perdeu"], [NONE, "Sem conta em reais"]],
   novos: [[GAIN, "Ganhando nos dias novos"], [LOSS, "Perdendo"], [NONE, "Nenhuma operação encerrada"]],
 };
-/** Sessions before what was written down may become an idea. */
+/** Sessions before an idea may be judged. */
 const IDEAS = 60;
 const FIRST = 250;
 const MARKET: Record<Origin["market"], string> = { ...NAME, XAU: "Ouro (XAUUSD)" };
@@ -96,7 +97,7 @@ export function B3Evolution() {
       )}
       <h2>Evolução das abelhas</h2>
       <p className="b3-lead">
-        De onde veio cada regra, o que ela olha e como está indo. As abelhas anotam cada operação com os indicadores do momento, mas <strong>ainda não mudam as próprias regras sozinhas</strong>.
+        De onde veio cada regra, o que ela olha e como está indo. Toda semana as abelhas criam <strong>ideias novas a partir das próprias regras</strong> e testam sozinhas, em pregões novos.
       </p>
       {live ? <Body bees={beesOf(live, report?.rules ?? [])} report={report} from={live.team.from} /> : !offline && <Waiting>Carregando</Waiting>}
       <footer className="b3-muted">Dinheiro fictício. Este programa não envia ordens.</footer>
@@ -134,6 +135,7 @@ function Body({ bees, report, from }: { bees: Bee[]; report: Report | null; from
         <Told bees={bees} id={picked} onPick={setPicked} />
       </div>
       <Road bees={bees} days={days} from={from} report={report} />
+      <Ideas />
       <details>
         <summary>Ver todas em tabela</summary>
         <Everyone bees={bees} />
@@ -394,9 +396,9 @@ function Road({ bees, days, from, report }: { bees: Bee[]; days: number; from: s
         ))}
         <li className={days >= IDEAS ? undefined : "b3-ahead"}>
           <strong>
-            {IDEAS} pregões novos · Podem nascer ideias do que foi anotado ({left(IDEAS)})
+            {IDEAS} pregões novos · As primeiras ideias podem ser julgadas ({left(IDEAS)})
           </strong>
-          <span className="b3-muted b3-sub">Pelo projeto, cada ideia muda uma peça de uma regra e só é provada nos dias seguintes. Esta parte ainda não está programada.</span>
+          <span className="b3-muted b3-sub">A partir daí, uma ideia que passe no estágio pode ocupar a vaga de uma regra que se aposentar.</span>
         </li>
         <li className={days >= FIRST ? undefined : "b3-ahead"}>
           <strong>
