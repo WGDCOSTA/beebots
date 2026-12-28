@@ -1,17 +1,16 @@
 // The gold specialist: follows its two rules with made-up money, in the owner's reais. It reads the public prices of OKX's
 // gold contract, which needs no account and follows spot gold within a few dollars. It cannot send an order anywhere.
 import { DatabaseSync } from "node:sqlite";
+import { askOkx } from "../okx.js";
 import { BAR_MS, COST, play, RULES, sessionOf, type Bar, type Exit, type GoldDay, type GoldTrade, type RuleId } from "./rules.js";
 
 /** In reais, except stops. Agents never change them. */
 export const LIMITS = { risk: 500, day: 2000 };
 /** Nobody should act on a signal older than this. */
 const LATE_MS = 60_000;
-const OKX = "https://www.okx.com/api/v5/market";
 const GOLD = "XAU-USDT-SWAP";
 const PAGE = 300;
 const HISTORY_MS = 50 * 86_400_000;
-const TIMEOUT_MS = 10_000;
 const PAUSE_MS = 150;
 /** After a candle closes, for it to be there to read. */
 const SETTLE_MS = 2_000;
@@ -206,18 +205,10 @@ export class GoldAgent {
     this.error = "Sem a cotação do ouro: a OKX não respondeu. O programa tenta de novo sozinho.";
   }
 
-  private async ask<T>(path: string): Promise<T[]> {
-    const r = await this.d.fetch(`${OKX}/${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!r.ok) throw new Error(`a OKX respondeu ${r.status}`);
-    const { code, data } = (await r.json()) as { code?: string; data?: T[] };
-    if (code !== "0" || !Array.isArray(data)) throw new Error(`a OKX recusou o pedido (${code})`);
-    return data;
-  }
-
   private async bringRate(): Promise<void> {
     if (this.rate && this.now() - this.rate.at < RATE_MS) return;
     try {
-      const value = Number((await this.ask<{ idxPx: string }>("index-tickers?instId=USDT-BRL"))[0]?.idxPx);
+      const value = Number((await askOkx<{ idxPx: string }>(this.d.fetch, "index-tickers?instId=USDT-BRL"))[0]?.idxPx);
       if (value > 0) this.rate = { value, at: this.now() };
     } catch {
       // The last one is good for a day.
@@ -228,7 +219,7 @@ export class GoldAgent {
   }
 
   private async bringPrice(): Promise<void> {
-    const t = (await this.ask<{ last: string; ts: string }>(`ticker?instId=${GOLD}`))[0];
+    const t = (await askOkx<{ last: string; ts: string }>(this.d.fetch, `ticker?instId=${GOLD}`))[0];
     if (t && Number(t.last) > 0) this.price = { value: Number(t.last), at: Number(t.ts) };
     this.nextPrice = this.now() + PRICE_MS;
   }
@@ -240,7 +231,7 @@ export class GoldAgent {
     const got: Bar[] = [];
     let forming: Bar | null = null;
     for (let before: number | null = null; ; ) {
-      const rows: string[][] = await this.ask<string[]>(before === null ? `candles?instId=${GOLD}&bar=5m&limit=${PAGE}` : `history-candles?instId=${GOLD}&bar=5m&limit=${PAGE}&after=${before}`);
+      const rows: string[][] = await askOkx<string[]>(this.d.fetch, before === null ? `candles?instId=${GOLD}&bar=5m&limit=${PAGE}` : `history-candles?instId=${GOLD}&bar=5m&limit=${PAGE}&after=${before}`);
       for (const r of rows) {
         const [ts, o, h, l, c] = r.slice(0, 5).map(Number) as [number, number, number, number, number];
         if (![ts, o, h, l, c].every((x) => x > 0)) throw new Error("a OKX mandou um candle inválido");

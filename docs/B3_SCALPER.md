@@ -475,6 +475,17 @@ Passaram na escolha 23 no mini índice e nenhuma no mini dólar. Com os dados am
 fim do dia. Já com custo em dobro, rendeu 8 e 11 pontos-base por operação (uns 4 a 6 pontos) nos dois períodos, em 250 operações. Não atingiu a força exigida
 (t de 1,5 e 1,8), e perdeu nas 8 de dezembro de 2026. Precisa de dados do mini dólar de 2021 em diante para ser julgado.
 
+A regra está em treino com a abelha **Coruja**, desde 28/12/2026, com dinheiro fictício e conta própria:
+
+- às 9h05, compara o S&P (pelo fundo SPY, na OKX) com o fechamento do mini dólar na véspera. Se andou mais do que a noite típica dos últimos 20 pregões, entra no
+  mesmo sentido do S&P. Isso dá 1 a 2 operações por semana;
+- o stop é 35% do que o dólar anda num dia normal, para caber em R$ 500. Sai no stop ou no fim do pregão. Usa de 1 a 5 contratos. Com esse stop, os testes deram
+  11 e 10 pontos-base por operação nos dois períodos antigos (t de 1,7 e 1,5) e −27 nas 8 de dezembro de 2026;
+- respeita a pausa por notícia e se aposenta se cair mais de 19 vezes o risco de uma entrada;
+- o diário da noite não a confere, porque ele só conhece os candles da B3. O programa precisa estar aberto às 9h05.
+
+A página **Início** também mostra, em **Lá fora**, S&P, petróleo, ouro e cobre ao vivo e quanto andaram desde o último fechamento do mini dólar.
+
 **Filtro para as abelhas.** Comparamos as operações das nossas regras com S&P, petróleo e ouro a favor e contra. No S&P não há diferença. A única que
 chamou atenção foi o ouro subindo a favor nos 30 minutos anteriores, no mini índice: R$ 30 por operação contra R$ 14. Contando por dia, fica abaixo do
 limite fixado antes, e no mini dólar o efeito é o contrário. Não vira regra.

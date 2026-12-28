@@ -1,5 +1,5 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
-// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent reads its own public prices. It cannot trade: there is no order code here or in the reader.
+// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent and an agent of the night read public prices abroad. It cannot trade: there is no order code here or in the reader.
 import { join } from "node:path";
 import { Alerts } from "../alerts.js";
 import { log } from "../log.js";
@@ -10,6 +10,7 @@ import { loadB3Config } from "./config.js";
 import { GoldAgent } from "./gold/agent.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
+import { NightAgent } from "./night/agent.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
@@ -58,7 +59,11 @@ function main(): void {
     return news?.name.includes("EUA") ? news : null;
   };
   const gold = new GoldAgent({ path: join(cfg.dir, "ouro.sqlite"), fetch, pause: abroad, log: (s) => log.warn(redactString(s)) });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold });
+  const night = new NightAgent({
+    path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), bars: (symbol, from, to) => store.bars(symbol, from, to),
+    pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
+  });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night });
   server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();
@@ -82,6 +87,7 @@ function main(): void {
       store.close();
       live.stop();
       gold.stop();
+      night.stop();
       process.exit(0);
     });
     server.closeAllConnections();

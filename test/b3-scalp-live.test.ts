@@ -100,6 +100,28 @@ describe("live signals", () => {
     expect(n).toBeGreaterThan(5);
   });
 
+  it("tells the rule of the night the dollar's earlier days, and its quote only when it is good", async () => {
+    const date = BEFORE.at(-1)!;
+    const s = new Scene(date);
+    const past = BEFORE.filter((d) => d < date).map((d) => ({ d, t: ticks("WDO", d) }));
+    for (const { d, t } of past) writeFileSync(join(s.dir, "negocios", `${t.symbol}_${d}.gz`), pack(t));
+    s.restart();
+    await s.signals.ready();
+    const same = past.filter(({ t }) => t.symbol === ticks("WDO", date).symbol).map(({ t }) => minutes(t)).map((bars) => Math.log(Math.max(...bars.map((b) => b.h)) / Math.min(...bars.map((b) => b.l))));
+    const { symbol, ranges, quote } = s.signals.dollar();
+    expect(symbol).toBe(ticks("WDO", date).symbol);
+    expect(ranges.length).toBeGreaterThanOrEqual(same.length);
+    expect(same.length).toBeGreaterThan(2);
+    same.forEach((x, i) => expect(ranges.at(i - same.length)).toBeCloseTo(x, 6));
+    expect(quote).toBeNull();
+    s.store.setActive(date, "WDO", symbol);
+    s.now = b3Time(date, "09:05");
+    s.market.apply({ duplicate: false, rejected: 0, status: OK, quotes: [{ symbol, ts: s.now, bid: 5500, ask: 5500.5, last: 5500, volume: 1 }] }, s.now);
+    expect(s.signals.dollar().quote).toEqual({ bid: 5500, ask: 5500.5 });
+    s.now += 30_000;
+    expect(s.signals.dollar().quote).toBeNull();
+  });
+
   it("shows what it costs and gives, in reais, fees paid", async () => {
     const { date, w } = pick();
     const s = new Scene(date);

@@ -30,6 +30,26 @@ export interface B3Snapshot {
   team: TeamView;
   news: NewsView;
   gold: GoldView;
+  night: NightView;
+}
+
+export interface NightTradeView {
+  date: string;
+  signalAt: number;
+  side: 1 | -1;
+  strength: number;
+  entry: number | null;
+  stop: number | null;
+  contracts: number;
+  skipped: string | null;
+  atStop: number;
+  result: { at: number; price: number; why: string; reais: number } | null;
+}
+export interface NightView {
+  markets: Array<{ id: "sp500" | "petroleo" | "ouro" | "cobre"; price: number | null; change: number | null }>;
+  since: number;
+  bee: { position: (NightTradeView & { now: number | null }) | null; waiting: string | null; retired: boolean; account: Account; last: NightTradeView[] };
+  error: string | null;
 }
 
 export interface GoldTradeView {

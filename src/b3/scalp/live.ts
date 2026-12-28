@@ -3,6 +3,7 @@
 // candle has just closed and the quote can be trusted; found later, it is written down as late. It cannot send an order.
 import { b3Date, sessionOn } from "../calendar.js";
 import type { AssetView, B3Market, B3Snapshot } from "../market.js";
+import type { Dollar } from "../night/agent.js";
 import type { B3Store } from "../store.js";
 import type { Bar } from "../types.js";
 import { fromBars, type C, type Minutes } from "./candles.js";
@@ -231,6 +232,26 @@ export class LiveSignals {
     this.judge(side, bars, (side.history as { past: Map<Minutes, C[]> }).past, session, live ? quote : null, now);
     for (const h of [...side.held.values()]) this.follow(side, h, bars, live ? quote : null, now);
     return side.signals.length > known || side.results.size > ended;
+  }
+
+  /** The mini dollar, for the rule of the night: its earlier sessions, and its quote when it can be trusted. */
+  dollar(): Dollar {
+    const side = this.sides.find((x) => x.asset === "WDO")!;
+    const snap = this.d.market.snapshot();
+    const quote = snap.assets.find((a) => a.root === "WDO")!;
+    const days = new Map<string, [high: number, low: number]>();
+    if (side.history && "past" in side.history)
+      for (const c of side.history.past.values().next().value ?? []) {
+        const date = b3Date(c.ts);
+        const [h, l] = days.get(date) ?? [-Infinity, Infinity];
+        days.set(date, [Math.max(h, c.h), Math.min(l, c.l)]);
+      }
+    return {
+      symbol: contractOn("WDO", this.date),
+      quote: grayOf(quote, snap) === null && quote.bid !== null && quote.ask !== null ? { bid: quote.bid, ask: quote.ask } : null,
+      ranges: [...days.values()].map(([h, l]) => Math.log(h / l)),
+      note: side.note,
+    };
   }
 
   /** Every rule over the candles closed so far. */

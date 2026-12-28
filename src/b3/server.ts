@@ -17,6 +17,7 @@ import { DiaryStore } from "./scalp/diary-store.js";
 import { diaryReport } from "./scalp/diary.js";
 import type { LiveStore } from "./scalp/live-store.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { NightAgent } from "./night/agent.js";
 import type { Agenda } from "./scalp/news.js";
 import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
@@ -46,7 +47,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -62,11 +63,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   };
   const isReader = (req: IncomingMessage) => sameSecret(req.headers.authorization ?? "", `Bearer ${d.auth.ingestToken}`);
 
-  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view(), team: d.team.view(), news: d.agenda.view(now()), gold: d.gold.view() });
+  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view(), team: d.team.view(), news: d.agenda.view(now()), gold: d.gold.view(), night: d.night.view() });
   /** The bees act on what the signals have just found. */
   const act = () => {
     const news = d.signals.tick();
-    return d.team.tick() || news;
+    return [d.team.tick(), d.night.tick(), news].some(Boolean);
   };
 
   const server = http.createServer((req, res) => {
