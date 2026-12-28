@@ -75,7 +75,7 @@
       "last_indexed": "2026-12-26T20:07:17.260074+00:00"
     },
     "README.md": {
-      "content_hash": "sha256:e5d0590493c32658",
+      "content_hash": "sha256:5f25a6feb4ab34df",
       "headings": [
         "Glitchbunny 🐰",
         "Run your own in one click",
@@ -189,10 +189,16 @@
           "section": null,
           "type": "markdown",
           "line": 295
+        },
+        {
+          "target": "docs/B3_OURO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-27T20:47:36.046999+00:00"
+      "last_indexed": "2026-12-28T09:30:00.471795+00:00"
     },
     "docs/ARENA_AUTONOMY_LIVE.md": {
       "content_hash": "sha256:6e5cf3b19dfb21d3",
@@ -704,7 +710,7 @@
       "last_indexed": "2026-12-27T20:47:36.047989+00:00"
     },
     "docs/B3_SCALPER.md": {
-      "content_hash": "sha256:c2001095f7485c28",
+      "content_hash": "sha256:754e1e6b26b01629",
       "headings": [
         "Laboratório scalper: mini índice e mini dólar",
         "Primeira vez",
@@ -720,10 +726,12 @@
         "Custos usados",
         "De onde vieram as regras",
         "Os 42 acrescentados",
-        "Os 17 criados aqui",
+        "Os 22 criados aqui",
         "A segunda busca: médias e indicadores em todas as configurações",
         "A varrida com stop de R$ 1.000",
         "Mais operações por dia",
+        "Camarilla e Volta à VWAP: originais e refeitas",
+        "Estratégias de fundos: o que testamos",
         "Limites"
       ],
       "outgoing": [
@@ -731,23 +739,23 @@
           "target": "docs/B3_FASE1.md",
           "section": null,
           "type": "markdown",
-          "line": 64
+          "line": 70
         },
         {
           "target": "docs/B3_HISTORICO.md",
           "section": null,
           "type": "markdown",
-          "line": 177
+          "line": 183
         },
         {
           "target": "docs/superpowers/specs/2026-12-27-b3-scalper-design.md",
           "section": null,
           "type": "markdown",
-          "line": 372
+          "line": 413
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-27T20:47:36.066291+00:00"
+      "last_indexed": "2026-12-28T09:30:00.472763+00:00"
     },
     "docs/superpowers/plans/2026-12-27-b3-diario-sinais.md": {
       "content_hash": "sha256:85c557b5b83471df",
@@ -831,7 +839,7 @@
       "last_indexed": "2026-12-27T20:47:36.069536+00:00"
     },
     "docs/superpowers/specs/2026-12-27-b3-sinais-agente-design.md": {
-      "content_hash": "sha256:1bc3c07a8a619534",
+      "content_hash": "sha256:4b20b72ef5439da7",
       "headings": [
         "Sinais ao vivo e agente que aprende: mini índice e mini dólar",
         "1. O que é e por quê",
@@ -881,7 +889,21 @@
         }
       ],
       "frontmatter_deps": [],
-      "last_indexed": "2026-12-27T20:47:36.070953+00:00"
+      "last_indexed": "2026-12-28T09:30:00.473532+00:00"
+    },
+    "docs/B3_OURO.md": {
+      "content_hash": "sha256:f51685c86bb1a047",
+      "headings": [
+        "Especialista em ouro (XAUUSD)",
+        "O que elas fazem",
+        "Como foram treinadas",
+        "O que esperar",
+        "O que não funcionou",
+        "Diferenças para a sua corretora"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-28T09:30:00.474105+00:00"
     }
   }
 }
