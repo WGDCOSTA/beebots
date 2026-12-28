@@ -68,7 +68,7 @@ export interface Accepted {
   duplicate: boolean;
   quotes: Quote[];
   status: ReaderStatus | null;
-  /** The book and the orders of one contract: shown, never stored. */
+  /** The book and the orders of one contract: shown, never stored. Only the readings made of them are. */
   tape: TapeNews | null;
   rejected: number;
 }

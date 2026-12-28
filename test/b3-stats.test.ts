@@ -50,7 +50,7 @@ describe("the odds after each reaction", () => {
     const o = oddsOf(month([10, -5, 20, 0, null]), "WIN");
     expect(o).toMatchObject({ source: "diario", sessions: 19 });
     const row = o.rows.find((r) => r.kind === "impulso")!;
-    expect(row.after[5]).toMatchObject({ n: 3, share: 2 / 3, points: 25 / 4, beyondLuck: false });
+    expect(row.after[5]).toMatchObject({ n: 3, share: 2 / 3, points: 25 / 4, luck: 1.5 / Math.sqrt(3), beyondLuck: false });
     expect(row.after[15]).toBeNull();
     expect(row).toMatchObject({ name: "Impulso", bet: "a favor", n: 4 });
   });

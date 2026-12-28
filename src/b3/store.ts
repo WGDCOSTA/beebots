@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { b3Date } from "./calendar.js";
+import type { Asset } from "./scalp/download.js";
+import type { AFTER } from "./scalp/reactions.js";
 import type { Bar, Hit, Kind, Root } from "./types.js";
 
 const SCHEMA = `
@@ -18,6 +20,10 @@ CREATE TABLE IF NOT EXISTS bars_m1 (
 CREATE TABLE IF NOT EXISTS hits (
   symbol TEXT NOT NULL, ts INTEGER NOT NULL, buy REAL NOT NULL, sell REAL NOT NULL, other REAL NOT NULL, price REAL NOT NULL, PRIMARY KEY (symbol, ts)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS readings (
+  asset TEXT NOT NULL, rules INTEGER NOT NULL, at INTEGER NOT NULL, id TEXT NOT NULL, side INTEGER NOT NULL, date TEXT NOT NULL, symbol TEXT NOT NULL,
+  price REAL NOT NULL, text TEXT NOT NULL, after1 REAL, after5 REAL, after15 REAL, after30 REAL, PRIMARY KEY (asset, rules, at, id, side)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS reader_seq (reader TEXT PRIMARY KEY, seq INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS latency_hist (session_date TEXT NOT NULL, bucket_ms INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (session_date, bucket_ms));
 CREATE TABLE IF NOT EXISTS rejects (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, symbol TEXT NOT NULL, reason TEXT NOT NULL);
@@ -28,6 +34,22 @@ const BUCKET_MS = 100;
 const MAX_LATENCY_MS = 60_000;
 const KEEP_REJECTS_MS = 7 * 86_400_000;
 const KEEP_HITS_MS = 60 * 86_400_000;
+
+/** Go up when a limit of the readings changes: cases of different rules are not counted together. */
+const READING_RULES = 1;
+
+/** A reading of the book or the tape, and the points in its favour some minutes later; null when the price was not known. */
+export interface ReadingRow {
+  asset: Asset;
+  symbol: string;
+  date: string;
+  id: string;
+  side: 1 | -1;
+  at: number;
+  price: number;
+  text: string;
+  after: Record<(typeof AFTER)[number], number | null>;
+}
 
 export interface InstrumentRow {
   symbol: string;
@@ -53,6 +75,11 @@ export interface Coverage {
   last: number;
   bars: number;
   days: number;
+}
+
+function readingRow(r: Record<string, unknown>): ReadingRow {
+  const { asset, symbol, date, id, side, at, price, text, after1, after5, after15, after30 } = r;
+  return { asset, symbol, date, id, side, at, price, text, after: { 1: after1, 5: after5, 15: after15, 30: after30 } } as ReadingRow;
 }
 
 export class B3Store {
@@ -162,6 +189,24 @@ export class B3Store {
     return (this.q("SELECT MAX(ts) AS ts FROM bars_m1 WHERE symbol = ?").get(symbol) as { ts: number | null }).ts;
   }
 
+  /** False if it was there already. */
+  addReading(r: ReadingRow): boolean {
+    return this.q("INSERT OR IGNORE INTO readings (asset, rules, at, id, side, date, symbol, price, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(r.asset, READING_RULES, r.at, r.id, r.side, r.date, r.symbol, r.price, r.text).changes > 0;
+  }
+
+  setReadingAfter(r: ReadingRow, minutes: (typeof AFTER)[number]): void {
+    this.q(`UPDATE readings SET after${minutes} = ? WHERE asset = ? AND rules = ? AND at = ? AND id = ? AND side = ?`).run(r.after[minutes], r.asset, READING_RULES, r.at, r.id, r.side);
+  }
+
+  /** The oldest first. */
+  readings(asset: Asset): ReadingRow[] {
+    return this.q("SELECT * FROM readings WHERE asset = ? AND rules = ? ORDER BY at").all(asset, READING_RULES).map(readingRow);
+  }
+
+  readingsSince(at: number): ReadingRow[] {
+    return this.q("SELECT * FROM readings WHERE rules = ? AND at >= ? ORDER BY at").all(READING_RULES, at).map(readingRow);
+  }
+
   /** Minutes stored per day, for each contract or series of a root. */
   minutesPerDay(root: Root): Map<string, Map<string, number>> {
     const rows = this.q("SELECT symbol, ts / 3600000 AS hour, COUNT(*) AS n FROM bars_m1 WHERE symbol >= ? AND symbol < ? GROUP BY symbol, hour").all(root, `${root}~`) as Array<{ symbol: string; hour: number; n: number }>;
@@ -224,7 +269,7 @@ export class B3Store {
       .map((r) => ({ ...r })) as Array<{ kind: string; reason: string; n: number }>;
   }
 
-  /** Bars are kept forever; the reject log and the aggression are trimmed. */
+  /** Bars and readings are kept forever; the reject log and the aggression are trimmed. */
   prune(now: number): void {
     this.q("DELETE FROM hits WHERE ts < ?").run(now - KEEP_HITS_MS);
     this.q("DELETE FROM rejects WHERE ts < ?").run(now - KEEP_REJECTS_MS);

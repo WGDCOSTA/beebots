@@ -21,6 +21,7 @@ import { Agenda } from "../src/b3/scalp/news.js";
 import { Team } from "../src/b3/scalp/team.js";
 import { Brokers } from "../src/b3/stats/brokers.js";
 import { Pressure } from "../src/b3/stats/pressure.js";
+import { Readings } from "../src/b3/stats/readings.js";
 import { Tape } from "../src/b3/stats/tape.js";
 import { startB3Server } from "../src/b3/server.js";
 import { B3Store } from "../src/b3/store.js";
@@ -75,7 +76,7 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), brokers: new Brokers(dir), now: clock });
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -303,6 +304,23 @@ describe("B3 server", () => {
     expect(await call("GET", "/b3/stats/WIN/fluxo", cookie)).toMatchObject({ status: 200, body: '{"asset":"WIN","flow":null}' });
     expect((await call("GET", "/b3/stats/WIN/outro", cookie)).status).toBe(404);
   });
+  it("keeps what the live book says, and counts it on the page of statistics", async () => {
+    let seq = 0;
+    const put = async (type: string, data: unknown) => expect(JSON.parse((await call("POST", "/b3/ingest", bearer(), JSON.stringify({ v: 1, reader: "r", seq: ++seq, sentAt: now, type, data }))).body)).toMatchObject({ ok: true, rejected: 0 });
+    const ladder = (from: number, step: number, wall: number) => Array.from({ length: 10 }, (_, i) => [from + i * step, i === 6 ? wall : 50, 1]);
+    await put("instruments", [{ symbol: "WING27", pointValue: 0.2, tickSize: 5, lot: 1, expiresAt: null, limitLow: 150000, limitHigh: 170000 }]);
+    store.setActive("2026-12-28", "WIN", "WING27");
+    for (const end = Date.now() + 8000; !store.readings("WIN").length && Date.now() < end; now += 1000) {
+      await put("status", { mt5: "ok", clockSkewMs: 0, version: "1" });
+      await put("quotes", [{ symbol: "WING27", ts: now, bid: 160000, ask: 160005, last: 160000, volume: 1 }]);
+      await put("tape", { symbol: "WING27", ts: now, book: { bids: ladder(160000, -5, 50), asks: ladder(160005, 5, 500) }, orders: [] });
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(store.readings("WIN")).toMatchObject([{ id: "parede", side: -1, symbol: "WING27", price: 160002.5 }]);
+    const r = JSON.parse((await call("GET", "/b3/stats/WIN", await session())).body);
+    expect(r.readings).toMatchObject({ sessions: 1, enough: 20, since: "2026-12-28" });
+    expect(r.readings.rows.find((x: { kind: string }) => x.kind === "parede")).toMatchObject({ n: 1 });
+  }, 15_000);
   it("sends the direction and the aggression with the live data", async () => {
     const live = JSON.parse((await call("GET", "/b3/snapshot", await session())).body);
     expect(live.stats).toMatchObject([

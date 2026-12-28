@@ -1,5 +1,5 @@
 // The book and the tape as they come from the reader, kept in memory for the day only. The readings say what is in front
-// of the owner, in words. How often the price follows them was never counted: none of them is a signal.
+// of the owner, in words. readings.ts counts how often the price follows them: none of them is a signal.
 import { b3Date } from "../calendar.js";
 import type { Asset } from "../scalp/download.js";
 import { BIG, SWEEP_TICKS } from "../scalp/flow.js";
@@ -11,8 +11,16 @@ export interface OrderView extends Omit<Order, "broker"> {
   id: number;
   broker: string | null;
 }
+/** Their limits below are part of what is being counted: changing one starts a new count (READING_RULES in store.ts). */
+export const READINGS = {
+  fila: "Fila mais pesada",
+  parede: "Lote muito acima dos outros no book",
+  ritmo: "Fita acelerada",
+  lotes: "Lotes grandes de um lado só",
+  varrida: "Uma ordem varreu o book",
+} as const;
 export interface Reading {
-  id: "fila" | "parede" | "ritmo" | "lotes" | "varrida";
+  id: keyof typeof READINGS;
   name: string;
   text: string;
   side: 1 | -1 | 0;
@@ -153,26 +161,26 @@ export class Tape {
       const heavy = Math.max(book.buy, 1 - book.buy);
       if (heavy >= HEAVY) {
         const up = book.buy > 0.5;
-        out.push({ id: "fila", name: "Fila mais pesada", side: up ? 1 : -1, text: `${n(100 * heavy)}% dos contratos parados nos ${NEAR} melhores preços estão na ${up ? "compra" : "venda"}. Oferta parada pode ser cancelada a qualquer momento.` });
+        out.push({ id: "fila", name: READINGS.fila, side: up ? 1 : -1, text: `${n(100 * heavy)}% dos contratos parados nos ${NEAR} melhores preços estão na ${up ? "compra" : "venda"}. Oferta parada pode ser cancelada a qualquer momento.` });
       }
       for (const [levels, side] of [[book.bids, 1], [book.asks, -1]] as const) {
         const top = levels.reduce((a, l) => (l[1] > a[1] ? l : a), levels[0]!);
         if (levels.length >= NEAR && top[1] >= WALL * median(levels.map((l) => l[1])))
-          out.push({ id: "parede", name: "Lote muito acima dos outros no book", side, text: `${n(top[1])} contratos de ${side > 0 ? "compra" : "venda"} parados em ${n(top[0])}.` });
+          out.push({ id: "parede", name: READINGS.parede, side, text: `${n(top[1])} contratos de ${side > 0 ? "compra" : "venda"} parados em ${n(top[0])}.` });
       }
     }
     if (pace.usual && pace.minute >= HURRY * pace.usual) {
       const minute = [...s.seconds].filter(([at]) => at > now - MINUTE);
       const lead = Math.sign(sum(minute, ([, x]) => x[0] - x[1])) as 1 | -1 | 0;
-      out.push({ id: "ritmo", name: "Fita acelerada", side: lead, text: `${n(pace.minute)} contratos no último minuto; o comum nos últimos 10 é ${n(pace.usual)}.` });
+      out.push({ id: "ritmo", name: READINGS.ritmo, side: lead, text: `${n(pace.minute)} contratos no último minuto; o comum nos últimos 10 é ${n(pace.usual)}.` });
     }
     const big = s.big.filter((o) => o.ts > now - RECENT);
     const [bought, sold] = [1, -1].map((side) => sum(big.filter((o) => o.side === side), (o) => o.quantity)) as [number, number];
     if (big.length >= 3 && Math.max(bought, sold) >= LEAD * Math.min(bought, sold) && bought !== sold)
-      out.push({ id: "lotes", name: "Lotes grandes de um lado só", side: bought > sold ? 1 : -1, text: `Em 5 minutos, ordens de ${BIG[asset]} contratos ou mais: ${n(bought)} comprados e ${n(sold)} vendidos.` });
+      out.push({ id: "lotes", name: READINGS.lotes, side: bought > sold ? 1 : -1, text: `Em 5 minutos, ordens de ${BIG[asset]} contratos ou mais: ${n(bought)} comprados e ${n(sold)} vendidos.` });
     const swept = s.sweeps.find((o) => o.ts > now - MINUTE);
     if (swept)
-      out.push({ id: "varrida", name: "Uma ordem varreu o book", side: swept.side, text: `${n(swept.quantity)} contratos ${swept.side > 0 ? "comprados" : "vendidos"} de ${n(swept.from)} até ${n(swept.to)}.` });
+      out.push({ id: "varrida", name: READINGS.varrida, side: swept.side, text: `${n(swept.quantity)} contratos ${swept.side > 0 ? "comprados" : "vendidos"} de ${n(swept.from)} até ${n(swept.to)}.` });
     return out;
   }
 }

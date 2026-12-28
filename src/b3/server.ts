@@ -26,6 +26,7 @@ import { ASSETS, type Asset } from "./scalp/download.js";
 import type { Brokers } from "./stats/brokers.js";
 import { outlook } from "./stats/outlook.js";
 import type { Pressure } from "./stats/pressure.js";
+import type { Readings } from "./stats/readings.js";
 import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Ingest } from "./ingest.js";
@@ -53,7 +54,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; tape: Tape; brokers: Brokers; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -83,6 +84,18 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   const act = () => {
     const news = d.signals.tick();
     return [d.team.tick(), d.night.tick(), news].some(Boolean);
+  };
+
+  /** What the book and the tape say each second is kept, to count later how often the price follows. */
+  const keep = () => {
+    try {
+      for (const { asset, symbol, gray } of d.signals.view().assets) {
+        const { quote } = d.signals.level(asset);
+        if (symbol) d.readings.tick(asset, symbol, quote && (quote.bid + quote.ask) / 2, d.tape.view(asset, symbol, gray).readings);
+      }
+    } catch (err) {
+      log.error("b3 readings failed", { err: safeError(err) });
+    }
   };
 
   const server = http.createServer((req, res) => {
@@ -192,7 +205,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const brokers = await d.brokers.of(asset);
     const diary = new DiaryStore(join(d.cfg.dir, "sinais.sqlite"), { readOnly: true });
     try {
-      send(res, 200, statsReport(asset, diary.days(), brokers));
+      send(res, 200, statsReport(asset, diary.days(), brokers, d.readings.odds(asset)));
     } finally {
       diary.close();
     }
@@ -261,6 +274,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   const tick = setInterval(() => {
     d.gold.tick();
     act();
+    keep();
     broadcast();
   }, 1000);
 

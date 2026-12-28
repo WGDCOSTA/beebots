@@ -15,6 +15,8 @@ export interface Odd {
   share: number;
   /** The mean of all cases, before costs. */
   points: number;
+  /** How far from half luck alone may go. */
+  luck: number;
   beyondLuck: boolean;
 }
 export interface Odds {
@@ -27,10 +29,10 @@ export interface Odds {
 }
 
 /** Thirty-two shares are looked at together: at 3 deviations, luck alone puts one of them beyond in 1 table of 12. */
-const LUCK = 3;
+export const LUCK = 3;
 
 const odd = ([cases, n, k, points]: Followed): Odd | null =>
-  n ? { n, share: k / n, points: points / cases, beyondLuck: Math.abs(2 * k - n) / Math.sqrt(n) >= LUCK } : null;
+  n ? { n, share: k / n, points: points / cases, luck: LUCK / 2 / Math.sqrt(n), beyondLuck: Math.abs(2 * k - n) / Math.sqrt(n) >= LUCK } : null;
 
 function count(days: DiaryDay[], kind: Kind, minutes: After): Followed {
   const after = days.flatMap((d) => d.reactions!.filter((r) => r.kind === kind).flatMap((r) => r.after[minutes] ?? []));

@@ -3,6 +3,7 @@ import { useState } from "react";
 import { net } from "./B3Bars";
 import type { AbroadSide, After, OutlookView, Share } from "./B3Feed";
 import { chance, Choice, date, digits, hour, Num, number, pct, signed, Table, type Asset } from "./B3Shell";
+import { Waiting } from "./B3Tape";
 
 export type Size = "p" | "m" | "g";
 interface Both {
@@ -13,7 +14,17 @@ interface Odd {
   n: number;
   share: number;
   points: number;
+  /** How far from half luck alone may go. */
+  luck: number;
   beyondLuck: boolean;
+}
+interface OddRow {
+  kind: string;
+  name: string;
+  /** What counts as right. */
+  expects: string;
+  n: number;
+  after: Record<After, Odd | null>;
 }
 export interface Report {
   asset: Asset;
@@ -24,6 +35,7 @@ export interface Report {
   hours: Array<{ hour: number; low: number; middle: number; high: number }>;
   gaps: Array<{ upTo: number | null; share: Share }>;
   odds: { source: "diario" | "dezembro"; sessions: number; cost: number; rows: Array<{ kind: string; name: string; bet: "a favor" | "contra"; n: number; after: Record<After, Odd | null> }> };
+  readings: { sessions: number; enough: number; since: string | null; cost: number; rows: Array<Omit<OddRow, "expects">> };
   brokers: { sessions: number; last: string; rows: Array<{ code: number; name: string; share: number; perOrder: number; big: number; net: number }> } | null;
 }
 
@@ -236,29 +248,24 @@ export function Hours({ r, last, now }: { r: Report; last: number | null; now: n
 /** The scale of the dots: from 10% to 90%. */
 const spot = (x: number) => `${Math.max(0, Math.min(100, ((x - 0.1) / 0.8) * 100))}%`;
 
-export function Reactions({ o, asset }: { o: Report["odds"]; asset: Asset }) {
+/** The chosen time of each kind against luck, and all the times in a table. */
+function Against({ rows, asset, what }: { rows: OddRow[]; asset: Asset; what: string }) {
   const [m, setM] = useState<"1" | "5" | "15" | "30">("5");
   const after = Number(m) as After;
-  const beyond = o.rows.some((x) => AFTER.some((t) => x.after[t]?.beyondLuck));
   const d = asset === "WIN" ? 0 : 2;
   return (
-    <section className="b3-panel">
-      <h3>O que o preço fez depois de cada agressão</h3>
-      <p className="b3-lead">
-        {beyond ? "As marcadas com ● saem da faixa do acaso." : "Nenhuma sai da faixa do acaso: sozinha, a agressão ainda não mostra para onde o preço vai."} Entrar e sair custa {number(o.cost, asset === "WIN" ? 1 : 2)} pontos.
-      </p>
+    <>
       <Choice label="Tempo depois" options={AFTER.map((t) => [String(t) as typeof m, `${t} min`])} value={m} onChange={setM} />
       <ul className="b3-rank">
-        {o.rows.map((x) => {
+        {rows.map((x) => {
           const a = x.after[after];
-          const luck = a ? 1.5 / Math.sqrt(a.n) : 0;
           return (
             <li key={x.kind} title={a ? `${number(a.n)} vezes` : undefined}>
               <span>{x.name}</span>
               <span className="b3-track b3-half">
                 {a && (
                   <>
-                    <em style={{ left: spot(0.5 - luck), right: `calc(100% - ${spot(0.5 + luck)})` }} />
+                    <em style={{ left: spot(0.5 - a.luck), right: `calc(100% - ${spot(0.5 + a.luck)})` }} />
                     <b className="b3-s-strategy" style={{ left: spot(a.share) }} />
                   </>
                 )}
@@ -271,18 +278,15 @@ export function Reactions({ o, asset }: { o: Report["odds"]; asset: Asset }) {
           );
         })}
       </ul>
-      <p className="b3-muted">
-        Bolinha: em quantos por cento das vezes o preço foi para o lado esperado. Faixa cinza: o que o acaso sozinho daria. Linha do meio: 50%.{" "}
-        {o.source === "diario" ? `Do seu diário: ${number(o.sessions)} pregões.` : `De ${number(o.sessions)} pregões entre 27/11 e 23/12/2026; quando o seu diário tiver esse tanto, passam a ser os dele.`}
-      </p>
+      <p className="b3-muted">Bolinha: em quantos por cento das vezes o preço foi para o lado esperado. Faixa cinza: o que o acaso sozinho daria. Linha do meio: 50%.</p>
       <details>
         <summary>Ver em tabela</summary>
-        <Table head={["Reação", "Vezes", ...AFTER.map((t) => `${t} min`)]} caption="Embaixo, a média em pontos, antes dos custos.">
-          {o.rows.map((x) => (
+        <Table head={[what, "Vezes", ...AFTER.map((t) => `${t} min`)]} caption="Embaixo, a média em pontos, antes dos custos.">
+          {rows.map((x) => (
             <tr key={x.kind} className="b3-row">
               <th scope="row" className="b3-name">
                 {x.name}
-                <span className="b3-muted b3-sub">{x.bet === "a favor" ? "espera que o preço siga o agressor" : "espera que o preço vá contra o agressor"}</span>
+                <span className="b3-muted b3-sub">{x.expects}</span>
               </th>
               <Num label="Vezes">{number(x.n)}</Num>
               {AFTER.map((t) => {
@@ -298,6 +302,52 @@ export function Reactions({ o, asset }: { o: Report["odds"]; asset: Asset }) {
           ))}
         </Table>
       </details>
+    </>
+  );
+}
+
+const anyBeyond = (rows: Array<Pick<OddRow, "after">>) => rows.some((x) => AFTER.some((t) => x.after[t]?.beyondLuck));
+
+export function Reactions({ o, asset }: { o: Report["odds"]; asset: Asset }) {
+  const rows = o.rows.map((x) => ({ ...x, expects: x.bet === "a favor" ? "espera que o preço siga o agressor" : "espera que o preço vá contra o agressor" }));
+  return (
+    <section className="b3-panel">
+      <h3>O que o preço fez depois de cada agressão</h3>
+      <p className="b3-lead">
+        {anyBeyond(rows) ? "As marcadas com ● saem da faixa do acaso." : "Nenhuma sai da faixa do acaso: sozinha, a agressão ainda não mostra para onde o preço vai."} Entrar e sair custa {number(o.cost, asset === "WIN" ? 1 : 2)} pontos.{" "}
+        {o.source === "diario" ? `Do seu diário: ${number(o.sessions)} pregões.` : `De ${number(o.sessions)} pregões entre 27/11 e 23/12/2026; quando o seu diário tiver esse tanto, passam a ser os dele.`}
+      </p>
+      <Against rows={rows} asset={asset} what="Reação" />
+    </section>
+  );
+}
+
+const EXPECTS: Record<string, string> = {
+  fila: "espera que o preço vá para longe da fila maior",
+  parede: "espera que o preço se afaste do lote",
+  ritmo: "espera que o preço siga quem agride mais",
+  lotes: "espera que o preço siga os lotes grandes",
+  varrida: "espera que o preço siga a varrida",
+};
+
+export function ReadingOdds({ o, asset }: { o: Report["readings"]; asset: Asset }) {
+  const ready = o.sessions >= o.enough;
+  const days = `${number(o.sessions)} ${o.sessions === 1 ? "pregão" : "pregões"}`;
+  return (
+    <section className="b3-panel">
+      <h3>O que o preço fez depois de cada leitura do book e da fita</h3>
+      {!o.sessions && <Waiting>A gravação começa sozinha no primeiro pregão com book ou fita ao vivo</Waiting>}
+      {o.sessions > 0 && (
+        <>
+          <p className="b3-lead">
+            {!ready && <strong>Ainda juntando: {number(o.sessions)} de {number(o.enough)} pregões. Não conclua nada antes disso. </strong>}
+            {ready && (anyBeyond(o.rows) ? "As marcadas com ● saem da faixa do acaso. " : "Nenhuma sai da faixa do acaso até agora. ")}
+            {ready && `Gravadas em ${days} desde ${date(o.since!)}. `}
+            Entrar e sair custa {number(o.cost, asset === "WIN" ? 1 : 2)} pontos.
+          </p>
+          <Against rows={o.rows.map((x) => ({ ...x, expects: EXPECTS[x.kind]! }))} asset={asset} what="Leitura" />
+        </>
+      )}
     </section>
   );
 }

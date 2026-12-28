@@ -3,6 +3,7 @@ import type { DiaryDay } from "../scalp/diary-store.js";
 import type { Asset } from "../scalp/download.js";
 import type { BrokersView } from "./brokers.js";
 import { oddsOf, type Odds } from "./odds.js";
+import type { ReadingOdds } from "./readings.js";
 import { abroadShares, share, sharesOf, type Share } from "./outlook.js";
 import { DAY, GAPS, HOURS, PERIODS, SIZES, TIMES, type Abroad, type Size, type Time } from "./tables.js";
 
@@ -18,10 +19,11 @@ export interface StatsReport {
   /** Openings away from the eve's close, and how many went back to it that day. */
   gaps: Array<{ upTo: number | null; share: Share }>;
   odds: Odds;
+  readings: ReadingOdds;
   brokers: BrokersView | null;
 }
 
-export function statsReport(asset: Asset, days: DiaryDay[], brokers: BrokersView | null): StatsReport {
+export function statsReport(asset: Asset, days: DiaryDay[], brokers: BrokersView | null, readings: ReadingOdds): StatsReport {
   const of = (time: Time, size: Size) => sharesOf(DAY[asset][time][size]);
   return {
     asset,
@@ -32,6 +34,7 @@ export function statsReport(asset: Asset, days: DiaryDay[], brokers: BrokersView
     hours: Object.entries(HOURS[asset]).map(([hour, [, [low, middle, high]]]) => ({ hour: Number(hour), low, middle, high })),
     gaps: GAPS[asset].map(({ upTo, days: pair }) => ({ upTo, share: share(pair) })),
     odds: oddsOf(days, asset),
+    readings,
     brokers,
   };
 }

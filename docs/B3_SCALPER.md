@@ -109,12 +109,20 @@ Em **Estatísticas** (`#/b3/estatisticas`) há duas visões para cada um dos doi
 | Sinais das regras | As regras candidatas do ativo, com entrada, stop e alvo quando há sinal |
 | Corretoras agredindo | Só com a ProfitDLL |
 
-As leituras descrevem o momento. **Ainda não medimos quantas vezes o preço obedece a elas**, e nenhuma abelha as usa.
+As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada com o que o preço fez 1, 5, 15 e 30 minutos depois**, para descobrir se alguma acerta mais que o acaso. A gravação é automática com o leitor ligado, fica em `data/b3/b3.sqlite` e nunca é apagada. Como a conta é feita:
+
+- O preço de partida é o do meio entre compra e venda, 2 segundos depois da leitura. O movimento que já aconteceu não conta.
+- Uma leitura que pisca vale um caso; ela só conta de novo depois de 1 minuto sem aparecer.
+- Em cada tempo, um caso só entra depois que o anterior da mesma leitura terminou, para o mesmo movimento não contar duas vezes.
+- Sem preço confiável na hora certa, o resultado fica vazio. Ele não é adivinhado.
+- **Antes de 20 pregões, a página não conclui nada.** Depois, um ● exige 30 casos e 3 desvios, contando também que os casos de um mesmo dia andam juntos.
+- Se um limite de leitura mudar no programa, a contagem recomeça.
 
 | Probabilidades | O que mostra |
 |---|---|
 | O dia fecha do lado em que já está? | A conta completa da direção provável, por hora e distância |
 | O que o preço fez depois de cada agressão | Em quantos por cento das vezes o preço foi para o lado esperado em 1, 5, 15 e 30 minutos, ao lado da faixa do acaso |
+| O que o preço fez depois de cada leitura do book e da fita | A mesma conta, com as leituras gravadas ao vivo no seu computador |
 | Quanto o preço costuma andar em cada hora | Da mínima à máxima, em pontos e reais por contrato |
 | Mercado americano a favor ou contra | O mesmo fechamento, separado pelo S&P 500 |
 | Abriu longe | Em quantos dias o gap de abertura fechou |
@@ -122,7 +130,7 @@ As leituras descrevem o momento. **Ainda não medimos quantas vezes o preço obe
 
 **O que as reações dizem hoje:** nos pregões de 27/11 a 23/12/2026, nenhuma das 8 reações, em nenhum dos 4 tempos, se afasta do acaso. Quando o seu diário tiver tantos pregões quanto essa amostra (19 no mini índice, 18 no mini dólar), a página passa a usar o seu diário. Um ● marca o que se afastar do acaso: 3 desvios ou mais, porque são 32 contas olhadas juntas.
 
-**Os agressores ao vivo** vêm do leitor, somados de 10 em 10 segundos desde a abertura. O book e a fita chegam a cada segundo e não são guardados: a fita começa quando o leitor abre. Limites:
+**Os agressores ao vivo** vêm do leitor, somados de 10 em 10 segundos desde a abertura. O book e a fita chegam a cada segundo e não são guardados, só as leituras feitas com eles: a fita começa quando o leitor abre. Limites:
 
 - O MetaTrader 5 não diz a corretora de cada negócio. A ProfitDLL manda o código dela, mas falta confirmar com a sua assinatura que ele vem nos minis. Entre as reações ao vivo, faltam a varrida e as ondas de XP, BTG, Toro e UBS.
 - O book depende de a corretora liberá-lo no MetaTrader 5. No leilão, a página diz que é leilão e não mostra os preços.

@@ -6,7 +6,7 @@ import { Direction } from "./B3Direction";
 import { useFeed, type B3Snapshot, type PressureView, type StatsView } from "./B3Feed";
 import { ByPrice, DayFlow, useFlow } from "./B3Flow";
 import { Card, state } from "./B3Live";
-import { Abroad, Brokers, DayOdds, Gaps, Hours, Reactions, type Report } from "./B3Odds";
+import { Abroad, Brokers, DayOdds, Gaps, Hours, Reactions, ReadingOdds, type Report } from "./B3Odds";
 import { chance, Choice, digits, Head, Login, NAME, Num, number, pct, signed, Table, useAnswer, type Asset } from "./B3Shell";
 import { Ladder, LiveBrokers, Times, Waiting } from "./B3Tape";
 
@@ -60,7 +60,7 @@ export function B3Stats() {
           </p>
         )}
       </div>
-      {live && now && shown === "vivo" && <Now s={now} live={live} asset={asset} last={last} odds={r?.odds ?? null} />}
+      {live && now && shown === "vivo" && <Now s={now} live={live} asset={asset} last={last} odds={r?.odds ?? null} kept={r?.readings ?? null} />}
       {shown === "chances" && (
         <>
           <p className="b3-lead">Quantas vezes cada coisa aconteceu em dias parecidos. Perto de 50% é cara ou coroa. Serve para a sua análise; nada aqui manda comprar ou vender.</p>
@@ -74,9 +74,12 @@ export function B3Stats() {
               <>
                 <DayOdds r={r} o={now?.outlook ?? null} />
                 <Reactions o={r.odds} asset={asset} />
+                <ReadingOdds o={r.readings} asset={asset} />
                 <Hours r={r} last={last} now={live && quote?.state !== "closed" ? hourOf(live.now) : null} />
-                <Abroad r={r} />
-                <Gaps r={r} />
+                <div className="b3-stack">
+                  <Abroad r={r} />
+                  <Gaps r={r} />
+                </div>
                 <Brokers b={r.brokers} />
               </>
             )}
@@ -93,7 +96,7 @@ export function B3Stats() {
   );
 }
 
-function Now({ s, live, asset, last, odds }: { s: StatsView; live: B3Snapshot; asset: Asset; last: number | null; odds: Report["odds"] | null }) {
+function Now({ s, live, asset, last, odds, kept }: { s: StatsView; live: B3Snapshot; asset: Asset; last: number | null; odds: Report["odds"] | null; kept: Report["readings"] | null }) {
   const { pressure: p, tape: t } = s;
   const known = p.day.buy + p.day.sell > 0;
   const flow = useFlow(asset, known);
@@ -131,7 +134,7 @@ function Now({ s, live, asset, last, odds }: { s: StatsView; live: B3Snapshot; a
         <div className="b3-side">
           <Ladder t={t} asset={asset} last={last} />
           <Times t={t} asset={asset} />
-          <Readings s={s} />
+          <Readings s={s} kept={kept} />
           <LiveBrokers t={t} />
         </div>
       </div>
@@ -223,12 +226,14 @@ function Signals({ live, asset }: { live: B3Snapshot; asset: Asset }) {
 
 const WAY = { "1": "▲ compra", "-1": "▼ venda", "0": "○ sem lado" } as const;
 
-function Readings({ s }: { s: StatsView }) {
+function Readings({ s, kept }: { s: StatsView; kept: Report["readings"] | null }) {
   const { gray, readings } = s.tape;
+  const ready = kept !== null && kept.sessions >= kept.enough;
+  const past = (id: string) => (ready ? kept.rows.find((x) => x.kind === id)?.after[5] : null);
   return (
     <section className="b3-panel">
       <h3>Leituras do book e da fita</h3>
-      <p className="b3-lead">O que chama a atenção agora. Descreve, não prevê: ainda não medimos quantas vezes o preço obedece.</p>
+      <p className="b3-lead">O que chama a atenção agora. Descreve, não prevê.{kept && !ready && ` Cada leitura é gravada com o que o preço fez depois: ${kept.sessions} de ${kept.enough} pregões.`}</p>
       {gray && <Waiting>{gray}</Waiting>}
       {!gray && !readings.length && <Waiting>Nada fora do comum agora</Waiting>}
       <ul className="b3-list">
@@ -237,7 +242,10 @@ function Readings({ s }: { s: StatsView }) {
             <strong>
               {r.name} · {WAY[r.side]}
             </strong>
-            <span className="b3-muted">{r.text}</span>
+            <span className="b3-muted">
+              {r.text}
+              {past(r.id) && ` No passado, em 5 min, o preço foi para esse lado em ${pct(past(r.id)!.share)}${past(r.id)!.beyondLuck ? "" : ": dentro do acaso"}.`}
+            </span>
           </li>
         ))}
       </ul>
