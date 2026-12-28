@@ -432,6 +432,53 @@ A pedido do dono, em 27/12/2026. **Nenhuma passou, e nenhuma regra mudou.** Crit
 Não testamos o que nossos dados não alcançam: livro de ofertas, juros (DI), cupom cambial, opções, títulos americanos, fusões e rebalanceamento de índice.
 A única ideia para rever é a do formador de mercado com ordens distantes: precisa de mais pregões negócio a negócio, que o `diario` guarda toda noite.
 
+## Mercado americano e commodities: o que medimos
+
+A pedido do dono, em 28/12/2026. **A influência é forte, mas acontece ao mesmo tempo: quando o movimento aparece lá, o preço daqui já mudou.**
+Nenhuma regra nova foi aprovada e nenhuma abelha mudou. Critérios escritos antes de ver os resultados.
+
+Dados: mini índice (2011-14 no contrato cheio, 2021-23) e mini dólar (2017 a jan/2021) em 5 minutos, com S&P 500, petróleo WTI e ouro no mesmo
+instante; e fechamentos diários de 2007 a 2026. O horário de verão dos dois países foi conferido mês a mês, porque um erro de 1 hora cria previsões falsas.
+
+**Dias fortes lá fora e o Ibovespa no mesmo dia, desde 2013.** Forte é passar de 1 desvio-padrão. Num dia qualquer, o Ibovespa sobe em 51%.
+
+| Quando | sobe forte, o Ibovespa sobe | cai forte, o Ibovespa cai |
+|---|---|---|
+| Bolsas emergentes (EEM, que inclui o Brasil) | 86% | 86% |
+| Mineradora BHP | 82% | 78% |
+| S&P 500 | 79% | 83% |
+| Cobre | 70% | 70% |
+| Petróleo | 65% | 64% |
+| Prata | 60% | 64% |
+| Ouro | 57% | 55% |
+| Dólar no mundo (UUP) | 40% | 39% |
+
+Isso é o mesmo dia: serve para entender, não para prever. A relação varia muito: a correlação do Ibovespa com o S&P foi 0,42 em 2013-19, 0,68 em 2020-22 e 0,32
+desde 2023. Entre as ações, a VALE3 segue mais a BHP (0,64) e a PETR4 segue o petróleo (0,40). O minério de ferro em si quase não apareceu nos dados
+diários que achamos, que são fracos.
+
+**Dá para usar antes?**
+
+| Pergunta | Mini índice | Mini dólar |
+|---|---|---|
+| S&P andou nos últimos 5 min; prevê os próximos 5? | Não: correlação de no máximo 0,01, contra 0,37 a 0,61 no mesmo instante | Não: 0,01, contra −0,22 |
+| Noite forte no S&P: para que lado abre? | O mesmo lado em 96% a 99% dos dias | O contrário em 82% a 95% |
+| E depois da abertura, continua? | 42% a 52%: cara ou coroa | Volta em 59% a 63%, em só 127 dias. Veja abaixo |
+| Primeiros 30 min fortes em Nova York decidem o resto do dia? | 50% a 51% | Não: o sinal muda de um período para o outro |
+| S&P de ontem prevê o Ibovespa de hoje? | Não: de −0,18 a 0,02 | não medido |
+
+**Regras.** Testamos cerca de 6.300 por ativo: seguir ou contrariar S&P, petróleo, ouro ou S&P com petróleo; e apostar que o Brasil "atrasado" vai alcançar.
+Passaram na escolha 23 no mini índice e nenhuma no mini dólar. Com os dados americanos de outro dia, embaralhados, passaram de 6 a 14 no índice. Na prova de
+2021 a 2023, também com custo em dobro, sobraram 3 com dados reais e de 1 a 3 com embaralhados. As que sobraram deram lucro quase nulo. É o que a sorte daria.
+
+**Para observar: o dólar que volta depois de uma noite forte.** Quando o S&P anda muito à noite, o mini dólar abre no sentido contrário e tende a devolver até o
+fim do dia. Já com custo em dobro, rendeu 8 e 11 pontos-base por operação (uns 4 a 6 pontos) nos dois períodos, em 250 operações. Não atingiu a força exigida
+(t de 1,5 e 1,8), e perdeu nas 8 de dezembro de 2026. Precisa de dados do mini dólar de 2021 em diante para ser julgado.
+
+**Filtro para as abelhas.** Comparamos as operações das nossas regras com S&P, petróleo e ouro a favor e contra. No S&P não há diferença. A única que
+chamou atenção foi o ouro subindo a favor nos 30 minutos anteriores, no mini índice: R$ 30 por operação contra R$ 14. Contando por dia, fica abaixo do
+limite fixado antes, e no mini dólar o efeito é o contrário. Não vira regra.
+
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
