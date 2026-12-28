@@ -175,6 +175,18 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 **Limites:** o ouro não tem MFI, porque o histórico não traz o volume. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Só a Gangorra, em treino, segue uma leitura desta página.
 
+### A página de evolução
+
+`#/b3/evolucao` mostra as 28 abelhas em um círculo, na ordem em que nasceram, ligadas aos 15 tipos de informação que as regras olham.
+
+- **Linha tracejada:** a abelha nasceu da ideia de outra. A Gigante veio da Faísca; a Turbina, da Bailarina e do Ioiô.
+- **Cor:** a fase (no time, em treino ou aposentada), o resultado nos anos antigos ou o resultado nos dias novos.
+- **Número do centro:** pregões novos contados pelo diário, dos 250 do primeiro veredito.
+- **Toque em uma abelha** para ver a origem, os indicadores, os resultados e quanto falta para ela se aposentar. Toque em um indicador para ver quem o usa.
+
+A página muda sozinha com as contas das abelhas, o diário e as aposentadorias. **As abelhas ainda não criam nem mudam regras sozinhas**: pelo projeto, isso só pode
+começar depois de 60 pregões novos, e essa parte não está programada. Uma regra nova entra à mão em `dashboard/src/b3Lineage.ts`; um teste falha se ela for esquecida.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

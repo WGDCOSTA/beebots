@@ -39,7 +39,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "inicio" | "estatisticas" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "inicio" | "evolucao" | "estatisticas" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -50,6 +50,9 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "estatisticas"
       <nav className="b3-tabs" aria-label="Telas">
         <a href="#/b3" aria-current={tab === "inicio" ? "page" : undefined}>
           Início
+        </a>
+        <a href="#/b3/evolucao" aria-current={tab === "evolucao" ? "page" : undefined}>
+          Evolução
         </a>
         <a href="#/b3/estatisticas" aria-current={tab === "estatisticas" ? "page" : undefined}>
           Estatísticas

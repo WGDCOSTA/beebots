@@ -1167,6 +1167,183 @@ body:has(.b3),
 .b3-live-chart {
   margin: 16px 0;
 }
+.b3-tree {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  align-items: start;
+  gap: 12px;
+}
+@media (max-width: 1100px) {
+  .b3-tree {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.b3-ring {
+  position: relative;
+  min-width: 0;
+}
+.b3-ring svg {
+  display: block;
+}
+.b3-ring > svg path {
+  fill: none;
+  stroke: var(--axis);
+  stroke-width: 1;
+  opacity: 0.55;
+}
+.b3-ring > svg .b3-born {
+  stroke: var(--text-2);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.b3-ring > svg .b3-arc {
+  stroke-width: 2;
+  opacity: 1;
+}
+.b3-ring.b3-lit > svg path:not(.b3-arc) {
+  opacity: 0.12;
+}
+.b3-ring.b3-lit > svg path.b3-on {
+  stroke: var(--text);
+  stroke-width: 2;
+  opacity: 1;
+}
+.b3-ring > svg text {
+  fill: var(--text-2);
+  font-size: 13px;
+}
+.b3-ring > svg .b3-count circle {
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 8;
+}
+.b3-ring > svg .b3-count circle + circle {
+  stroke: #338ced;
+}
+.b3-ring > svg .b3-count text {
+  text-anchor: middle;
+}
+.b3-ring > svg .b3-count .b3-total {
+  fill: var(--text);
+  font-size: 24px;
+  font-weight: 600;
+}
+.b3 .b3-ring button {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  line-height: 1.2;
+  transform: translate(-50%, -50%);
+}
+.b3-ring .b3-node i {
+  position: relative;
+  display: block;
+  border-radius: 28%;
+  font-style: normal;
+  box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--series, var(--axis));
+}
+.b3-ring .b3-node .b3-face {
+  display: block;
+}
+.b3-ring .b3-node i b {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid var(--series, var(--axis));
+  border-radius: 50%;
+  background: var(--page);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 1;
+}
+.b3-ring .b3-node > span {
+  margin-top: 7px;
+}
+.b3 .b3-ring .b3-tool {
+  min-width: 24px;
+  min-height: 24px;
+  max-width: 78px;
+  padding: 4px 7px;
+  border: 1px solid var(--axis);
+  border-radius: 12px;
+  background: var(--card-2);
+  text-align: center;
+}
+.b3 .b3-ring .b3-dot {
+  width: 24px;
+  padding: 0;
+  place-content: center;
+}
+.b3-ring .b3-away {
+  opacity: 0.22;
+}
+.b3 .b3-ring [aria-pressed="true"].b3-tool,
+.b3 .b3-ring .b3-tool.b3-on {
+  border-color: var(--text);
+  z-index: 1;
+}
+.b3 .b3-ring .b3-node[aria-pressed="true"] > span {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.b3-who-is {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.b3-who-is p {
+  margin: 0;
+}
+.b3-tree .b3-panel dl {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+}
+.b3-tree .b3-panel dt {
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-tree .b3-panel dd {
+  margin: 0;
+}
+.b3-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.b3 .b3-chips button {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 0.875em;
+}
+.b3-road {
+  display: grid;
+  gap: 10px;
+  max-width: 760px;
+  margin: 8px 0 24px;
+  padding: 0 0 0 18px;
+  border-left: 2px solid var(--axis);
+  list-style: none;
+}
+.b3-road li::before {
+  float: left;
+  margin-left: -25px;
+  color: var(--text);
+  content: "●";
+}
+.b3-road .b3-ahead::before {
+  content: "○";
+}
 .b3-live-chart .b3-bar {
   position: static;
   padding: 0;
