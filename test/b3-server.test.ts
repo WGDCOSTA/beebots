@@ -19,6 +19,8 @@ import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { Agenda } from "../src/b3/scalp/news.js";
 import { Team } from "../src/b3/scalp/team.js";
+import { Brokers } from "../src/b3/stats/brokers.js";
+import { Pressure } from "../src/b3/stats/pressure.js";
 import { startB3Server } from "../src/b3/server.js";
 import { B3Store } from "../src/b3/store.js";
 import { WarningWatch } from "../src/b3/watch.js";
@@ -72,7 +74,7 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, now: clock });
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), brokers: new Brokers(dir), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -89,7 +91,7 @@ describe("B3 server", () => {
     expect((await call("GET", "/b3/ingest/state")).status).toBe(401);
     const ok = await call("POST", "/b3/ingest", bearer(), status());
     expect([ok.status, JSON.parse(ok.body)]).toEqual([200, { ok: true, duplicate: false, rejected: 0 }]);
-    expect(JSON.parse((await call("GET", "/b3/ingest/state", bearer())).body)).toEqual({ active: {}, lastBar: {} });
+    expect(JSON.parse((await call("GET", "/b3/ingest/state", bearer())).body)).toEqual({ active: {}, lastBar: {}, lastHit: {} });
   });
 
   it("needs a session to read", async () => {
@@ -285,6 +287,24 @@ describe("B3 server", () => {
       expect((await call("GET", "/b3/scalp/nada", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/scalp/%E0%A4%A", cookie)).status).toBe(404);
     });
+  });
+
+  it("serves the statistics of each asset to the owner only", async () => {
+    expect((await call("GET", "/b3/stats/WIN")).status).toBe(401);
+    const cookie = await session();
+    const r = JSON.parse((await call("GET", "/b3/stats/WIN", cookie)).body);
+    expect(r).toMatchObject({ asset: "WIN", brokers: null, odds: { source: "dezembro" } });
+    expect(r.times).toHaveLength(5);
+    expect(r.hours.find((h: { hour: number }) => h.hour === 10)).toEqual({ hour: 10, low: 0.0065, middle: 0.00822, high: 0.01022 });
+    expect((await call("GET", "/b3/stats/PETR4", cookie)).status).toBe(404);
+    expect((await call("GET", "/b3/stats", cookie)).status).toBe(404);
+  });
+  it("sends the direction and the aggression with the live data", async () => {
+    const live = JSON.parse((await call("GET", "/b3/snapshot", await session())).body);
+    expect(live.stats).toMatchObject([
+      { asset: "WIN", outlook: null, pressure: { asset: "WIN", five: null } },
+      { asset: "WDO", outlook: null, pressure: { asset: "WDO", five: null } },
+    ]);
   });
 });
 

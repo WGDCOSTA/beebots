@@ -6,7 +6,7 @@ from pathlib import Path
 
 ALLOWED = {
     "initialize", "shutdown", "terminal_info", "symbols_get", "symbol_info", "symbol_info_tick", "symbol_select",
-    "copy_rates_range", "copy_rates_from_pos", "TIMEFRAME_M1", "TIMEFRAME_D1",
+    "copy_rates_range", "copy_rates_from_pos", "copy_ticks_range", "COPY_TICKS_ALL", "TIMEFRAME_M1", "TIMEFRAME_D1",
 }
 # ProfitDLL can also send orders. These are the only functions of it this program may even declare.
 PROFIT_ALLOWED = {

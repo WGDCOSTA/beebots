@@ -22,6 +22,11 @@ import type { Agenda } from "./scalp/news.js";
 import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
+import { ASSETS, type Asset } from "./scalp/download.js";
+import type { Brokers } from "./stats/brokers.js";
+import { outlook } from "./stats/outlook.js";
+import type { Pressure } from "./stats/pressure.js";
+import { statsReport } from "./stats/report.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
 
@@ -47,7 +52,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; brokers: Brokers; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -63,7 +68,16 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   };
   const isReader = (req: IncomingMessage) => sameSecret(req.headers.authorization ?? "", `Bearer ${d.auth.ingestToken}`);
 
-  const picture = () => ({ ...d.market.snapshot(), signals: d.signals.view(), team: d.team.view(), news: d.agenda.view(now()), gold: d.gold.view(), night: d.night.view() });
+  const picture = () => {
+    const [signals, night] = [d.signals.view(), d.night.view()];
+    const sp500 = night.markets.find((m) => m.id === "sp500")?.change ?? null;
+    const stats = ASSETS.map((asset) => {
+      const { quote, close } = d.signals.level(asset);
+      const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
+      return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray) };
+    });
+    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), gold: d.gold.view(), night, stats };
+  };
   /** The bees act on what the signals have just found. */
   const act = () => {
     const news = d.signals.tick();
@@ -91,7 +105,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const path = (req.url ?? "/").split("?")[0]!;
     if (!path.startsWith("/b3/")) return req.method === "GET" ? serveFile(path, res) : send(res, 405, { error: "method not allowed" });
 
-    const lab = req.method === "GET" ? /^\/b3\/(daily|scalp)(?:\/(.*))?$/.exec(path) : null;
+    const lab = req.method === "GET" ? /^\/b3\/(daily|scalp|stats)(?:\/(.*))?$/.exec(path) : null;
     if (!lab) switch (`${req.method} ${path}`) {
       case "GET /b3/health":
         return send(res, 200, { ok: true });
@@ -113,6 +127,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
+    if (lab?.[1] === "stats") {
+      const asset = ASSETS.find((a) => a === lab[2]);
+      return asset ? statistics(asset, res) : send(res, 404, { error: "not found" });
+    }
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
@@ -161,6 +179,16 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     try {
       const report = diaryReport(diary, lab?.report("negocios") ?? null);
       return report.until ? report : { empty: true };
+    } finally {
+      diary.close();
+    }
+  }
+
+  async function statistics(asset: Asset, res: ServerResponse): Promise<void> {
+    const brokers = await d.brokers.of(asset);
+    const diary = new DiaryStore(join(d.cfg.dir, "sinais.sqlite"), { readOnly: true });
+    try {
+      send(res, 200, statsReport(asset, diary.days(), brokers));
     } finally {
       diary.close();
     }

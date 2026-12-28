@@ -31,6 +31,39 @@ export interface B3Snapshot {
   news: NewsView;
   gold: GoldView;
   night: NightView;
+  stats: StatsView[];
+}
+
+/** Of `n` old days; `low` and `high`: in the worse and in the better of the two periods. */
+export interface Share {
+  n: number;
+  share: number;
+  low: number;
+  high: number;
+}
+export type AbroadSide = "igual" | "calmo" | "contra";
+export interface OutlookView {
+  move: number;
+  side: 1 | -1 | 0;
+  from: string;
+  abroad: AbroadSide | null;
+  day: Share | null;
+  rest: Share | null;
+}
+export type After = 1 | 5 | 15 | 30;
+export interface PressureView {
+  gray: string | null;
+  until: number | null;
+  five: { buy: number; sell: number; points: number } | null;
+  day: { buy: number; sell: number };
+  blocks: Array<{ at: number; net: number }>;
+  moves: Array<{ kind: string; name: string; bet: "a favor" | "contra"; at: number; side: 1 | -1; price: number; after: Record<After, number | null> }>;
+  coverage: number | null;
+}
+export interface StatsView {
+  asset: Asset;
+  outlook: OutlookView | null;
+  pressure: PressureView;
 }
 
 export interface NightTradeView {

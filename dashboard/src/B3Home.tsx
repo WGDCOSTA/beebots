@@ -2,6 +2,7 @@
 // money: the page has no way to send an order. A result in progress is shown only with a live quote.
 import { useEffect } from "react";
 import { BeeFace, beeName } from "./B3Bee";
+import { Direction } from "./B3Direction";
 import { Abroad, Owl } from "./B3Night";
 import { Gold } from "./B3Gold";
 import { useFeed, type BeeView, type NewsView, type NightView, type Signals, type TeamView, type TradeView } from "./B3Feed";
@@ -46,6 +47,19 @@ export function B3Home() {
         <p className="b3-warning" role="alert">
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.
         </p>
+      )}
+      {live && (
+        <section>
+          <h2>Direção provável do dia</h2>
+          <div className="b3-hive">
+            {live.stats.map((x) => (
+              <Direction key={x.asset} asset={x.asset} o={x.outlook} />
+            ))}
+          </div>
+          <p className="b3-lead">
+            É a conta dos dias antigos parecidos com hoje, e não um sinal de entrada. Os números completos estão em <a href="#/b3/estatisticas">Estatísticas</a>.
+          </p>
+        </section>
       )}
       {live && <Abroad n={live.night} />}
       {live && <Hive t={live.team} s={live.signals} news={live.news} night={live.night} old={old} />}

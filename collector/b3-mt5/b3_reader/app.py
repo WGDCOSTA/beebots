@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from . import __version__
+from .aggression import LATE_MS, STEP_MS
 from .bars import MINUTE_MS, SETTLE_MS
 from .client import EngineDown
 from .clock import DEFAULT_TZ, SkewMeter
@@ -22,6 +23,8 @@ OVERLAP_MS = 3 * MINUTE_MS
 RECHECK_EVERY = 10  # minutes
 RECHECK_TIMES = 3
 MAX_WAIT_S = 30
+OPENING_MS = 9 * 60 * MINUTE_MS
+CATCH_UP_MS = 5 * MINUTE_MS  # of trades in one second of work: the morning comes in pieces, between the quotes
 
 
 class Reader:
@@ -36,6 +39,7 @@ class Reader:
         self._choose_at = self._choose_tries = 0
         self._confirmed: dict[str, int] = {}
         self._recheck: dict[str, tuple[int, int]] = {}
+        self._hit_to: dict[str, int] = {}
         self._minute: int | None = None
         self._tick_ts: dict[str, int] = {}
         self._wait_s = 1
@@ -68,6 +72,9 @@ class Reader:
             for symbol in self._in_order():
                 self._send_bars(symbol, now, minute)
             self._minute = minute
+        for root in FUTURES:
+            if root in self._symbols:
+                self._send_aggression(self._symbols[root], day, now)
 
     def _in_order(self) -> list[str]:
         return [self._symbols[r] for r in (*FUTURES, *STOCKS) if r in self._symbols]
@@ -86,6 +93,7 @@ class Reader:
         state = self._client.state()
         self._symbols = {**{r: s for r, s in state["active"].items() if r in FUTURES}, **{s: s for s in STOCKS}}
         self._confirmed = dict(state["lastBar"])
+        self._hit_to = {s: ts + STEP_MS for s, ts in state["lastHit"].items()}
         self._choose_at = self._choose_tries = 0
         self._minute = None
         self._day = day
@@ -158,6 +166,20 @@ class Reader:
         if gap and self._confirmed.get(symbol) != last:
             # A long stretch just arrived. MT5 may still be downloading parts of it, so look at it again a few times.
             self._recheck[symbol] = (min(first, self._recheck.get(symbol, (first, 0))[0]), RECHECK_TIMES)
+
+    def _send_aggression(self, symbol: str, day, now: int) -> None:
+        """The ten seconds that ended, from the opening on; those already sent are not asked for again."""
+        opening = round(datetime(day.year, day.month, day.day, tzinfo=ZoneInfo(DEFAULT_TZ)).timestamp() * 1000) + OPENING_MS
+        start = max(self._hit_to.get(symbol, 0), opening)
+        end = min(start + CATCH_UP_MS, (now - LATE_MS) // STEP_MS * STEP_MS)
+        if end <= start:
+            return
+        steps = self._guard(f"{symbol} agressão", lambda: self._source.aggression_from(symbol, start, end))
+        if steps is None:
+            return
+        if steps:
+            self._client.send("aggression", {"symbol": symbol, "steps": steps})
+        self._hit_to[symbol] = end
 
     def _guard(self, what: str, fn):
         """One bad symbol must not stop the others."""

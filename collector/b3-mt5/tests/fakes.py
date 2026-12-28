@@ -35,6 +35,7 @@ class FakeSource:
         self.broken: set[str] = set()
         self.hidden: dict[str, tuple[int, int]] = {}
         self.late_ms = 300
+        self.asked: list[tuple[str, int, int]] = []
         self.first_bar = clock.now - 90 * MINUTE
 
     def status(self):
@@ -60,6 +61,12 @@ class FakeSource:
         first = max(start, self.first_bar) // MINUTE * MINUTE
         return [{"ts": t} for t in range(first, end, MINUTE) if t >= start and t + MINUTE + 1000 <= self.clock.now and not a <= t < b]
 
+    def aggression_from(self, symbol, start, end):
+        if symbol in self.broken:
+            raise RuntimeError(f"{symbol} is broken")
+        self.asked.append((symbol, start, end))
+        return [{"ts": t, "buy": 3.0, "sell": 2.0, "other": 0.0, "price": 10.0} for t in range(start, end, 10_000)]
+
     def history_symbols(self):
         return ["WINZ26", "WIN$N", *STOCKS]
 
@@ -72,11 +79,12 @@ class FakeEngine:
         self.sent: list[tuple[str, object, dict]] = []
         self.active: dict[str, str] = {}
         self.bars: dict[str, set[int]] = {}
+        self.hits: dict[str, list[int]] = {}
 
     def state(self):
         if self.down:
             raise EngineDown("down")
-        return {"active": dict(self.active), "lastBar": {s: max(b) for s, b in self.bars.items() if b}}
+        return {"active": dict(self.active), "lastBar": {s: max(b) for s, b in self.bars.items() if b}, "lastHit": {s: max(h) for s, h in self.hits.items()}}
 
     def send(self, type, data, **extra):
         if self.down:
@@ -86,6 +94,9 @@ class FakeEngine:
             self.active.setdefault(root, symbol)
         if type == "bars_m1":
             self.bars.setdefault(data["symbol"], set()).update(b["ts"] for b in data["bars"])
+
+        if type == "aggression":
+            self.hits.setdefault(data["symbol"], []).extend(h["ts"] for h in data["steps"])
 
     def of(self, type):
         return [d for t, d, _ in self.sent if t == type]
@@ -103,7 +114,8 @@ def install_fake_mt5() -> types.ModuleType:
     m = types.ModuleType("MetaTrader5")
     m.TIMEFRAME_M1, m.TIMEFRAME_D1 = 1, 16408
     m.infos, m.daily, m.asked = {}, {}, []
-    m.up, m.connected, m.tick, m.minutes = True, True, None, None
+    m.up, m.connected, m.tick, m.minutes, m.ticks = True, True, None, None, None
+    m.COPY_TICKS_ALL = -1
     m.initialize = lambda *a, **k: m.asked.append(("initialize", a, k)) or m.up
     m.shutdown = lambda: None
     m.terminal_info = lambda: SimpleNamespace(connected=m.connected) if m.up else None
@@ -113,5 +125,6 @@ def install_fake_mt5() -> types.ModuleType:
     m.symbol_info_tick = lambda s: m.tick
     m.copy_rates_from_pos = lambda s, tf, pos, n: m.daily.get(s)
     m.copy_rates_range = lambda s, tf, a, b: m.asked.append(("range", a, b)) or m.minutes
+    m.copy_ticks_range = lambda s, a, b, what: m.asked.append(("ticks", a, b)) or m.ticks
     sys.modules["MetaTrader5"] = m
     return m

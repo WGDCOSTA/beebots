@@ -246,8 +246,10 @@ export class LiveSignals {
   }
 
   /** The mini index, to tell whether its move comes from abroad. */
-  index(): Index {
-    return { quote: this.trusted("WIN"), close: this.earlier("WIN").at(-1)?.c ?? null };
+  index = (): Index => this.level("WIN");
+  /** Where a contract is, and where it closed on the eve. */
+  level(asset: Asset): Index {
+    return { quote: this.trusted(asset), close: this.earlier(asset).at(-1)?.c ?? null };
   }
 
   /** The candles before today, at the prices of today's contract. */

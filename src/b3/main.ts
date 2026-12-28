@@ -17,6 +17,8 @@ import { LiveSignals } from "./scalp/live.js";
 import { Agenda } from "./scalp/news.js";
 import { Team } from "./scalp/team.js";
 import { startB3Server } from "./server.js";
+import { Brokers } from "./stats/brokers.js";
+import { Pressure } from "./stats/pressure.js";
 import { B3Store } from "./store.js";
 import { ASSETS } from "./types.js";
 import { WarningWatch } from "./watch.js";
@@ -63,7 +65,7 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), brokers: new Brokers(cfg.dir) });
   server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();

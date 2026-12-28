@@ -87,6 +87,36 @@ Para funcionar, precisa de duas coisas:
 
 Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: 170 sinais das 24 regras foram os mesmos do diário da noite, e 5 anotações não bateram: 2 só ao vivo e 3 só à noite, todas de regras que usam a VWAP, que ao vivo é calculada por minuto. **Ainda falta conferir com o MetaTrader 5 de verdade.**
 
+## A direção provável e a página de estatísticas
+
+Na página inicial, **Direção provável do dia** mostra, para o mini índice e o mini dólar, em quantos dias antigos parecidos com hoje o pregão fechou do lado em que já está. "Parecido" é a mesma hora e a mesma distância do fechamento anterior. Abaixo de 0,3% de distância, aparece "Sem direção". O S&P 500 aparece ao lado, para saber se aponta para o mesmo lado.
+
+Leia sempre a segunda linha, **Daqui até o fim do pregão**. Às 12h, com o mini índice entre 0,7% e 1,2% longe do fechamento anterior, o dia fechou desse lado em 83% das vezes, mas o preço só andou mais para esse lado em 46%. A direção descreve o dia. Não é sinal de entrada, e nenhuma abelha a usa.
+
+O S&P 500 quase não muda essa conta: com ele a favor, o mini índice fechou do mesmo lado em 85% das vezes; com ele contra, em 83%. O preço daqui já contém o que houve lá fora.
+
+Em **Estatísticas** (`#/b3/estatisticas`), para cada um dos dois:
+
+| Parte | O que mostra |
+|---|---|
+| Quem está agredindo agora | Compra e venda agressoras nos últimos 5 minutos, no dia e a cada 15 minutos, e as reações vistas hoje |
+| O que o preço fez depois de cada agressão | Em quantos por cento das vezes o preço foi para o lado esperado em 1, 5, 15 e 30 minutos |
+| O dia fecha do lado em que já está? | A tabela completa da direção provável |
+| Quanto o preço costuma andar em cada hora | Da mínima à máxima, em pontos e reais por contrato |
+| O preço volta ao fechamento anterior? | Em quantos dias o gap de abertura fechou |
+| O estilo de cada corretora ao agredir | Parte da agressão, tamanho das ordens e saldo do último pregão |
+
+**O que as reações dizem hoje:** nos pregões de 27/11 a 23/12/2026, nenhuma das 8 reações, em nenhum dos 4 tempos, se afasta do acaso. Quando o seu diário tiver tantos pregões quanto essa amostra (19 no mini índice, 18 no mini dólar), a página passa a usar o seu diário. Um ● marca o que se afastar do acaso: 3 desvios ou mais, porque são 32 contas olhadas juntas.
+
+**Os agressores ao vivo** vêm do leitor, somados de 10 em 10 segundos desde a abertura. Limites:
+
+- O nome da corretora só existe no arquivo da B3, depois do pregão. Ao vivo, faltam a varrida e as ondas de XP, BTG, Toro e UBS.
+- Em algumas corretoras, o MetaTrader 5 marca todo negócio como compra. Se for o caso da Clear, a página diz "A corretora não informa quem agrediu" em vez de mostrar números falsos.
+- Se os agressores somarem menos de 90% ou mais de 110% dos contratos do dia, a página avisa.
+- Isso foi testado com um MetaTrader 5 simulado e com negócios reais da B3. Falta ver com a sua conta: no primeiro dia, compare o saldo de agressão com o do Profit. Com a ProfitDLL, confira também no manual que o negócio de tipo 2 é compra agressora e o 3, venda agressora.
+
+**De onde vêm as contas antigas:** mini índice de dez/2010 a 2014 e de 2021 a 2023; mini dólar de 2017 a jan/2021. A página mostra quanto cada número muda entre as duas épocas. São dias passados: o mercado de hoje pode ser diferente.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

@@ -202,7 +202,7 @@ export interface DiaryReport {
   restarts: string[];
 }
 
-const KIND: Record<Kind, [name: string, bet: "a favor" | "contra"]> = {
+export const KIND: Record<Kind, [name: string, bet: "a favor" | "contra"]> = {
   impulso: ["Impulso", "a favor"],
   absorcao: ["Absorção", "contra"],
   "absorcao-extremo": ["Absorção no topo ou fundo de 30 min", "contra"],

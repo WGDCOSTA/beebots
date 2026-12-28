@@ -7,12 +7,15 @@ from datetime import date, datetime, timezone
 
 import MetaTrader5 as mt5
 
+from .aggression import Steps
 from .bars import closed_bars
 from .clock import DEFAULT_TZ, server_to_utc_ms, utc_ms_to_server_s
 from .contracts import FUTURES, STOCKS, Candidate, is_contract, spec_of
 
 CONNECT_TIMEOUT_MS = 3000
 NEAREST = 3
+# Bits of a tick, as MetaQuotes documents them. Only a trade changes the last price or the volume.
+CHANGED_LAST, CHANGED_VOLUME, BUY, SELL = 8, 16, 32, 64
 
 
 def _field(info, name: str):
@@ -122,6 +125,20 @@ class Mt5Source:
     def bars_from(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> list[dict]:
         rates = mt5.copy_rates_range(symbol, mt5.TIMEFRAME_M1, utc_ms_to_server_s(from_utc_ms, self._tz), utc_ms_to_server_s(to_utc_ms, self._tz))
         return closed_bars(rates, to_utc_ms, self._tz)
+
+    def aggression_from(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> list[dict]:
+        ticks = mt5.copy_ticks_range(symbol, utc_ms_to_server_s(from_utc_ms, self._tz), utc_ms_to_server_s(to_utc_ms, self._tz), mt5.COPY_TICKS_ALL)
+        if ticks is None:
+            raise RuntimeError("o MT5 não entregou os negócios")
+        out = Steps()
+        for number, t in enumerate(ticks):
+            flags = int(t["flags"])
+            ts = server_to_utc_ms(t["time_msc"], self._tz)
+            if not flags & (CHANGED_LAST | CHANGED_VOLUME | BUY | SELL) or t["last"] <= 0 or not from_utc_ms <= ts < to_utc_ms:
+                continue
+            side = bool(flags & BUY) - bool(flags & SELL)
+            out.add(ts, float(t["last"]), float(t["volume_real"]), number, side)
+        return out.between(from_utc_ms, to_utc_ms)
 
     def history_symbols(self) -> list[str]:
         out = []

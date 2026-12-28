@@ -77,6 +77,15 @@ class HistoryTest(unittest.TestCase):
             self.run_it()
 
 
+BRT = 3 * 3_600_000
+A = ms("2026-12-28T10:00:00-03:00")
+
+
+def tick(sec, flags, volume, last=168000.0):
+    server = A - BRT + round(sec * 1000)
+    return {"time": server // 1000, "time_msc": server, "bid": 1.0, "ask": 2.0, "last": last, "volume": int(volume), "volume_real": float(volume), "flags": flags}
+
+
 class Mt5SourceTest(unittest.TestCase):
     def setUp(self):
         mt5.infos, mt5.daily, mt5.up, mt5.connected, mt5.tick, mt5.minutes = {}, {}, True, True, None, None
@@ -145,6 +154,26 @@ class Mt5SourceTest(unittest.TestCase):
         a, b = ms("2026-12-28T12:00:00-03:00"), ms("2026-12-28T12:05:00-03:00")
         self.assertEqual(self.source.bars_from("PETR4", a, b), [])
         self.assertEqual(mt5.asked[-1], ("range", ms("2026-12-28T12:00:00Z") // 1000, ms("2026-12-28T12:05:00Z") // 1000))
+
+    def test_adds_up_who_hit_by_ten_seconds(self):
+        mt5.ticks = [
+            tick(-1, 32 | 24, 99),  # before
+            tick(0, 32 | 24, 5), tick(3, 64 | 24, 2, 167995.0), tick(4, 6, 50),  # only the book moved
+            tick(9.9, 24, 1), tick(12, 32 | 64 | 24, 4), tick(13, 32, 3, 168005.0),
+            tick(20, 32 | 24, 99),  # after
+        ]
+        self.assertEqual(self.source.aggression_from("WING27", A, A + 20_000), [
+            {"ts": A, "buy": 5.0, "sell": 2.0, "other": 1.0, "price": 168000.0},
+            {"ts": A + 10_000, "buy": 3.0, "sell": 0.0, "other": 4.0, "price": 168005.0},
+        ])
+        self.assertEqual(mt5.asked[-1], ("ticks", (A - BRT) // 1000, (A - BRT) // 1000 + 20))
+
+    def test_no_answer_is_not_a_quiet_market(self):
+        mt5.ticks = None
+        with self.assertRaises(RuntimeError):
+            self.source.aggression_from("WING27", A, A + 20_000)
+        mt5.ticks = []
+        self.assertEqual(self.source.aggression_from("WING27", A, A + 20_000), [])
 
     def test_status(self):
         self.assertEqual(self.source.status(), "ok")

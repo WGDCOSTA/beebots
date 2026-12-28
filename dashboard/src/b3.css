@@ -125,6 +125,7 @@ body:has(.b3),
 }
 .b3-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
 }
 .b3 a {
@@ -465,4 +466,56 @@ body:has(.b3),
   display: flex;
   gap: 10px;
   align-items: center;
+}
+
+.b3-direction {
+  margin: 10px 0 0;
+  font-size: 1.5em;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.b3-buy {
+  --series: #338ced;
+}
+.b3-sell {
+  --series: #e34948;
+}
+.b3-bars {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  height: 180px;
+}
+.b3-bars:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+/* The whole column answers to the pointer, not only the bar. */
+.b3-bars > div:not(.b3-tip) {
+  position: relative;
+  flex: 1;
+  max-width: 28px;
+  background: linear-gradient(var(--axis), var(--axis)) center / 100% 1px no-repeat;
+}
+.b3-bars > .b3-on {
+  background-color: var(--card-2);
+}
+.b3-bars i {
+  position: absolute;
+  inset-inline: 0;
+  background: var(--series);
+}
+.b3-bars .b3-buy {
+  bottom: 50%;
+  border-radius: 4px 4px 0 0;
+}
+.b3-bars .b3-sell {
+  top: 50%;
+  border-radius: 0 0 4px 4px;
+}
+.b3-ends {
+  display: flex;
+  justify-content: space-between;
+  max-width: 1100px;
+  margin: 4px 0 0;
 }

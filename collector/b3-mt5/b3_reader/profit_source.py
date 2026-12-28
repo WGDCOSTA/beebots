@@ -5,6 +5,7 @@ import threading
 from collections.abc import Callable
 from datetime import date, datetime, timedelta, timezone
 
+from .aggression import Steps
 from .bars import MINUTE_MS, SETTLE_MS
 from .clock import DEFAULT_TZ, server_to_utc_ms, utc_ms_to_server_s
 from .contracts import FUTURES, STOCKS, Candidate, listed, spec_of
@@ -33,18 +34,23 @@ REFUSED = {
 # record updates and off-exchange: they do not happen at the price of the moment, so they stay out of quotes and bars.
 NOT_IN_BOOK = frozenset({5, 6, 7, 8, 9, 10, 11, 12, 17, 18, 33, 35})
 
+# The manual's kinds of trade: 2 is a buy that hit the offer, 3 a sale that hit the bid.
+SIDE = {2: 1, 3: -1}
+
 
 class NotReady(Exception):
     """The data was requested and is on its way: ask again."""
 
 
 class _Minutes:
-    """Minute bars from trades in any order."""
+    """Minute bars, and who hit, from trades in any order."""
 
     def __init__(self) -> None:
         self.bars: dict[int, list] = {}
+        self.hits = Steps()
 
-    def add(self, ts: int, price: float, quantity: int, number: int) -> None:
+    def add(self, ts: int, price: float, quantity: int, number: int, kind: int) -> None:
+        self.hits.add(ts, price, quantity, number, SIDE.get(kind, 0))
         minute = ts - ts % MINUTE_MS
         at = (ts, number)
         b = self.bars.get(minute)
@@ -170,7 +176,7 @@ class ProfitSource:
             if last is None or ts >= last[0]:
                 self._last[ticker] = (ts, price, quantity)
             if ticker in self._live:
-                self._live[ticker].add(ts, price, quantity, number)
+                self._live[ticker].add(ts, price, quantity, number, kind)
 
     def history(self, ticker: str, local_ms: int, price: float, quantity: int, number: int, kind: int, edited: bool, last: bool) -> None:
         with self._lock:
@@ -183,7 +189,7 @@ class ProfitSource:
                 return
             ts = self._utc(local_ms)
             if r.start <= ts < r.end:
-                r.minutes.add(ts, price, quantity, number)
+                r.minutes.add(ts, price, quantity, number, kind)
 
     def _utc(self, local_ms: int) -> int:
         hour = local_ms // 3_600_000
@@ -241,27 +247,35 @@ class ProfitSource:
         if not self._block:
             self._follow(symbol)
         now = self._now()
-        live_from = self._live_from.get(symbol, to_utc_ms)
         # Whole minutes only: a minute cut by the edge of a request would come out as a wrong bar.
         start = max(from_utc_ms, now - MAX_DAYS * DAY_MS) // MINUTE_MS * MINUTE_MS
-        to_utc_ms = -(-to_utc_ms // MINUTE_MS) * MINUTE_MS
-        split = min(to_utc_ms, live_from)
-        out = []
-        if start < split:
-            if split == self._live_from.get(symbol) and now < split + HISTORY_LAG_MS:
-                raise NotReady("esperando o primeiro minuto completo")
-            self._load(symbol, start, split)
-            out = self._past[symbol].between(start, split)
-        if split < to_utc_ms and symbol in self._live:
-            with self._lock:
-                out += self._live[symbol].between(max(start, split), to_utc_ms)
+        out = self._between(symbol, start, -(-to_utc_ms // MINUTE_MS) * MINUTE_MS, lambda m: m)
         return [b for b in out if b["ts"] + MINUTE_MS + SETTLE_MS <= now]
+
+    def aggression_from(self, symbol: str, from_utc_ms: int, to_utc_ms: int) -> list[dict]:
+        self._follow(symbol)
+        return self._between(symbol, from_utc_ms, to_utc_ms, lambda m: m.hits)
 
     def history_symbols(self) -> list[str]:
         today = datetime.fromtimestamp(utc_ms_to_server_s(self._now(), self._tz), timezone.utc).date()
         return [name for root in FUTURES for name, _ in listed(root, today, 2, back_days=MAX_DAYS)] + list(STOCKS)
 
     # --- inside ---
+
+    def _between(self, symbol: str, start: int, end: int, what: Callable) -> list[dict]:
+        """From the history up to the first minute watched from its start; from the live trades after it."""
+        live_from = self._live_from.get(symbol, end)
+        split = min(end, live_from)
+        out = []
+        if start < split:
+            if split == self._live_from.get(symbol) and self._now() < split + HISTORY_LAG_MS:
+                raise NotReady("esperando o primeiro minuto completo")
+            self._load(symbol, start // MINUTE_MS * MINUTE_MS, -(-split // MINUTE_MS) * MINUTE_MS)
+            out = what(self._past[symbol]).between(start, split)
+        if split < end and symbol in self._live:
+            with self._lock:
+                out += what(self._live[symbol]).between(max(start, split), end)
+        return out
 
     def _follow(self, symbol: str) -> None:
         if symbol in self._live:
@@ -323,6 +337,7 @@ class ProfitSource:
         if not joins:
             self._past[symbol] = _Minutes()
         self._past[symbol].bars.update(r.minutes.bars)
+        self._past[symbol].hits.steps.update(r.minutes.hits.steps)
         self._covered[symbol] = (min(have[0], r.start), max(have[1], r.end)) if joins else (r.start, r.end)
 
     def _stamp(self, utc_ms: int) -> str:

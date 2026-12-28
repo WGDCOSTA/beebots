@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { b3Date } from "./calendar.js";
-import type { Bar, Kind, Root } from "./types.js";
+import type { Bar, Hit, Kind, Root } from "./types.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS instruments (
@@ -15,6 +15,9 @@ CREATE TABLE IF NOT EXISTS bars_m1 (
   symbol TEXT NOT NULL, ts INTEGER NOT NULL, o REAL NOT NULL, h REAL NOT NULL, l REAL NOT NULL, c REAL NOT NULL,
   vol REAL NOT NULL, trades INTEGER NOT NULL, PRIMARY KEY (symbol, ts)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS hits (
+  symbol TEXT NOT NULL, ts INTEGER NOT NULL, buy REAL NOT NULL, sell REAL NOT NULL, other REAL NOT NULL, price REAL NOT NULL, PRIMARY KEY (symbol, ts)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS reader_seq (reader TEXT PRIMARY KEY, seq INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS latency_hist (session_date TEXT NOT NULL, bucket_ms INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (session_date, bucket_ms));
 CREATE TABLE IF NOT EXISTS rejects (id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, kind TEXT NOT NULL, symbol TEXT NOT NULL, reason TEXT NOT NULL);
@@ -24,6 +27,7 @@ CREATE INDEX IF NOT EXISTS rejects_ts ON rejects(ts);
 const BUCKET_MS = 100;
 const MAX_LATENCY_MS = 60_000;
 const KEEP_REJECTS_MS = 7 * 86_400_000;
+const KEEP_HITS_MS = 60 * 86_400_000;
 
 export interface InstrumentRow {
   symbol: string;
@@ -132,6 +136,28 @@ export class B3Store {
       .map((r) => ({ ...r }) as unknown as Bar);
   }
 
+  /** Ten seconds sent again replace the ones before. */
+  addHits(symbol: string, hits: Hit[]): void {
+    const put = this.q("INSERT OR REPLACE INTO hits VALUES (?, ?, ?, ?, ?, ?)");
+    for (const h of hits) put.run(symbol, h.ts, h.buy, h.sell, h.other, h.price);
+  }
+
+  /** `from` inclusive, `to` exclusive, oldest first. */
+  hits(symbol: string, from: number, to: number): Hit[] {
+    return this.q("SELECT ts, buy, sell, other, price FROM hits WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts")
+      .all(symbol, from, to)
+      .map((r) => ({ ...r }) as unknown as Hit);
+  }
+
+  /** Changes whenever the hits of a stretch do. */
+  hitsMark(symbol: string, from: number, to: number): { n: number; last: number | null; total: number | null } {
+    return this.q("SELECT COUNT(*) AS n, MAX(ts) AS last, SUM(buy + 2 * sell + 3 * other) AS total FROM hits WHERE symbol = ? AND ts >= ? AND ts < ?").get(symbol, from, to) as { n: number; last: number | null; total: number | null };
+  }
+
+  lastHitTs(symbol: string): number | null {
+    return (this.q("SELECT MAX(ts) AS ts FROM hits WHERE symbol = ?").get(symbol) as { ts: number | null }).ts;
+  }
+
   lastBarTs(symbol: string): number | null {
     return (this.q("SELECT MAX(ts) AS ts FROM bars_m1 WHERE symbol = ?").get(symbol) as { ts: number | null }).ts;
   }
@@ -198,8 +224,9 @@ export class B3Store {
       .map((r) => ({ ...r })) as Array<{ kind: string; reason: string; n: number }>;
   }
 
-  /** Bars are kept forever; only the reject log is trimmed. */
+  /** Bars are kept forever; the reject log and the aggression are trimmed. */
   prune(now: number): void {
+    this.q("DELETE FROM hits WHERE ts < ?").run(now - KEEP_HITS_MS);
     this.q("DELETE FROM rejects WHERE ts < ?").run(now - KEEP_REJECTS_MS);
   }
 

@@ -122,7 +122,7 @@ describe("Ingest", () => {
     ing.accept(instr({}, { active: { date: "2026-12-28", symbols: { WIN: "WING27" } } }));
     ing.accept(instr({ symbol: "WINJ27" }, { active: { date: "2026-12-28", symbols: { WIN: "WINJ27" } } }));
     ing.accept(bars([bar(T0)]));
-    expect(ing.state("2026-12-28")).toEqual({ active: { WIN: "WING27" }, lastBar: { WING27: T0 } });
+    expect(ing.state("2026-12-28")).toEqual({ active: { WIN: "WING27" }, lastBar: { WING27: T0 }, lastHit: {} });
   });
 
   it("refuses an active contract it does not know or of another root", () => {
@@ -142,5 +142,40 @@ describe("Ingest", () => {
 
   it("throws on a malformed envelope", () => {
     for (const bad of [null, {}, { ...quote(), v: 2 }, env("quotes", [{ symbol: "WING27" }]), env("orders", [])]) expect(() => ing.accept(bad)).toThrow();
+  });
+
+  describe("aggression", () => {
+    const hit = (ts: number, x: object = {}) => ({ ts, buy: 30, sell: 20, other: 0, price: 160000, ...x });
+    const hits = (list: object[], symbol = "WING27") => env("aggression", { symbol, steps: list });
+    it("is kept, and sent again it replaces the first", () => {
+      ing.accept(hits([hit(T0), hit(T0 + 10_000)]));
+      ing.accept(hits([hit(T0, { buy: 31 })]));
+      expect(store.hits("WING27", 0, NOW)).toEqual([hit(T0, { buy: 31 }), hit(T0 + 10_000)]);
+    });
+    it("tells a restarted reader where it stopped today", () => {
+      store.setActive("2026-12-28", "WIN", "WING27");
+      ing.accept(hits([hit(T0 - 86_400_000)]));
+      expect(ing.state("2026-12-28").lastHit).toEqual({});
+      ing.accept(hits([hit(T0)]));
+      expect(ing.state("2026-12-28").lastHit).toEqual({ WING27: T0 });
+    });
+    it.each([
+      ["misaligned", hit(T0 + 1)],
+      ["future", hit(NOW + 10_000)],
+      ["bad_price", hit(T0, { price: 0 })],
+      ["out_of_limits", hit(T0, { price: 180000 })],
+    ])("refuses %s", (reason, h) => {
+      expect(ing.accept(hits([h])).rejected).toBe(1);
+      expect(store.rejects(0)).toEqual([{ kind: "aggression", reason, n: 1 }]);
+    });
+    it("refuses an unknown contract and a negative count", () => {
+      expect(ing.accept(hits([hit(T0)], "WDOF27")).rejected).toBe(1);
+      expect(() => ing.accept(hits([hit(T0, { sell: -1 })]))).toThrow();
+    });
+    it("is trimmed after two months", () => {
+      ing.accept(hits([hit(T0)]));
+      store.prune(T0 + 61 * 86_400_000);
+      expect(store.hits("WING27", 0, NOW)).toEqual([]);
+    });
   });
 });

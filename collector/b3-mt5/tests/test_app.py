@@ -47,6 +47,29 @@ class ReaderTest(unittest.TestCase):
         self.assertEqual(len(self.engine.of("bars_m1")), 7)
         self.assertGreaterEqual(len(self.engine.of("status")), 29)
 
+    def test_brings_the_aggression_since_the_opening_in_pieces(self):
+        self.run_for(60)
+        opening = ms("2026-12-28T09:00:00-03:00")
+        for symbol in ("WING27", "WDOF27"):
+            have = self.engine.hits[symbol]
+            self.assertEqual(have, list(range(opening, have[-1] + 1, 10_000)), "every ten seconds, once")
+            self.assertGreater(have[-1], self.clock.now - 25_000)
+        self.assertLessEqual(max(b - a for _, a, b in self.source.asked), 5 * MINUTE)
+        self.assertNotIn("PETR4", self.engine.hits)
+
+    def test_a_restart_continues_the_aggression_where_it_stopped(self):
+        self.run_for(60)
+        last = self.engine.hits["WING27"][-1]
+        self.source.asked.clear()
+        self.reader = self.new_reader()
+        self.run_for(20)
+        self.assertEqual(min(a for s, a, _ in self.source.asked if s == "WING27"), last + 10_000)
+
+    def test_no_aggression_before_the_opening(self):
+        self.clock.now = ms("2026-12-28T08:50:00-03:00")
+        self.run_for(10)
+        self.assertEqual(self.engine.hits, {})
+
     def test_restart_keeps_todays_contract(self):
         self.engine.active = {"WIN": "WING27"}
         self.source.volume = {"WING27": 5, "WINJ27": 100, "WDOF27": 1}

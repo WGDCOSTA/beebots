@@ -62,3 +62,13 @@ export interface Quote {
 
 /** Without a normal book (an empty side, or bid at or above ask) nobody can trade at the quoted prices. */
 export const inAuction = (q: Pick<Quote, "bid" | "ask">) => q.bid <= 0 || q.ask <= 0 || q.bid >= q.ask;
+
+/** Ten seconds of trades: contracts that took the offers, that took the bids, and those whose aggressor the source does not name. */
+export interface Hit {
+  ts: number;
+  buy: number;
+  sell: number;
+  other: number;
+  /** The last one. */
+  price: number;
+}

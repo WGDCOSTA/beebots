@@ -3,13 +3,15 @@
 import { z } from "zod";
 import { b3Date } from "./calendar.js";
 import type { B3Store } from "./store.js";
-import { ASSETS, assetOf, inAuction, rootOf, ROOTS, type Bar, type Quote, type Root } from "./types.js";
+import { ASSETS, assetOf, inAuction, rootOf, ROOTS, type Bar, type Hit, type Quote, type Root } from "./types.js";
 
 const FUTURE_SLACK_MS = 5000;
 /** The most a PC clock may be off before the page stops trusting it; up to then its quotes must still get through. */
 export const MAX_SKEW_MS = 30_000;
 const REJECT_LOG_EVERY_MS = 60_000;
 const MINUTE = 60_000;
+/** What one message of aggression adds up. */
+export const HIT_MS = 10_000;
 const EPS = 1e-9;
 
 const num = z.number().finite();
@@ -28,6 +30,8 @@ const InstrumentMsg = z.object({
 });
 const QuoteMsg = z.object({ symbol, ts, bid: num, ask: num, last: num, volume: num });
 const BarMsg = z.object({ ts, o: num, h: num, l: num, c: num, vol: num, trades: num });
+const contracts = num.nonnegative();
+const HitMsg = z.object({ ts, buy: contracts, sell: contracts, other: contracts, price: num });
 /** `mt5` is the state of whatever source the reader uses; the name dates from the first one. */
 const StatusMsg = z.object({ mt5: z.enum(["ok", "not_running", "not_connected"]), clockSkewMs: num.nullable(), version: z.string().max(40), source: z.enum(["mt5", "profit"]).optional() });
 
@@ -42,6 +46,7 @@ export const Message = z.discriminatedUnion("type", [
   }),
   z.object({ ...envelope, type: z.literal("quotes"), data: z.array(QuoteMsg).max(50) }),
   z.object({ ...envelope, type: z.literal("bars_m1"), data: z.object({ symbol, bars: z.array(BarMsg).max(5000) }) }),
+  z.object({ ...envelope, type: z.literal("aggression"), data: z.object({ symbol, steps: z.array(HitMsg).max(5000) }) }),
   z.object({ ...envelope, type: z.literal("status"), data: StatusMsg }),
 ]);
 export type Message = z.infer<typeof Message>;
@@ -57,6 +62,8 @@ export interface Accepted {
 export interface ReaderState {
   active: Partial<Record<Root, string>>;
   lastBar: Record<string, number>;
+  /** The last ten seconds of aggression stored today, by contract. */
+  lastHit: Record<string, number>;
 }
 
 const same = (a: number, b: number) => Math.abs(a - b) <= EPS;
@@ -95,6 +102,14 @@ export class Ingest {
           else good.push(b);
         }
         this.store.upsertBars(m.data.symbol, good);
+      } else if (m.type === "aggression") {
+        const good: Hit[] = [];
+        for (const h of m.data.steps) {
+          const why = this.badHit(m.data.symbol, h, now);
+          if (why) reject("aggression", m.data.symbol, why);
+          else good.push(h);
+        }
+        this.store.addHits(m.data.symbol, good);
       } else out.status = m.data;
       this.store.setSeq(m.reader, m.seq);
     });
@@ -110,7 +125,12 @@ export class Ingest {
       const last = this.store.lastBarTs(s);
       if (last !== null) lastBar[s] = last;
     }
-    return { active, lastBar };
+    const lastHit: Record<string, number> = {};
+    for (const s of Object.values(active)) {
+      const last = this.store.lastHitTs(s);
+      if (last !== null && b3Date(last) === day) lastHit[s] = last;
+    }
+    return { active, lastBar, lastHit };
   }
 
   /** The reader resends the last quote every second, so a bad one is logged at most once a minute. */
@@ -151,6 +171,15 @@ export class Ingest {
     if (q.ts > now + MAX_SKEW_MS) return "future";
     if (q.last === 0) return null;
     return this.outside(i, q.last, q.last) ? "out_of_limits" : null;
+  }
+
+  private badHit(sym: string, h: Hit, now: number): string | null {
+    const i = this.store.instrument(sym);
+    if (!i || i.kind === "stock") return "unknown_symbol";
+    if (h.price <= 0) return "bad_price";
+    if (h.ts % HIT_MS !== 0) return "misaligned";
+    if (h.ts + HIT_MS > now + FUTURE_SLACK_MS) return "future";
+    return b3Date(h.ts) === b3Date(now) && this.outside(i, h.price, h.price) ? "out_of_limits" : null;
   }
 
   private badBar(sym: string, b: Bar, now: number): string | null {

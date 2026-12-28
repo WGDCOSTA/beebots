@@ -228,6 +228,32 @@ class LiveTest(unittest.TestCase):
                 self.assertGreaterEqual(b["trades"], 59, (d["symbol"], b))
 
 
+class AggressionTest(unittest.TestCase):
+    def test_history_and_live_trades_join(self):
+        clock = Clock(NOON)
+        dll = FakeDll(clock)
+        source = ProfitSource(dll, clock, clock.sleep)
+        source.connect("k", "u", "s")
+        source.quote("WING27")
+        for _ in range(6 * 60):
+            clock.now += 1000
+            now = clock.now - BRT - 200
+            for n, kind in ((1, 2), (2, 3), (3, 3), (4, 13), (5, 8)):  # RLP names no aggressor; over the counter is not in the book
+                dll.on.trade("WING27", now, 100.0, 1, n, kind, False)
+        end = clock.now // 10_000 * 10_000 - 10_000
+        start = end - 5 * MINUTE - 30_000
+        got = None
+        for _ in range(20):
+            try:
+                got = source.aggression_from("WING27", start, end)
+                break
+            except NotReady:
+                clock.now += 1000
+        self.assertEqual([s["ts"] for s in got], list(range(start, end, 10_000)))
+        self.assertEqual({k: got[-1][k] for k in ("buy", "sell", "other", "price")}, {"buy": 10.0, "sell": 20.0, "other": 10.0, "price": 100.0})
+        self.assertEqual(got[0]["sell"], 0.0)  # the stand-in's history has only buys
+
+
 class HistoryTest(unittest.TestCase):
     def test_history_waits_for_the_data_and_stays_within_30_days(self):
         clock = Clock(ms("2026-12-28T21:00:00-03:00"))

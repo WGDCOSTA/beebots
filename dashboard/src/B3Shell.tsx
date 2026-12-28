@@ -38,7 +38,7 @@ export function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "inicio" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "inicio" | "estatisticas" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -49,6 +49,9 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "dados" | "dia
       <nav className="b3-tabs" aria-label="Telas">
         <a href="#/b3" aria-current={tab === "inicio" ? "page" : undefined}>
           Início
+        </a>
+        <a href="#/b3/estatisticas" aria-current={tab === "estatisticas" ? "page" : undefined}>
+          Estatísticas
         </a>
         <a href="#/b3/diario" aria-current={tab === "diario" ? "page" : undefined}>
           Diário
@@ -132,5 +135,8 @@ export function Choice<T extends string>({ label, options, value, onChange }: { 
 
 export const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: d, maximumFractionDigits: d }).format(x);
 export const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
+/** A share of cases: 100% only when it was all of them. */
+export const chance = (x: number) => pct(x < 1 ? Math.min(x, 0.99) : 1);
+export const hour = (time: string) => time.replace(/^0/, "").replace(":", "h").replace(/h00$/, "h");
 export const money = (x: number) => `${x < 0 ? "−" : "+"}R$\u00a0${number(Math.abs(x), 2)}`;
 export const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
