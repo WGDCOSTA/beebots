@@ -72,7 +72,7 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, now: clock });
+    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -270,7 +270,8 @@ describe("B3 server", () => {
       expect(snap.team.bees).toHaveLength(24);
       expect(snap.gold).toMatchObject({ balance: 0, trades: 0, room: 2000, price: null, limits: { risk: 500, day: 2000 } });
       expect(snap.gold.bees).toHaveLength(2);
-      expect(snap.night.markets).toHaveLength(4);
+      expect(snap.night.markets).toHaveLength(6);
+      expect(snap.night.cause).toBeNull();
       expect(snap.night.bee).toMatchObject({ position: null, retired: false, account: { trades: 0 } });
       expect(snap.news).toMatchObject({ now: null, today: [], next: { name: "Emprego dos EUA" } });
       expect(snap.signals.assets.map((a: { asset: string }) => a.asset)).toEqual(["WIN", "WDO"]);

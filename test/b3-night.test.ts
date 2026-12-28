@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { b3Date, b3Time, sessionOn } from "../src/b3/calendar.js";
-import { decide, NightAgent, STOP, type Dollar } from "../src/b3/night/agent.js";
+import { decide, explain, NightAgent, STOP, type Dollar, type Index } from "../src/b3/night/agent.js";
 import { lastSession } from "../src/b3/scalp/download.js";
 import type { Bar } from "../src/b3/types.js";
 
@@ -30,12 +30,34 @@ describe("the rule of the night", () => {
   });
 });
 
+describe("abroad or here", () => {
+  const by = (sp500: number) => ({ sp500, cobre: 0, coreia: 0, taiwan: 0 });
+  it("says whether what happened abroad explains the index", () => {
+    expect(explain(0.01, by(0.03))).toMatchObject({ from: "fora" });
+    expect(explain(0.01, by(0.03)).expected).toBeCloseTo(0.0072);
+    expect(explain(-0.01, by(-0.03))).toMatchObject({ from: "fora" });
+    expect(explain(0.01, by(0.015))).toMatchObject({ from: "misto" });
+    expect(explain(0.01, by(0.001))).toMatchObject({ from: "daqui" });
+    expect(explain(-0.03, by(0.03))).toMatchObject({ from: "daqui" });
+  });
+  it("adds the markets up", () => {
+    expect(explain(0.01, { sp500: 0.01, cobre: 0.01, coreia: 0.01, taiwan: 0.01 }).expected).toBeCloseTo(0.004);
+  });
+  it("has nothing to explain while the index hardly moves", () => {
+    expect(explain(0.0039, by(0.03))).toMatchObject({ from: "calmo" });
+    expect(explain(-0.0041, by(-0.03))).toMatchObject({ from: "fora" });
+  });
+});
+
 describe("the agent of the night", () => {
   let now: number;
   let night: Record<string, number>;
   let down: boolean;
+  /** An instrument OKX no longer has. */
+  let gone: string | null;
   let news: { name: string } | null;
   let dollar: Dollar;
+  let index: Index;
   let bars: Bar[];
   let asked: string[];
   let agent: NightAgent;
@@ -50,12 +72,13 @@ describe("the agent of the night", () => {
     asked.push(u);
     if (down) throw new Error("sem internet");
     const q = new URL(u).searchParams;
+    if (q.get("instId") === gone) return new Response(JSON.stringify({ code: "51001", data: [] }));
     if (u.includes("/ticker?")) return answer([{ last: "102", ts: String(now) }]);
     const close = Number(q.get("after"));
     return answer([[String(close - 5 * MIN), "1", "1", "1", String(at(close)), "1", "1", "1", close <= now ? "1" : "0"]]);
   }) as unknown as typeof fetch;
   const make = (path = ":memory:") =>
-    new NightAgent({ path, fetch: okx, dollar: () => dollar, bars: (_, from, to) => bars.filter((b) => b.ts >= from && b.ts < to), pause: () => news, now: () => now, log: () => {}, sleep: async () => {} });
+    new NightAgent({ path, fetch: okx, dollar: () => dollar, index: () => index, bars: (_, from, to) => bars.filter((b) => b.ts >= from && b.ts < to), pause: () => news, now: () => now, log: () => {}, sleep: async () => {} });
   const see = async (ts: number) => {
     now = ts;
     await agent.refresh();
@@ -67,6 +90,8 @@ describe("the agent of the night", () => {
   beforeEach(() => {
     [night, down, news, bars, asked] = [{ [DAY]: 0.03 }, false, null, [], []];
     dollar = { symbol: "WDOG27", quote: quote(5500), ranges: new Array<number>(20).fill(0.006), note: null };
+    gone = null;
+    index = { quote: { bid: 100_795, ask: 100_805 }, close: 100_000 };
     now = b3Time(DAY, "08:50");
     agent = make();
   });
@@ -76,12 +101,27 @@ describe("the agent of the night", () => {
   it("shows each market since the dollar closed on the eve", async () => {
     await see(now);
     const v = agent.view();
-    expect(v.markets.map((m) => m.id)).toEqual(["sp500", "petroleo", "ouro", "cobre"]);
+    expect(v.markets.map((m) => m.id)).toEqual(["sp500", "petroleo", "ouro", "cobre", "coreia", "taiwan"]);
     expect(v.markets[0]!.price).toBe(102);
     expect(v.markets[0]!.change).toBeCloseTo(0.02);
     expect(v).toMatchObject({ since: b3Time(EVE, "18:30"), error: null });
     now += 5 * MIN;
     expect(agent.view().markets[0]).toMatchObject({ price: null, change: null });
+  });
+  it("compares the mini index with abroad, only with every price at hand", async () => {
+    await see(SIGNAL + 3000);
+    // Everything abroad is up 2%.
+    expect(agent.view().cause).toMatchObject({ from: "fora" });
+    expect(agent.view().cause!.index).toBeCloseTo(0.008);
+    expect(agent.view().cause!.expected).toBeCloseTo(0.008);
+    index = { ...index, quote: null };
+    expect(agent.view().cause).toBeNull();
+    index = { quote: { bid: 99_000, ask: 99_010 }, close: null };
+    expect(agent.view().cause).toBeNull();
+    index = { ...index, close: 100_000 };
+    expect(agent.view().cause).toMatchObject({ from: "daqui" });
+    now += 5 * MIN;
+    expect(agent.view().cause).toBeNull();
   });
   it("buys the dollar at 9:05 after a strong rise, once, with what fits in the risk", async () => {
     await see(now);
@@ -165,10 +205,20 @@ describe("the agent of the night", () => {
     await see(SIGNAL + 20_000);
     expect(bee().position).toMatchObject({ entry: 5502.5 });
   });
+  it("goes on without a market that OKX no longer has", async () => {
+    gone = "EWT-USDT-SWAP";
+    expect(await see(SIGNAL + 3000)).toBe(true);
+    expect(bee().position).toMatchObject({ side: 1 });
+    const v = agent.view();
+    expect(v.markets.at(-1)).toEqual({ id: "taiwan", price: null, change: null });
+    expect(v.markets[0]!.change).toBeCloseTo(0.02);
+    expect(v.cause).toBeNull();
+    expect(v.error).toContain("Faltam preços de fora");
+  });
   it("asks for the past once, and says when the source is down", async () => {
     await see(now);
     const points = asked.filter((u) => u.includes("candles")).length;
-    expect(points).toBeLessThan(60);
+    expect(points).toBeLessThan(70);
     await see(now + 20_000);
     expect(asked.filter((u) => u.includes("candles"))).toHaveLength(points);
     down = true;

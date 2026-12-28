@@ -18,9 +18,36 @@ export const MARKETS = [
   { id: "petroleo", instrument: "CL-USDT-SWAP" },
   { id: "ouro", instrument: "XAU-USDT-SWAP" },
   { id: "cobre", instrument: "XCU-USDT-SWAP" },
+  // Funds of two emerging countries: OKX has none of them all.
+  { id: "coreia", instrument: "EWY-USDT-SWAP" },
+  { id: "taiwan", instrument: "EWT-USDT-SWAP" },
 ] as const;
 type MarketId = (typeof MARKETS)[number]["id"];
 const SP500 = MARKETS[0].instrument;
+
+/**
+ * How much the Ibovespa moved with each 1% of these, taken together: the 750 sessions up to 23 December 2026. The tie
+ * changes over the years (docs/B3_ATIVOS.md), so they are worth measuring again once a year.
+ */
+const WEIGHTS = { sp500: 0.24, cobre: 0.09, coreia: 0.05, taiwan: 0.02 } as const;
+/** Below this there is nothing to explain. */
+const CALM = 0.004;
+/** Shares of the move that abroad explains. */
+const [MOST, LITTLE] = [0.5, 0.25];
+
+export interface Cause {
+  /** The mini index since the eve's close, and what abroad alone would have moved it. */
+  index: number;
+  expected: number;
+  from: "fora" | "misto" | "daqui" | "calmo";
+}
+
+/** Whether a move of the mini index comes from abroad. It describes the day; it does not foresee it. */
+export function explain(index: number, abroad: Record<keyof typeof WEIGHTS, number>): Cause {
+  const expected = Object.entries(WEIGHTS).reduce((a, [id, w]) => a + w * abroad[id as keyof typeof WEIGHTS], 0);
+  const share = expected / index;
+  return { index, expected, from: Math.abs(index) < CALM ? "calmo" : share >= MOST ? "fora" : share >= LITTLE ? "misto" : "daqui" };
+}
 
 /** The stop, as a share of the dollar's usual day: the size that fits in the owner's R$ 500. */
 export const STOP = 0.35;
@@ -60,6 +87,13 @@ export interface Dollar {
   ranges: number[];
   /** Why its rules are quiet today. */
   note: string | null;
+}
+
+/** What the live signals know of the mini index. */
+export interface Index {
+  quote: Dollar["quote"];
+  /** On the eve, in today's contract. */
+  close: number | null;
 }
 
 interface Plan {
@@ -111,6 +145,8 @@ export interface NightView {
   markets: Array<{ id: MarketId; price: number | null; change: number | null }>;
   /** What the changes are counted from: the last close of the mini dollar before today. */
   since: number;
+  /** Null without a trusted quote of the mini index and every price abroad. */
+  cause: Cause | null;
   bee: {
     position: (NightTradeView & { now: number | null }) | null;
     waiting: string | null;
@@ -125,6 +161,7 @@ interface Deps {
   path: string;
   fetch: typeof fetch;
   dollar(): Dollar;
+  index(): Index;
   bars(symbol: string, from: number, to: number): Bar[];
   /** The news that keeps everyone out at a time. */
   pause(at: number): { name: string } | null;
@@ -202,32 +239,41 @@ export class NightAgent {
     if (this.busy) return;
     this.busy = true;
     try {
-      await this.bringPrices();
-      await this.bringPoints();
+      const failed = await this.bringPrices();
+      await this.bringPoints(failed);
+      if (failed.size) throw new Error(`a OKX não respondeu sobre ${[...failed].join(", ")}`);
       this.error = null;
       const [now, signal] = [this.now(), signalOf(b3Date(this.now()))];
       this.next = signal !== null && signal > now ? Math.min(now + EVERY_MS, signal + 1000) : now + EVERY_MS;
     } catch (err) {
       if (this.stopped) return;
       if (!this.error) this.d.log(`mercados de fora: ${err instanceof Error ? err.message : String(err)}`);
-      this.error = "Sem os preços de fora: a OKX não respondeu. O programa tenta de novo sozinho.";
+      this.error = "Faltam preços de fora: a OKX não respondeu a tudo. O programa tenta de novo sozinho.";
       this.next = this.now() + RETRY_MS;
     } finally {
       this.busy = false;
     }
   }
 
-  private async bringPrices(): Promise<void> {
+  /** The markets that did not answer. The bee needs only the S&P, so another one missing does not stop the rest. */
+  private async bringPrices(): Promise<Set<string>> {
+    const failed = new Set<string>();
     await Promise.all(
       MARKETS.map(async ({ id, instrument }) => {
-        const t = (await askOkx<{ last: string; ts: string }>(this.d.fetch, `ticker?instId=${instrument}`))[0];
-        if (t && Number(t.last) > 0) this.prices.set(id, { value: Number(t.last), at: Number(t.ts) });
+        try {
+          const t = (await askOkx<{ last: string; ts: string }>(this.d.fetch, `ticker?instId=${instrument}`))[0];
+          if (t && Number(t.last) > 0) this.prices.set(id, { value: Number(t.last), at: Number(t.ts) });
+        } catch (err) {
+          if (instrument === SP500) throw err;
+          failed.add(instrument);
+        }
       }),
     );
+    return failed;
   }
 
   /** One request for each price that matters: where a five-minute candle closed at a time. */
-  private async bringPoints(): Promise<void> {
+  private async bringPoints(failed: Set<string>): Promise<void> {
     const now = this.now();
     const today = b3Date(now);
     const wanted: Array<[string, number]> = MARKETS.map((m) => [m.instrument, closeOf(lastSession(today))!]);
@@ -237,7 +283,7 @@ export class NightAgent {
     for (const n of nightsBefore(today).reverse()) wanted.push([SP500, n.to], [SP500, n.from]);
     for (const [instrument, at] of wanted) {
       if (this.stopped) return;
-      if (at === null || at > now || this.point(instrument, at) !== undefined) continue;
+      if (failed.has(instrument) || at === null || at > now || this.point(instrument, at) !== undefined) continue;
       const r = (await askOkx<string[]>(this.d.fetch, `history-candles?instId=${instrument}&bar=5m&limit=1&after=${at}`))[0];
       if (this.stopped) return;
       const price = r && Number(r[0]) === at - CANDLE_MS && r[8] === "1" && Number(r[4]) > 0 ? Number(r[4]) : null;
@@ -354,14 +400,16 @@ export class NightAgent {
       peak = Math.max(peak, account.balance);
       account.fall = Math.max(account.fall, peak - account.balance);
     }
+    const markets = MARKETS.map(({ id, instrument }) => {
+      const p = this.prices.get(id);
+      const price = p && now - p.at < STALE_MS ? p.value : null;
+      const base = this.point(instrument, since);
+      return { id, price, change: price !== null && base ? price / base - 1 : null };
+    });
     return {
-      markets: MARKETS.map(({ id, instrument }) => {
-        const p = this.prices.get(id);
-        const price = p && now - p.at < STALE_MS ? p.value : null;
-        const base = this.point(instrument, since);
-        return { id, price, change: price !== null && base ? price / base - 1 : null };
-      }),
+      markets,
       since,
+      cause: this.cause(new Map(markets.map((m) => [m.id, m.change]))),
       bee: {
         position: open ? { ...open, now: quote ? open.contracts * reaisAt(DOLLAR, open.side, open.entry!, open.side > 0 ? quote.bid : quote.ask) : null } : null,
         waiting: open ? null : this.waiting(date, now, rows.some((r) => r.date === date)),
@@ -371,6 +419,13 @@ export class NightAgent {
       },
       error: this.error,
     };
+  }
+
+  private cause(changes: Map<MarketId, number | null>): Cause | null {
+    const { quote, close } = this.d.index();
+    const [sp500, cobre, coreia, taiwan] = [changes.get("sp500"), changes.get("cobre"), changes.get("coreia"), changes.get("taiwan")];
+    if (!quote || !close || sp500 == null || cobre == null || coreia == null || taiwan == null) return null;
+    return explain((quote.bid + quote.ask) / 2 / close - 1, { sp500, cobre, coreia, taiwan });
   }
 
   private waiting(date: string, now: number, decided: boolean): string | null {

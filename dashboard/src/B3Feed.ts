@@ -46,8 +46,9 @@ export interface NightTradeView {
   result: { at: number; price: number; why: string; reais: number } | null;
 }
 export interface NightView {
-  markets: Array<{ id: "sp500" | "petroleo" | "ouro" | "cobre"; price: number | null; change: number | null }>;
+  markets: Array<{ id: "sp500" | "petroleo" | "ouro" | "cobre" | "coreia" | "taiwan"; price: number | null; change: number | null }>;
   since: number;
+  cause: { index: number; expected: number; from: "fora" | "misto" | "daqui" | "calmo" } | null;
   bee: { position: (NightTradeView & { now: number | null }) | null; waiting: string | null; retired: boolean; account: Account; last: NightTradeView[] };
   error: string | null;
 }

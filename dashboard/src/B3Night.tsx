@@ -15,11 +15,34 @@ const percent = (x: number) => {
 
 /** Of the strong days since 2013, how often the Ibovespa rose with it, and fell with it, that same day. */
 const MARKETS: Record<NightView["markets"][number]["id"], { name: string; under: string; up: number; down: number }> = {
-  sp500: { name: "S&P 500", under: "pelo fundo SPY", up: 79, down: 83 },
+  sp500: { name: "S&P 500", under: "pelo fundo SPY", up: 79, down: 82 },
   petroleo: { name: "Petróleo", under: "WTI, por barril", up: 65, down: 64 },
   ouro: { name: "Ouro", under: "por onça", up: 57, down: 55 },
   cobre: { name: "Cobre", under: "por libra", up: 70, down: 70 },
+  coreia: { name: "Coreia do Sul", under: "emergente, fundo EWY", up: 76, down: 80 },
+  taiwan: { name: "Taiwan", under: "emergente, fundo EWT", up: 78, down: 80 },
 };
+
+const CAUSES: Record<NonNullable<NightView["cause"]>["from"], string> = {
+  fora: "● O movimento vem de fora",
+  misto: "◐ Parte vem de fora, parte é daqui",
+  daqui: "■ O movimento é daqui",
+  calmo: "○ Mini índice quase parado: nada a explicar",
+};
+const signed = (x: number) => percent(x).slice(2);
+
+function CauseLine({ c }: { c: NightView["cause"] }) {
+  if (!c) return <p className="b3-lead">De fora ou daqui? O aviso aparece com o pregão aberto e as cotações ao vivo.</p>;
+  return (
+    <>
+      <p className="b3-badge">{CAUSES[c.from]}</p>
+      <p className="b3-lead">
+        Desde o fechamento anterior, o mini índice andou {signed(c.index)}. {c.from !== "calmo" && `Só pelo que houve lá fora, seria perto de ${signed(c.expected)}. `}
+        De manhã, o aviso ainda muda muito.
+      </p>
+    </>
+  );
+}
 
 export function Abroad({ n }: { n: NightView }) {
   return (
@@ -30,6 +53,7 @@ export function Abroad({ n }: { n: NightView }) {
           ■ {n.error}
         </p>
       )}
+      <CauseLine c={n.cause} />
       <Table head={["Mercado", "Agora", `Desde ${when.format(n.since)}`]}>
         {n.markets.map((m) => (
           <tr key={m.id} className="b3-row">
@@ -59,6 +83,9 @@ export function Abroad({ n }: { n: NightView }) {
             </tr>
           ))}
         </Table>
+        <p className="b3-lead">
+          O aviso compara o mini índice com o que S&P, cobre, Coreia e Taiwan costumam explicar. Metade ou mais: vem de fora. Menos de um quarto, ou no sentido contrário: é daqui, como política, juros ou notícia de empresa. Ele descreve o dia e não prevê o próximo movimento.
+        </p>
       </details>
     </section>
   );

@@ -86,6 +86,19 @@ dormir posicionado e esperar a abertura passar.
 
 O uso certo é de contexto: saber se o movimento do dia vem de fora ou daqui.
 
+## O aviso "de fora ou daqui"
+
+A página inicial compara quanto o mini índice andou desde o fechamento anterior com quanto ele costuma andar pelo que houve lá fora.
+
+- **A conta:** 0,24 × S&P + 0,09 × cobre + 0,05 × Coreia + 0,02 × Taiwan, medida nos 750 pregões até 23/12/2026. A OKX não tem um fundo de todos os
+  emergentes; Coreia e Taiwan são os que têm preço ao vivo. Convém medir de novo uma vez por ano.
+- **As respostas:** metade ou mais do movimento explicada é "de fora"; de um quarto à metade, "parte"; menos, ou no sentido contrário, "daqui". Abaixo de 0,4%, nada a explicar.
+- **A prova, com pesos calculados só com o passado de cada dia:** usamos como juiz quatro mercados que não entram na conta (México, África do Sul, Europa e BHP).
+  Nos dias "de fora", eles foram para o mesmo lado do Ibovespa em 93% a 95% das vezes. Nos dias "daqui", em 51% a 53%, como cara ou coroa.
+- **De manhã muda muito:** o aviso das 10h foi igual ao do fim do dia em 54% das vezes; o do meio-dia, em 74%; o das 16h, em 83%. Essa medida usa de 158 a 224
+  pregões de 2021 a 2023 e só o S&P, por falta de dados dos outros minuto a minuto.
+- **O que ele não faz:** não prevê o próximo movimento, não diz qual foi a notícia e nenhuma abelha o usa. Sem algum dos preços, o aviso some em vez de adivinhar.
+
 ## O que dizem os estudos publicados
 
 - [Meurer, Brazilian Review of Finance, 2022](https://periodicos.fgv.br/rbfin/article/download/85468/82738/200073), dados mensais de 2003 a 2018: a entrada de estrangeiros

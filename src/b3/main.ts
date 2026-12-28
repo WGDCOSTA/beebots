@@ -60,7 +60,7 @@ function main(): void {
   };
   const gold = new GoldAgent({ path: join(cfg.dir, "ouro.sqlite"), fetch, pause: abroad, log: (s) => log.warn(redactString(s)) });
   const night = new NightAgent({
-    path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), bars: (symbol, from, to) => store.bars(symbol, from, to),
+    path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
   });
   const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night });

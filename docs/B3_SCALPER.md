@@ -486,7 +486,7 @@ A regra está em treino com a abelha **Coruja**, desde 28/12/2026, com dinheiro 
 - respeita a pausa por notícia e se aposenta se cair mais de 19 vezes o risco de uma entrada;
 - o diário da noite não a confere, porque ele só conhece os candles da B3. O programa precisa estar aberto às 9h05.
 
-A página **Início** também mostra, em **Lá fora**, S&P, petróleo, ouro e cobre ao vivo e quanto andaram desde o último fechamento do mini dólar.
+A página **Início** também mostra, em **Lá fora**, S&P, petróleo, ouro, cobre, Coreia e Taiwan ao vivo e quanto andaram desde o último fechamento do mini dólar. Um aviso diz se o movimento do mini índice [vem de fora ou é daqui](B3_ATIVOS.md#o-aviso-de-fora-ou-daqui).
 
 **Filtro para as abelhas.** Comparamos as operações das nossas regras com S&P, petróleo e ouro a favor e contra. No S&P não há diferença. A única que
 chamou atenção foi o ouro subindo a favor nos 30 minutos anteriores, no mini índice: R$ 30 por operação contra R$ 14. Contando por dia, fica abaixo do

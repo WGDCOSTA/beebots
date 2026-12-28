@@ -3,7 +3,7 @@
 // candle has just closed and the quote can be trusted; found later, it is written down as late. It cannot send an order.
 import { b3Date, sessionOn } from "../calendar.js";
 import type { AssetView, B3Market, B3Snapshot } from "../market.js";
-import type { Dollar } from "../night/agent.js";
+import type { Dollar, Index } from "../night/agent.js";
 import type { B3Store } from "../store.js";
 import type { Bar } from "../types.js";
 import { fromBars, type C, type Minutes } from "./candles.js";
@@ -236,22 +236,30 @@ export class LiveSignals {
 
   /** The mini dollar, for the rule of the night: its earlier sessions, and its quote when it can be trusted. */
   dollar(): Dollar {
-    const side = this.sides.find((x) => x.asset === "WDO")!;
-    const snap = this.d.market.snapshot();
-    const quote = snap.assets.find((a) => a.root === "WDO")!;
     const days = new Map<string, [high: number, low: number]>();
-    if (side.history && "past" in side.history)
-      for (const c of side.history.past.values().next().value ?? []) {
-        const date = b3Date(c.ts);
-        const [h, l] = days.get(date) ?? [-Infinity, Infinity];
-        days.set(date, [Math.max(h, c.h), Math.min(l, c.l)]);
-      }
-    return {
-      symbol: contractOn("WDO", this.date),
-      quote: grayOf(quote, snap) === null && quote.bid !== null && quote.ask !== null ? { bid: quote.bid, ask: quote.ask } : null,
-      ranges: [...days.values()].map(([h, l]) => Math.log(h / l)),
-      note: side.note,
-    };
+    for (const c of this.earlier("WDO")) {
+      const date = b3Date(c.ts);
+      const [h, l] = days.get(date) ?? [-Infinity, Infinity];
+      days.set(date, [Math.max(h, c.h), Math.min(l, c.l)]);
+    }
+    return { symbol: contractOn("WDO", this.date), quote: this.trusted("WDO"), ranges: [...days.values()].map(([h, l]) => Math.log(h / l)), note: this.sides.find((x) => x.asset === "WDO")!.note };
+  }
+
+  /** The mini index, to tell whether its move comes from abroad. */
+  index(): Index {
+    return { quote: this.trusted("WIN"), close: this.earlier("WIN").at(-1)?.c ?? null };
+  }
+
+  /** The candles before today, at the prices of today's contract. */
+  private earlier(asset: Asset): C[] {
+    const { history } = this.sides.find((x) => x.asset === asset)!;
+    return history && "past" in history ? (history.past.values().next().value ?? []) : [];
+  }
+
+  private trusted(asset: Asset): { bid: number; ask: number } | null {
+    const snap = this.d.market.snapshot();
+    const quote = snap.assets.find((a) => a.root === asset)!;
+    return quote.symbol === contractOn(asset, this.date) && grayOf(quote, snap) === null && quote.bid !== null && quote.ask !== null ? { bid: quote.bid, ask: quote.ask } : null;
   }
 
   /** Every rule over the candles closed so far. */

@@ -122,6 +122,19 @@ describe("live signals", () => {
     expect(s.signals.dollar().quote).toBeNull();
   });
 
+  it("knows where the mini index closed on the eve, and its quote only when it is good", async () => {
+    const date = BEFORE.at(-1)!;
+    const eve = ticks("WIN", BEFORE.at(-2)!);
+    const s = new Scene(date);
+    expect(s.signals.index()).toEqual({ quote: null, close: null });
+    await s.signals.ready();
+    expect(eve.symbol).toBe(s.symbol);
+    expect(s.signals.index()).toEqual({ quote: null, close: minutes(eve).at(-1)!.c });
+    s.now = b3Time(date, "09:05");
+    s.quote(180_000);
+    expect(s.signals.index().quote).toEqual({ bid: 180_000, ask: 180_005 });
+  });
+
   it("shows what it costs and gives, in reais, fees paid", async () => {
     const { date, w } = pick();
     const s = new Scene(date);
