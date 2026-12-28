@@ -140,6 +140,33 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 **De onde vêm as contas antigas:** mini índice de dez/2010 a 2014 e de 2021 a 2023; mini dólar de 2017 a jan/2021. A página mostra quanto cada número muda entre as duas épocas. São dias passados: o mercado de hoje pode ser diferente.
 
+### A página de indicadores
+
+`#/b3/indicadores` mostra IFR (RSI), MACD, estocástico, ADX, ROC, CCI e MFI do mini índice, do mini dólar e do ouro, em candles de 1, 5, 15, 30 e 60 minutos. O **Placar** soma quantos esperam alta menos quantos esperam queda. Cada um traz o valor, o mostrador, o gráfico, a explicação e, no lugar de uma "confiança", **quantas vezes a mesma leitura deu certo em dias antigos**. Só candles fechados contam.
+
+**Como foi contado:** um caso é o candle em que o indicador entra na leitura. O preço é seguido por 1, 3 e 6 candles, dentro do mesmo dia. O acerto é comparado com o de um candle qualquer. A faixa do acaso tem 3 desvios e considera que os casos de um mesmo dia andam juntos. Um ● pede sair dessa faixa e ficar do mesmo lado nas duas épocas. "Pagou o custo" pede também ganho médio maior que entrar e sair nas duas.
+
+| Ativo | 1 minuto | 5 minutos a 1 hora |
+|---|---|---|
+| Mini índice | 19 pregões, de 27/11 a 23/12/2026 | dez/2010 a jun/2014 (contrato cheio) e jun/2021 a out/2023 |
+| Mini dólar | 18 pregões, de 27/11 a 22/12/2026 | mai/2017 a jan/2021 |
+| Ouro | 2018, 2019 e jan/2025 a mai/2026 | 2006 a abr/2026 |
+
+**O que a conta diz**, com os preços e custos de 28/12/2026:
+
+| Ativo | Combinações | No acaso | Acertou mais, sem pagar o custo | Errou mais | Pagou o custo |
+|---|---|---|---|---|---|
+| Mini índice | 240 | 231 | 8 | 0 | 1 |
+| Mini dólar | 240 | 233 | 6 | 1 | 0 |
+| Ouro | 210 | 69 | 71 | 70 | 0 |
+
+- Com mais de mil casos, o acerto ficou entre 44% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
+- A única que pagou foi o estocástico sobrecomprado do mini índice em 5 minutos, 6 candles depois: 52,9% em 4.716 casos, com média de 18,6 e 23,4 pontos contra 17,5 de custo. Em 690 combinações, uma dessas pode ser sorte.
+- No ouro, comprar o sobrevendido acertou um pouco mais e seguir a tendência errou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,35 por onça.
+- O Placar não acertou mais que os indicadores sozinhos.
+
+**Limites:** o ouro não tem MFI, porque o histórico não traz o volume. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Nenhuma abelha usa estes indicadores por causa desta página.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

@@ -12,6 +12,7 @@ import { Copier } from "./backup.js";
 import { phaseAt } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { GoldAgent } from "./gold/agent.js";
+import { Board } from "./indicators/board.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
 import { NightAgent } from "./night/agent.js";
@@ -88,7 +89,7 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();

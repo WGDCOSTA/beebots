@@ -21,6 +21,7 @@ import { Agenda } from "../src/b3/scalp/news.js";
 import { Team } from "../src/b3/scalp/team.js";
 import { Copier } from "../src/b3/backup.js";
 import { Phone } from "../src/b3/phone.js";
+import { Board } from "../src/b3/indicators/board.js";
 import { Brokers } from "../src/b3/stats/brokers.js";
 import { Pressure } from "../src/b3/stats/pressure.js";
 import { Readings } from "../src/b3/stats/readings.js";
@@ -86,7 +87,7 @@ describe("B3 server", () => {
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -353,6 +354,17 @@ describe("B3 server", () => {
       { asset: "WIN", outlook: null, pressure: { asset: "WIN", five: null } },
       { asset: "WDO", outlook: null, pressure: { asset: "WDO", five: null } },
     ]);
+  });
+
+  it("gives the indicators of a market in one size of candle, to who is logged in", async () => {
+    expect((await call("GET", "/b3/indicadores/WIN/5")).status).toBe(401);
+    const cookie = await session();
+    const r = await call("GET", "/b3/indicadores/WDO/15", cookie);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.body)).toMatchObject({ market: "WDO", minutes: 15, have: 0, cost: 1.74 });
+    for (const bad of ["", "/WIN", "/PETR4/5", "/WIN/2", "/WIN/5/x"]) expect((await call("GET", `/b3/indicadores${bad}`, cookie)).status, bad).toBe(404);
+    // Gold comes from the internet, which may be down.
+    expect((await call("GET", "/b3/indicadores/XAU/1", cookie)).status).toBe(503);
   });
 });
 

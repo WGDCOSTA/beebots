@@ -162,6 +162,26 @@ describe("the gold agent", () => {
     await agent.refresh();
     expect(bee().last).toEqual([]);
   });
+  it("lends its candles to the indicators, and asks for the minutes once in a while", async () => {
+    const five = await agent.candles(5);
+    expect(five.at(-1)).toEqual({ ts: OPEN, o: expect.any(Number), h: expect.any(Number), l: expect.any(Number), c: 3656, vol: 0 });
+    asked = [];
+    const [one] = await Promise.all([agent.candles(1), agent.candles(1)]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("bar=1m");
+    // The candle that is forming stays out, and so does the hour in which the market rests.
+    expect(one.length).toBeGreaterThan(200);
+    expect(one.at(-1)!.ts).toBe(OPEN);
+    expect(one.every((c) => sessionOf(c.ts))).toBe(true);
+    now += 11_000;
+    await agent.candles(1);
+    expect(asked).toHaveLength(2);
+    now += 11_000;
+    down = true;
+    await expect(agent.candles(1)).rejects.toThrow();
+    down = false;
+    expect((await agent.candles(1)).length).toBeGreaterThan(200);
+  });
   it("without the internet it says so, keeps its account and comes back", async () => {
     await see(OPEN + 2 * BAR_MS + 2000);
     down = true;

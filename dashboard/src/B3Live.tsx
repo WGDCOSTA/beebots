@@ -86,6 +86,9 @@ function badge(x: SignalView, now: number): string {
   return x.late ? `ATRASADO · das ${clock.format(x.signalAt)}, só para registro` : `PASSOU · não entre mais · em operação desde ${clock.format(x.signalAt)}`;
 }
 
+/** What the target pays for each real at risk, with costs. */
+const ratio = (x: SignalView) => (x.atStop && x.atTarget && x.atStop < 0 ? [`para cada R$ 1 de risco, R$ ${number(-x.atTarget / x.atStop, 2)}`] : []);
+
 export function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; now: number; gray: string | null; record: Past["rules"][number] | undefined }) {
   const a = r.asset;
   if (gray)
@@ -104,7 +107,7 @@ export function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; 
   const facts: Array<[string, string, string[]]> = [
     ["Entrada", x.entry === null ? "—" : price(a, x.entry), ["a mercado", "1 contrato"]],
     ["Stop", price(a, x.stop), ends(x.stopPoints, x.atStop)],
-    ["Alvo", x.target === null ? "Fim do pregão" : price(a, x.target), ends(x.targetPoints, x.atTarget)],
+    ["Alvo", x.target === null ? "Fim do pregão" : price(a, x.target), [...ends(x.targetPoints, x.atTarget), ...ratio(x)]],
     ["Agora", x.now === null ? "—" : money(x.now), x.moved === null ? [] : [points(x.moved), "com custos"]],
   ];
   return (

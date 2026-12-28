@@ -1,6 +1,7 @@
 // The gold specialist: follows its two rules with made-up money, in the owner's reais. It reads the public prices of OKX's
 // gold contract, which needs no account and follows spot gold within a few dollars. It cannot send an order anywhere.
 import { DatabaseSync } from "node:sqlite";
+import type { Candle } from "../indicators/calc.js";
 import { askOkx } from "../okx.js";
 import { BAR_MS, COST, play, RULES, sessionOf, type Bar, type Exit, type GoldDay, type GoldTrade, type RuleId } from "./rules.js";
 
@@ -16,6 +17,8 @@ const PAUSE_MS = 150;
 const SETTLE_MS = 2_000;
 const RETRY_MS = 15_000;
 const PRICE_MS = 5_000;
+/** One-minute candles are only asked for while somebody looks at them. */
+const MINUTES_MS = 10_000;
 const STALE_MS = 60_000;
 const RATE_MS = 10 * 60_000;
 const RATE_STALE_MS = 86_400_000;
@@ -148,6 +151,7 @@ export class GoldAgent {
   private nextBars = 0;
   private nextPrice = 0;
   private stopped = false;
+  private minutes: { at: number; got: Promise<Candle[]> } | null = null;
 
   constructor(private d: Deps) {
     this.db = new DatabaseSync(d.path);
@@ -319,6 +323,25 @@ export class GoldAgent {
   private room(date: string | null): number {
     const risk = this.rows().reduce((sum, r) => sum + (r.skipped || r.result ? 0 : -viewOf(r).atStop), 0);
     return Math.max(0, LIMITS.day + this.today(date) - risk);
+  }
+
+  /** For the page of indicators: the stored candles, or the last few hours in minutes. OKX's volume is not the market's. */
+  async candles(minutes: 1 | 5): Promise<Candle[]> {
+    if (minutes === 5) return (this.db.prepare("SELECT ts, o, h, l, c FROM bars ORDER BY ts").all() as unknown as Bar[]).map((b) => ({ ...b, vol: 0 }));
+    const now = this.now();
+    if (!this.minutes || now - this.minutes.at >= MINUTES_MS) {
+      const got = askOkx<string[]>(this.d.fetch, `candles?instId=${GOLD}&bar=1m&limit=${PAGE}`).then((rows) =>
+        rows.flatMap((r) => {
+          const [ts, o, h, l, c] = r.slice(0, 5).map(Number) as [number, number, number, number, number];
+          return r[8] === "1" && sessionOf(ts) ? [{ ts, o, h, l, c, vol: 0 }] : [];
+        }).reverse(),
+      );
+      const asked = (this.minutes = { at: now, got });
+      got.catch(() => {
+        if (this.minutes === asked) this.minutes = null;
+      });
+    }
+    return this.minutes.got;
   }
 
   view(): GoldView {

@@ -1036,3 +1036,82 @@ body:has(.b3),
 .b3-head .b3-buttons {
   margin-left: auto;
 }
+
+.b3-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.b3-picks button {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  text-align: left;
+  border-color: var(--line);
+  background: var(--card);
+}
+.b3-picks span {
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-picks strong {
+  font-size: 1.25em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.b3-picks button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--card-2);
+}
+.b3-dial {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  margin: 0 auto;
+}
+.b3-dial path {
+  fill: none;
+  stroke: var(--series, var(--axis));
+  stroke-width: 14;
+}
+.b3-dial line {
+  stroke: var(--text);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.b3-dial circle {
+  fill: var(--text);
+}
+.b3-dial text {
+  fill: var(--text-2);
+  font-size: 12px;
+}
+.b3-dial .b3-dial-value {
+  fill: var(--text);
+  font-size: 26px;
+  font-weight: 600;
+}
+.b3-reading {
+  display: grid;
+  margin: 0 0 10px;
+  text-align: center;
+}
+.b3-reading strong {
+  font-size: 1.25em;
+}
+.b3-band {
+  stroke: var(--text-2);
+  stroke-dasharray: 4 4;
+}
+.b3 .b3-roomy {
+  margin: 12px 0;
+  padding: 14px 16px;
+}
+.b3-side .b3-facts {
+  gap: 12px 24px;
+}
+.b3-side .b3-facts dd {
+  font-size: 1.05em;
+}

@@ -253,7 +253,7 @@ export class LiveSignals {
   }
 
   /** The candles before today, at the prices of today's contract. */
-  private earlier(asset: Asset): C[] {
+  earlier(asset: Asset): C[] {
     const { history } = this.sides.find((x) => x.asset === asset)!;
     return history && "past" in history ? (history.past.values().next().value ?? []) : [];
   }

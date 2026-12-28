@@ -54,7 +54,7 @@ receber atrasado, não entre. No Android, ligue a entrega instantânea do canal;
 O texto passa pelo serviço público ntfy.sh, sem nada da sua conta. O canal funciona como senha: não o divulgue.
 
 ### Som no computador
-O botão **Som**, no alto da tela, toca a cada sinal novo em Início, Estatísticas, Scalper e Dados. A escolha fica guardada. Depois de reabrir a tela, o
+O botão **Som**, no alto da tela, toca a cada sinal novo em Início, Estatísticas, Indicadores, Scalper e Dados. A escolha fica guardada. Depois de reabrir a tela, o
 navegador só libera o som quando você clica em qualquer lugar.
 
 ### Cópia de segurança

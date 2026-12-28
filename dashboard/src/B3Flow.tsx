@@ -40,7 +40,7 @@ const HEIGHT = TOP + PRICE_H + GAP + NET_H + FOOT;
 const HOUR = 3_600_000;
 
 /** Round steps that leave about `n` gridlines. */
-function ticks(lo: number, hi: number, n: number): number[] {
+export function ticks(lo: number, hi: number, n: number): number[] {
   const raw = (hi - lo) / n || 1;
   const unit = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 5, 10].map((k) => k * unit).find((s) => s >= raw)!;
