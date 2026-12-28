@@ -77,6 +77,8 @@ interface Deps {
   /** In the last ten minutes. */
   move(m: Market): number | null;
   tell(n: Notice): void;
+  /** A fresh and grave headline, the first time that it is seen. */
+  grave(h: Headline & { topic: Topic }): void;
   now?: () => number;
   log(s: string): void;
 }
@@ -194,7 +196,9 @@ export class Newsroom {
     if (old) return void (old.seen = this.now());
     const topic = topicOf(h.title);
     this.seen.set(h.link, { ...h, topic, seen: this.now() });
-    if (topic) this.db.prepare("INSERT OR IGNORE INTO headlines VALUES (?, ?, ?, ?, ?, ?)").run(h.link, this.now(), h.at, topic.id, h.outlet, h.title);
+    if (!topic) return;
+    this.db.prepare("INSERT OR IGNORE INTO headlines VALUES (?, ?, ?, ?, ?, ?)").run(h.link, this.now(), h.at, topic.id, h.outlet, h.title);
+    if (h.at !== null && h.at > this.now() - FRESH && h.at <= this.now() + AHEAD) this.d.grave({ ...h, topic });
   }
 
   /** The first time in a day that a subject has two outlets behind it, or that the price jumps with one. */

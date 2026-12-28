@@ -62,7 +62,7 @@ export function B3Home() {
           </p>
         </section>
       )}
-      {live && <Newsroom r={live.room} />}
+      {live && <Newsroom r={live.room} c={live.critic} />}
       {live && <Abroad n={live.night} />}
       {live && <Hive t={live.team} s={live.signals} news={live.news} night={live.night} old={old} />}
       {live && <Gold g={live.gold} />}

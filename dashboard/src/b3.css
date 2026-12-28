@@ -1557,7 +1557,12 @@ body:has(.b3),
   .b3-gazette {
     grid-template-columns: auto minmax(0, 1fr);
   }
-  .b3-gazette > div:last-child {
+  .b3-gazette > div ~ div {
     grid-column: 1 / -1;
   }
+}
+.b3-gazette > .b3-impact {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
 }

@@ -77,6 +77,7 @@ class Scene {
   key: string | null = null;
   finnhub: (sent: string | null) => Response = () => Response.json([]);
   told: Array<{ title: string; message: string }> = [];
+  graves: string[] = [];
   prices: Record<string, number> = { WIN: 160_000, WDO: 5600, XAU: 3600 };
   moves: Record<string, number> = {};
   broken = new Set<string>();
@@ -84,7 +85,7 @@ class Scene {
   room = this.open();
   open() {
     return new Newsroom({
-      path: this.path, key: () => this.key, now: () => this.now, log: () => {}, tell: (n) => this.told.push(n),
+      path: this.path, grave: (h) => this.graves.push(`${h.topic.id}: ${h.title}`), key: () => this.key, now: () => this.now, log: () => {}, tell: (n) => this.told.push(n),
       price: (m) => this.prices[m] ?? null, move: (m) => this.moves[m] ?? null,
       fetch: (async (url: string, init?: RequestInit) => {
         if (url === FINNHUB) return this.finnhub(new Headers(init?.headers).get("x-finnhub-token"));
@@ -244,6 +245,14 @@ describe("the news bee", () => {
     expect(sent).toEqual(["abcdefghij0123456789"]);
     expect(s.room.view()).toMatchObject({ finnhub: { error: null }, alert: { name: "Guerra ou ataque militar", sources: [{ outlet: "Reuters" }, { outlet: "CNBC" }] } });
     expect(JSON.stringify(s.room.view())).not.toContain("abcdefghij");
+  });
+  it("hands on each grave headline once, while it is fresh", async () => {
+    const s = new Scene();
+    s.put("infomoney", "EUA atacam Cuba", 5);
+    s.put("infomoney", "EUA atacam Irã", 40);
+    s.put("infomoney", "Dólar sobe ante o real", 1);
+    await s.pass(2);
+    expect(s.graves).toEqual(["guerra: EUA atacam Cuba"]);
   });
   it("a new key is tried even in the middle of a reading", async () => {
     const s = new Scene();

@@ -31,6 +31,7 @@ export interface B3Snapshot {
   team: TeamView;
   news: NewsView;
   room: RoomView;
+  critic: CriticView;
   gold: GoldView;
   night: NightView;
   stats: StatsView[];
@@ -163,6 +164,14 @@ interface NewsAlert {
   sources: Source[];
   /** What each price did in the fifteen minutes after. */
   after: Partial<Record<"WIN" | "WDO" | "XAU", number>> | null;
+}
+type Moves = NonNullable<NewsAlert["after"]>;
+export interface CriticView {
+  on: boolean;
+  error: string | null;
+  latest: Array<{ at: number; name: string; outlet: string; title: string; link: string; notes: Moves; why: string; after: Moves | null }>;
+  score: Record<keyof Moves, { n: number; hits: number; mean: number; verdict: "acerta" | "acaso" | null }>;
+  needs: { notes: number; hits: number };
 }
 export interface RoomView {
   alert: NewsAlert | null;

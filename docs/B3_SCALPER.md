@@ -227,6 +227,21 @@ Vantage permite 25 pedidos por dia e a Marketaux, 100, com 3 notícias cada. Nen
 reconhecido por palavras fixas, em `src/b3/news/topics.ts`, que podem errar. Guerras que são notícia todo dia (Ucrânia, Gaza e Líbano) não contam. Cada alerta
 anota o que o preço fez nos 15 minutos seguintes, em `alertas.sqlite`, para medir depois se vale a pena.
 
+### A nota de impacto da IA, em observação
+
+Desligada até você colar uma chave da Anthropic em **Dados**, **Nota de impacto da IA**. A cada notícia grave, o Claude dá uma nota de −1 a +1 para mini índice, mini
+dólar e ouro. Nenhuma abelha lê essa nota. As regras foram escritas antes da primeira:
+
+- só a primeira manchete de cada acontecimento, publicada há menos de 20 minutos, e só nos mercados com preço naquela hora;
+- conta o preço de quando a nota ficou pronta e o de 15 minutos depois. Nota 0 e preço parado não contam; duas notas nos mesmos 15 minutos contam como uma;
+- em cada mercado, **um único veredito**, com as primeiras 50 notas: precisa de 33 acertos. A sorte daria isso menos de 1 vez em 20, somando os três mercados;
+- trocar o modelo ou o texto da pergunta recomeça a contagem (`VERSION` em `src/b3/news/critic.ts`).
+
+Passar não basta para operar: ainda será preciso ver se o ganho paga os custos. Com poucas notícias graves por semana, as 50 notas podem levar meses.
+
+**Custo e privacidade:** paga por uso, na sua conta da Anthropic, com no máximo 20 perguntas por dia. Vai só o título, o nome do site, a hora, o assunto e os mercados. A chave
+fica em `data\b3\claude.json`, não aparece mais na tela e não entra na cópia de segurança. Chaves que administram a conta (`sk-ant-admin`) são recusadas.
+
 ## A página de mercados
 
 `#/b3/mercados` mostra 46 índices de bolsas do mundo, mais dólar, petróleo, metais, VIX e Bitcoin: preço, variação do dia, do dia anterior, da semana, do mês e do

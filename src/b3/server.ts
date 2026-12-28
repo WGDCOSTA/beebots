@@ -19,6 +19,7 @@ import { LearnStore } from "./scalp/learn-store.js";
 import { learnReport } from "./scalp/learn.js";
 import type { LiveStore } from "./scalp/live-store.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { Critic } from "./news/critic.js";
 import type { NewsKey } from "./news/finnhub.js";
 import type { Newsroom } from "./news/room.js";
 import type { NightAgent } from "./night/agent.js";
@@ -63,7 +64,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -88,7 +89,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), gold: d.gold.view(), night, stats };
+    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), night, stats };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
@@ -156,6 +157,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/teste":
       case "POST /b3/avisos/copia":
       case "POST /b3/avisos/noticias":
+      case "POST /b3/avisos/nota":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -187,15 +189,16 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (typeof on !== "boolean") return send(res, 400, { error: "invalid body" });
       d.phone.turn(on);
     }
-    if (path.endsWith("/noticias")) {
+    if (path.endsWith("/noticias") || path.endsWith("/nota")) {
+      const [kept, tryIt] = path.endsWith("/nota") ? [d.claudeKey, () => d.critic.recheck()] : [d.newsKey, () => d.newsroom.recheck()];
       const key = ((await readJson(req, 1024).catch(() => null)) as { key?: unknown } | null)?.key;
-      if (key === null) d.newsKey.clear();
-      else if (typeof key !== "string" || !d.newsKey.set(key)) return send(res, 400, { error: "invalid key" });
-      await d.newsroom.recheck();
+      if (key === null) kept.clear();
+      else if (typeof key !== "string" || !kept.set(key)) return send(res, 400, { error: "invalid key" });
+      await tryIt();
     }
     if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
     if (path.endsWith("/copia")) await d.copier.copy();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null } });
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error } });
   }
 
   /** Null when no item was asked for. A malformed name is one that no lab has. */
@@ -341,6 +344,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   const tick = setInterval(() => {
     d.gold.tick();
     d.newsroom.tick();
+    d.critic.tick();
     act();
     keep();
     broadcast();

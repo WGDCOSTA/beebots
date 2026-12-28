@@ -1,10 +1,11 @@
 // Gazeta, the bee that reads the news, on #/b3: the stop that she asked for, the grave headlines and how the past stops went.
 // The headlines are text from outside, always beside the name and the link of who wrote them.
 import { BeeFace, beeName } from "./B3Bee";
-import type { RoomView } from "./B3Feed";
+import type { CriticView, RoomView } from "./B3Feed";
 import { number } from "./B3Shell";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const NAME = { WIN: "mini índice", WDO: "mini dólar", XAU: "ouro" } as const;
 type Name = keyof typeof NAME;
 const list = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} e ${a.at(-1)}`);
@@ -28,7 +29,70 @@ const News = ({ items }: { items: Array<{ outlet: string; title: string; link: s
   </ul>
 );
 
-export function Newsroom({ r }: { r: RoomView }) {
+const side = (x: number) => (x === 0 ? "= 0" : `${x > 0 ? "▲ +" : "▼ −"}${number(Math.abs(x), Number.isInteger(x) ? 0 : 1)}`);
+
+/** What the AI thought of each grave headline, and whether the price agreed. Only written down. */
+function Impact({ c }: { c: CriticView }) {
+  if (!c.on && !c.latest.length)
+    return (
+      <p className="b3-muted">
+        ○ Nota de impacto da IA desligada. Para ligar, cole a sua chave na aba <a href="#/b3/dados">Dados</a>.
+      </p>
+    );
+  const verdict = ({ n, verdict }: CriticView["score"][Name]) => (verdict === "acerta" ? "★ acerta mais que o acaso" : verdict === "acaso" ? "■ não provou acertar mais que o acaso" : `… faltam ${c.needs.notes - n} para o veredito`);
+  return (
+    <>
+      <p className="b3-muted">Só anotada: nenhuma abelha usa. De −1 (queda forte) a +1 (alta forte), para os 15 minutos seguintes.</p>
+      {c.error && <p className="b3-warning">■ {c.error}</p>}
+      <dl className="b3-tiles">
+        {(Object.keys(NAME) as Name[]).map((m) => {
+          const s = c.score[m];
+          return (
+            <div key={m}>
+              <dt>Acertos no {NAME[m]}</dt>
+              <dd>
+                <strong>
+                  {s.hits} de {Math.min(s.n, c.needs.notes)}
+                </strong>
+                <span className="b3-muted b3-sub">{verdict(s)}</span>
+                {s.n > 0 && <span className="b3-muted b3-sub">média a favor da nota: {move(s.mean)}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      {c.latest.length ? (
+        <ul className="b3-headlines">
+          {c.latest.map((x) => (
+            <li key={x.at}>
+              <a href={x.link} target="_blank" rel="noopener noreferrer">
+                {x.title}
+              </a>
+              <span className="b3-muted b3-sub">
+                {x.outlet}, nota de {day.format(x.at).replace(",", " às")}. {x.why}
+              </span>
+              <span className="b3-sub">
+                {(Object.entries(x.notes) as Array<[Name, number]>).map(([m, v]) => `${NAME[m]} ${side(v)}${x.after?.[m] === undefined ? "" : ` (fez ${move(x.after[m])})`}`).join(" · ")}
+                {x.after === null ? " · medindo" : !Object.keys(x.after).length && " · sem preço para medir"}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="b3-muted">Nenhuma nota ainda. A primeira sai com a próxima notícia grave.</p>
+      )}
+      <details>
+        <summary>Como a nota é julgada</summary>
+        <p className="b3-lead">
+          A IA lê só o título, o nome do site, a hora e o assunto. Conta o preço de quando a nota ficou pronta e o de 15 minutos depois. As regras foram escritas antes da primeira nota: em cada mercado, um único veredito com as primeiras {c.needs.notes} notas que têm lado, e ela precisa acertar {c.needs.hits}. Nota 0 não conta.
+        </p>
+        <p className="b3-lead">Mesmo que passe, ela vira só uma candidata: ainda será preciso ver se o ganho paga os custos.</p>
+      </details>
+    </>
+  );
+}
+
+export function Newsroom({ r, c }: { r: RoomView; c: CriticView }) {
   const { alert } = r;
   return (
     <section>
@@ -70,6 +134,10 @@ export function Newsroom({ r }: { r: RoomView }) {
             <p className="b3-lead">Uma fonte sozinha só aparece aqui. O alerta sai quando duas fontes diferentes dão, em até 30 minutos, a mesma notícia grave, ou quando uma dá e o preço salta em 10 minutos. Vale para guerra, juros, tarifas, crise política, troca na economia, Banco Central no câmbio, petróleo e bolsa parada.</p>
             <p className="b3-lead">As abelhas daquele mercado ficam 15 minutos sem entrar, no máximo 4 vezes por dia. As manchetes chegam alguns minutos depois do preço, por isso é uma proteção, e não um sinal: ela não adivinha o lado nem abre operação. Cada alerta anota o que o preço fez depois, para medir se vale a pena.</p>
           </details>
+        </div>
+        <div className="b3-impact">
+          <h4>Nota de impacto da IA, em observação</h4>
+          <Impact c={c} />
         </div>
       </article>
     </section>

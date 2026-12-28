@@ -6,16 +6,23 @@ import { writePrivateJson } from "../../settings.js";
 import { titleOf, type Headline } from "./feeds.js";
 
 export const FINNHUB = "https://finnhub.io/api/v1/news?category=general";
-const KEY = /^[\w-]{16,80}$/;
+interface Kind {
+  file: string;
+  looks: RegExp;
+}
+const FINNHUB_KEY: Kind = { file: "finnhub.json", looks: /^[\w-]{16,80}$/ };
+/** Not one that manages the account: it could do much more than ask. */
+export const CLAUDE_KEY: Kind = { file: "claude.json", looks: /^sk-ant-(?!admin)[\w-]{20,200}$/ };
 
+/** A key of the owner. */
 export class NewsKey {
   private key: string | null = null;
   private file: string;
-  constructor(dir: string) {
-    this.file = join(dir, "finnhub.json");
+  constructor(dir: string, private kind: Kind = FINNHUB_KEY) {
+    this.file = join(dir, kind.file);
     try {
       const { key } = JSON.parse(readFileSync(this.file, "utf8")) as { key?: unknown };
-      if (typeof key === "string" && KEY.test(key)) this.key = key;
+      if (typeof key === "string" && kind.looks.test(key)) this.key = key;
     } catch {
       // None yet.
     }
@@ -24,7 +31,7 @@ export class NewsKey {
   /** False when it does not look like one. */
   set(text: string): boolean {
     const key = text.trim();
-    if (!KEY.test(key)) return false;
+    if (!this.kind.looks.test(key)) return false;
     writePrivateJson(this.file, { key });
     this.key = key;
     return true;

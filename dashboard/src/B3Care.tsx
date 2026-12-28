@@ -1,13 +1,18 @@
-// The notices on the phone, the safety copy and the key of the news, on #/b3/dados.
-import { useEffect, useState } from "react";
+// The notices on the phone, the safety copy and the keys of the news, on #/b3/dados.
+import { useEffect, useState, type ReactNode } from "react";
 import { useAnswer } from "./B3Shell";
 
+interface Key {
+  on: boolean;
+  error: string | null;
+}
 interface Care {
   phone: { topic: string | null; last: { at: number; error: string | null } | null };
   copies: { dest: string; apart: boolean; busy: boolean; last: number | null; days: number; error: string | null };
-  news: { on: boolean; error: string | null };
+  news: Key;
+  note: Key;
 }
-type Action = "celular" | "teste" | "copia" | "noticias";
+type Action = "celular" | "teste" | "copia" | "noticias" | "nota";
 const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const at = (ts: number) => when.format(ts).replace(",", " às");
 
@@ -16,7 +21,6 @@ export function B3Care() {
   const [care, setCare] = useState<Care | null>(null);
   const [busy, setBusy] = useState<Action | null>(null);
   const [failed, setFailed] = useState(false);
-  const [key, setKey] = useState("");
   useEffect(() => {
     if (first.kind === "ok") setCare(first.data);
   }, [first]);
@@ -34,7 +38,7 @@ export function B3Care() {
     }
     setBusy(null);
   };
-  const { phone, copies, news } = care;
+  const { phone, copies, news, note } = care;
   return (
     <section className="b3-care">
       <article>
@@ -94,40 +98,54 @@ export function B3Care() {
           {busy === "copia" ? "Copiando…" : "Copiar agora"}
         </button>
       </article>
-      <article>
-        <h2>Notícias da Finnhub</h2>
-        <p>
-          <strong>{!news.on ? "○ Sem chave" : news.error ? "■ Com problema" : "● Ligada"}</strong>
-        </p>
-        {news.error && <p className="b3-warning">■ {news.error}</p>}
-        <p>Junta as manchetes internacionais da Finnhub às dos sites brasileiros que a Gazeta já lê.</p>
-        {news.on ? (
-          <button type="button" disabled={busy !== null} onClick={() => void act("noticias", { key: null })}>
-            Apagar a chave
-          </button>
-        ) : (
-          <form
-            className="b3-buttons"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act("noticias", { key });
-              setKey("");
-            }}
-          >
-            <label htmlFor="b3-key">API Key da sua conta na finnhub.io</label>
-            <input id="b3-key" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
-            <button type="submit" disabled={busy !== null || !key.trim()}>
-              {busy === "noticias" ? "Salvando…" : "Salvar"}
-            </button>
-          </form>
-        )}
-        <p className="b3-muted">A chave fica só neste computador, vai só para a Finnhub e não aparece mais na tela. Não a envie por mensagem a ninguém.</p>
-      </article>
+      <KeyCard title="Notícias da Finnhub" label="API Key da sua conta na finnhub.io" to="a Finnhub" of={news} busy={busy} what="noticias" save={act}>
+        <p>Junta as manchetes internacionais da Finnhub às dos sites que a Gazeta já lê.</p>
+      </KeyCard>
+      <KeyCard title="Nota de impacto da IA" label="API Key da sua conta em console.anthropic.com" to="a Anthropic" of={note} busy={busy} what="nota" save={act}>
+        <p>A cada notícia grave, o Claude dá uma nota de −1 a +1 para mini índice, mini dólar e ouro. Ela só é anotada, para medir se acerta. Nenhuma abelha usa.</p>
+        <p className="b3-muted">É paga por uso, na sua conta da Anthropic: no máximo 20 perguntas por dia, e poucas em um dia comum. Vão só o título, o nome do site, a hora e o assunto da notícia. Coloque um limite de gasto lá.</p>
+      </KeyCard>
       {failed && (
         <p className="b3-warning" role="alert">
           ■ Não foi possível concluir. Se colou uma chave, veja se ela está inteira. Confira também se o Beebots B3 está aberto e tente de novo.
         </p>
       )}
     </section>
+  );
+}
+
+/** A key goes in and is never shown again. */
+function KeyCard({ title, label, to, of, busy, what, save, children }: { title: string; label: string; to: string; of: Key; busy: Action | null; what: Action; save: (what: Action, body: object) => Promise<void>; children: ReactNode }) {
+  const [key, setKey] = useState("");
+  return (
+    <article>
+      <h2>{title}</h2>
+      <p>
+        <strong>{!of.on ? "○ Sem chave" : of.error ? "■ Com problema" : "● Ligada"}</strong>
+      </p>
+      {of.error && <p className="b3-warning">■ {of.error}</p>}
+      {children}
+      {of.on ? (
+        <button type="button" disabled={busy !== null} onClick={() => void save(what, { key: null })}>
+          Apagar a chave
+        </button>
+      ) : (
+        <form
+          className="b3-buttons"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save(what, { key });
+            setKey("");
+          }}
+        >
+          <label htmlFor={`b3-key-${what}`}>{label}</label>
+          <input id={`b3-key-${what}`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />
+          <button type="submit" disabled={busy !== null || !key.trim()}>
+            {busy === what ? "Salvando…" : "Salvar"}
+          </button>
+        </form>
+      )}
+      <p className="b3-muted">A chave fica só neste computador, vai só para {to} e não aparece mais na tela. Não a envie por mensagem a ninguém.</p>
+    </article>
   );
 }
