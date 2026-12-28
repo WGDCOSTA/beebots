@@ -1,6 +1,6 @@
 # O que mais influencia a bolsa brasileira
 
-Pesquisa pedida pelo dono em 28/12/2026. Medimos 58 ativos e 2 juros brasileiros contra o Ibovespa, dia a dia, de 2008 a dezembro de 2026, e
+Pesquisa pedida pelo dono em 28/12/2026. Medimos 65 ativos e grupos de ativos, mais o dólar e os juros brasileiros, contra o Ibovespa, dia a dia, de 2008 a dezembro de 2026, e
 comparamos com dois estudos publicados. O critério foi escrito antes de ver os resultados. **Nada aqui muda as regras das abelhas.**
 
 ## Resposta curta
@@ -30,7 +30,7 @@ Correlação no mesmo dia: 1 é andar sempre junto, 0 é sem relação. Dia fort
 | 11 | Prata | 0,32 | 0,16 | 0,28 | 0,22 | 60% | 64% |
 | 12 | Ouro | 0,14 | 0,05 | 0,13 | 0,18 | 57% | 55% |
 
-O cobre começa em novembro de 2011. Entre os países, o México é o mais parecido com o Brasil (0,80, 0,50, 0,70 e 0,41). Bitcoin, trigo, milho e gás natural quase não têm relação.
+Fundos de siderurgia ficaram fora da tabela porque alguns têm ações da própria Vale. O cobre começa em novembro de 2011. Entre os países, o México é o mais parecido com o Brasil (0,80, 0,50, 0,70 e 0,41). Bitcoin, trigo, milho e gás natural quase não têm relação.
 
 O petróleo perdeu a relação com o índice desde 2023, e em 2026, até meados de outubro, andou ao contrário (−0,29). Ele continua movendo a PETR4.
 
@@ -50,7 +50,8 @@ pesa mais o que é daqui. O dólar e o juro não são causas puras: os mesmos fa
 
 ## O que move cada ação grande
 
-Correlação no mesmo dia, de 2020 a 2026. VALE3, ITUB4 e PETR4 somavam cerca de 28% da carteira do Ibovespa que valia de setembro a dezembro de 2026.
+Correlação no mesmo dia, de 2020 a 2026. VALE3, ITUB4 e PETR4 somavam cerca de 28% da
+[carteira do Ibovespa de setembro a dezembro de 2026](https://investalk.bb.com.br/noticias/mercado/ibovespa-saiba-quem-fica-e-quem-sai-no-indice-de-setembro-a-dezembro26).
 
 | | Emergentes | S&P 500 | BHP | Petróleo | Dólar/real |
 |---|---|---|---|---|---|
@@ -63,7 +64,7 @@ Os bancos são os mais sensíveis ao dólar e ao que é daqui.
 
 ## Os maiores tombos
 
-Dos 50 piores dias desde 2013, em 41 o S&P ou os emergentes também caíam. Nos outros 9, o problema era só daqui:
+Dos 50 piores dias desde 2013, em 41 o S&P ou os emergentes também caíam de forma relevante. Nos outros 9, o problema era só daqui:
 
 | Dia | Ibovespa | S&P 500 | Dólar/real | O que houve |
 |---|---|---|---|---|
@@ -74,12 +75,12 @@ Dos 50 piores dias desde 2013, em 41 o S&P ou os emergentes também caíam. Nos 
 
 Os motivos de 2018, 2020 e 2025 são do nosso conhecimento geral; só o de 26/10/2026 foi conferido em notícias.
 
-**Aviso para quem opera:** nesses dias o preço salta por cima do stop. Um stop de R$ 500 não garante perda de R$ 500. Em véspera de eleição, o seguro é não
+**Aviso para quem opera:** nesses dias o preço salta por cima do stop. Um stop de R$ 500 não garante perda de R$ 500. Em véspera de eleição, o mais prudente é não
 dormir posicionado e esperar a abertura passar.
 
 ## Dá para usar como aviso?
 
-- **Ontem lá fora, hoje aqui:** nenhum ativo manteve relação com o mesmo sinal nos quatro períodos.
+- **Ontem lá fora, hoje aqui:** nenhum ativo teve relação que importe. Só um, o fundo agrícola, manteve o mesmo sinal nos quatro períodos, e com menos de 0,05.
 - **Ásia fecha antes de a B3 abrir:** Hong Kong, Xangai e Japão acompanham a **abertura** da VALE3 (0,19 a 0,46), mas não o resto do dia (−0,04 a 0,09).
 - **Minuto a minuto:** também não, como mostra [o estudo intradiário](B3_SCALPER.md#mercado-americano-e-commodities-o-que-medimos).
 
