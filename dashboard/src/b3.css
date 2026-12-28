@@ -1913,3 +1913,160 @@ body:has(.b3),
     grid-template-columns: 1fr;
   }
 }
+
+/* The first page. */
+.b3-top {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.b3-goal {
+  display: block;
+  height: 6px;
+  margin: 8px 0 4px;
+  border-radius: 3px;
+  background: var(--card-2);
+}
+.b3-goal i {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--good-text);
+}
+.b3-pause {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--warning);
+  border-radius: 8px;
+}
+.b3-care-line {
+  margin: 0 0 12px;
+  color: var(--warning);
+  overflow-wrap: anywhere;
+}
+.b3-care-line ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.b3-front {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+  margin: 0 0 24px;
+}
+.b3-trio {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0;
+}
+:is(.b3-front, .b3-trio) h2 {
+  margin: 0 0 8px;
+  font-size: 1.125em;
+}
+:is(.b3-front, .b3-trio) h4 {
+  margin: 12px 0 2px;
+}
+:is(.b3-front, .b3-trio) .b3-panel p {
+  margin: 0 0 6px;
+}
+.b3-trio .b3-panel > a,
+.b3-front .b3-panel > a {
+  display: block;
+  margin-top: 10px;
+  color: var(--text);
+}
+.b3-front .b3-signal {
+  padding: 12px 0;
+  border-width: 1px 0;
+  border-radius: 0;
+}
+.b3-few {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+.b3-few li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 0;
+}
+.b3-few li + li {
+  border-top: 1px solid var(--line);
+}
+.b3-few li > strong {
+  font-variant-numeric: tabular-nums;
+}
+.b3-pairs {
+  margin: 0 0 8px;
+}
+.b3-pairs > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+}
+.b3-pairs dt {
+  color: var(--text-2);
+}
+.b3-pairs dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.b3-trio .b3-panel .b3-gold-now {
+  margin-bottom: 8px;
+  font-size: 1.35em;
+  font-weight: 600;
+}
+.b3-gold-now .b3-sub {
+  font-size: 0.65em;
+}
+.b3-trainees {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+  gap: 8px 16px;
+}
+.b3 .b3-trainee {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.b3 .b3-trainee.b3-in {
+  border-color: var(--text);
+}
+.b3 .b3-trainee > summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  list-style: none;
+}
+.b3 .b3-trainee > summary::-webkit-details-marker {
+  display: none;
+}
+.b3 .b3-trainee > summary:hover {
+  background: var(--card-2);
+}
+.b3-trainee > .b3-bee {
+  padding: 0 12px 12px;
+  border: 0;
+  background: none;
+}
+@media (max-width: 800px) {
+  .b3-top {
+    grid-template-columns: 1fr 1fr;
+  }
+  .b3-top > div:last-child {
+    grid-column: 1 / -1;
+  }
+  .b3-front,
+  .b3-trio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -121,6 +121,7 @@ describe("B3 server", () => {
     expect(r.status).toBe(200);
     expect(JSON.parse(r.body)).toMatchObject({ trusted: true });
     expect(JSON.parse(r.body).assets).toHaveLength(7);
+    expect(JSON.parse(r.body).turns).toMatchObject({ WIN: { at: expect.any(Number) }, WDO: { at: expect.any(Number) } });
   });
 
   it("shows the markets of the world and what the bees learned, for the owner only", async () => {

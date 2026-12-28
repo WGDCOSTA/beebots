@@ -10,7 +10,7 @@ const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit"
 const price = (a: Asset, x: number) => number(x, a === "WIN" ? 0 : 1);
 const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
 /** Reais a point, one contract. */
-const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
+export const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
 const SIDE = { "1": "▲ COMPRA", "-1": "▼ VENDA" } as const;
 
 function left(ms: number): string {
@@ -138,7 +138,7 @@ export function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; 
       </dl>
       {x.invite && x.size && (
         <p>
-          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. As contas deste cartão são de 1; na página Início, cada agente usa até 5.
+          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. As contas deste cartão são de 1; cada agente usa até 5.
         </p>
       )}
       <p>Por quê: {x.why}</p>

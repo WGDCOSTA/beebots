@@ -144,3 +144,39 @@ export function Newsroom({ r, c }: { r: RoomView; c: CriticView }) {
     </section>
   );
 }
+
+/** What she says now and the last grave headlines, for the first page. A stop in force is told on top of the page. */
+export function NewsBrief({ r }: { r: RoomView }) {
+  const items = r.headlines.slice(0, 3);
+  return (
+    <>
+      <ul className="b3-few">
+        <li>
+          <BeeFace method="noticias" size={36} />
+          <span>
+            {beeName("noticias")}
+            <span className="b3-muted b3-sub">
+              {r.alert ? `‖ Alerta até ${clock.format(r.alert.until)}: ${r.alert.name}` : r.checkedAt === null ? "■ Ainda não conseguiu ler as notícias" : `○ Nenhum alerta agora. Última leitura às ${clock.format(r.checkedAt)}`}
+            </span>
+          </span>
+        </li>
+      </ul>
+      <h4>Assuntos graves nas últimas 24 horas</h4>
+      {items.length ? <News items={items} /> : <p className="b3-muted">Nenhum.</p>}
+    </>
+  );
+}
+
+export function NewsStop({ r }: { r: RoomView }) {
+  const { alert } = r;
+  return (
+    alert && (
+      <p className="b3-pause" role="alert">
+        <strong>
+          ‖ {alert.name}. Ninguém entra no {who(alert.markets)} até {clock.format(alert.until)}.
+        </strong>{" "}
+        {alert.why} Quem está em operação continua com o stop.
+      </p>
+    )
+  );
+}

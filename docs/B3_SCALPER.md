@@ -23,6 +23,16 @@ rodar uma vez. O `testar` leva cerca de 10 minutos.
 
 Fica na página **Início** e começa sozinho quando o programa abre. **É dinheiro fictício: nenhuma ordem é enviada.**
 
+A página mostra, de cima para baixo:
+
+1. o resultado de hoje e quanto falta para a meta, o risco livre, o saldo e o cronômetro até a B3 abrir ou fechar (os horários estão em `src/b3/calendar-data.ts`; sem regra para a data, aparece "—");
+2. **Agora**: sinais novos e operações abertas, também as do treino e do ouro, com stop e alvo em pontos e reais. Ao lado, a direção provável do dia;
+3. as seis abelhas do time e as últimas operações delas;
+4. **Em treino**: uma linha por abelha, com quem está em operação no alto. Clique para ver a regra, a conta e os sinais;
+5. notícias, mercados lá fora e ouro em resumo. Tudo de cada um está em `#/b3/noticias`, `#/b3/exterior` e `#/b3/ouro`.
+
+Um alerta da Gazeta e um erro do programa aparecem no alto. Os avisos de manutenção ficam juntos em uma linha.
+
 - São **25 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; dezenove estão **em treino**, e o dinheiro delas não entra na conta do time.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
@@ -212,7 +222,7 @@ A Gazeta lê, a cada 2 minutos, InfoMoney, Money Times, Investing, MarketWatch, 
 manchetes internacionais dela: abra **Dados**, **Notícias da Finnhub**, e cole a chave no computador onde o Beebots roda. Ela fica em `data\b3\finnhub.json`, não
 aparece mais na tela e não entra na cópia de segurança.
 
-- **Uma fonte sozinha** só aparece na página inicial, com o link.
+- **Uma fonte sozinha** só aparece em Notícias, com o link.
 - **Alerta:** duas fontes diferentes com o mesmo assunto grave em até 30 minutos, ou uma fonte e um salto do preço em 10 minutos (0,5% no mini índice, 0,4% no mini dólar).
 - **O que o alerta faz:** as abelhas dos mercados atingidos ficam 15 minutos sem entrar, e o celular toca (dias úteis, das 8h às 18h30). Quem está em operação
   continua com o stop. São no máximo 4 alertas por dia, e o mesmo assunto só repete depois de 1 hora e com um novo salto do preço.
@@ -679,7 +689,7 @@ A regra está em treino com a abelha **Coruja**, desde 28/12/2026, com dinheiro 
 - respeita a pausa por notícia e se aposenta se cair mais de 19 vezes o risco de uma entrada;
 - o diário da noite não a confere, porque ele só conhece os candles da B3. O programa precisa estar aberto às 9h05.
 
-A página **Início** também mostra, em **Lá fora**, S&P, petróleo, ouro, cobre, Coreia e Taiwan ao vivo e quanto andaram desde o último fechamento do mini dólar. Um aviso diz se o movimento do mini índice [vem de fora ou é daqui](B3_ATIVOS.md#o-aviso-de-fora-ou-daqui).
+A página **Início** mostra em resumo, e `#/b3/exterior` por inteiro, em **Lá fora**, S&P, petróleo, ouro, cobre, Coreia e Taiwan ao vivo e quanto andaram desde o último fechamento do mini dólar. Um aviso diz se o movimento do mini índice [vem de fora ou é daqui](B3_ATIVOS.md#o-aviso-de-fora-ou-daqui).
 
 **Filtro para as abelhas.** Comparamos as operações das nossas regras com S&P, petróleo e ouro a favor e contra. No S&P não há diferença. A única que
 chamou atenção foi o ouro subindo a favor nos 30 minutos anteriores, no mini índice: R$ 30 por operação contra R$ 14. Contando por dia, fica abaixo do

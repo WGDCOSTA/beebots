@@ -42,6 +42,30 @@ export function phaseAt(kind: Kind, now: number): Phase {
   return now < s.closeMs ? "open" : "after";
 }
 
+export interface Turn {
+  open: boolean;
+  /** When it closes, or when the next session opens; null when there is no rule for that day. */
+  at: number | null;
+  /** Why today has no session. */
+  off: string | null;
+}
+const FAR = 15;
+export function turnAhead(kind: Kind, now: number): Turn {
+  const today = b3Date(now);
+  let off: string | null = null;
+  for (let i = 0; i <= FAR; i++) {
+    const day = sessionOn(kind, new Date(Date.parse(`${today}T00:00:00Z`) + i * DAY).toISOString().slice(0, 10));
+    if (day.status === "unknown") break;
+    if (day.status === "closed") {
+      if (!i) off = day.reason;
+      continue;
+    }
+    if (now < day.openMs) return { open: false, at: day.openMs, off };
+    if (now < day.closeMs) return { open: true, at: day.closeMs, off };
+  }
+  return { open: false, at: null, off };
+}
+
 export function calendarWarnings(now: number): string[] {
   const last = HOURS.reduce((m, h) => (h.to > m ? h.to : m), "");
   const daysLeft = Math.round((Date.parse(`${last}T00:00:00Z`) - Date.parse(`${b3Date(now)}T00:00:00Z`)) / DAY);

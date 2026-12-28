@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { b3Date, calendarWarnings, phaseAt, sessionOn } from "../src/b3/calendar.js";
+import { b3Date, calendarWarnings, phaseAt, sessionOn, turnAhead } from "../src/b3/calendar.js";
 import { rootOf } from "../src/b3/types.js";
 
 const at = (s: string) => Date.parse(`${s}-03:00`);
@@ -39,6 +39,22 @@ describe("B3 calendar", () => {
     expect(calendarWarnings(at("2027-02-24T12:00:00"))).toEqual([]);
     expect(calendarWarnings(at("2027-02-25T12:00:00"))[0]).toContain("12/03/2027");
     expect(calendarWarnings(at("2027-03-20T12:00:00"))[0]).toContain("12/03/2027");
+  });
+
+  it("says when the session closes, or when the next one opens", () => {
+    expect(turnAhead("win", at("2026-12-28T12:00:00"))).toEqual({ open: true, at: at("2026-12-28T18:25:00"), off: null });
+    expect(turnAhead("wdo", at("2026-12-28T18:27:00"))).toEqual({ open: true, at: at("2026-12-28T18:30:00"), off: null });
+    expect(turnAhead("win", at("2026-12-28T08:00:00"))).toEqual({ open: false, at: at("2026-12-28T09:00:00"), off: null });
+    expect(turnAhead("win", at("2026-12-28T18:25:00"))).toEqual({ open: false, at: at("2026-12-29T09:00:00"), off: null });
+  });
+
+  it("skips the days without a session, and says why today has none", () => {
+    expect(turnAhead("win", at("2026-12-30T20:00:00"))).toEqual({ open: false, at: at("2027-01-04T09:00:00"), off: null });
+    expect(turnAhead("win", at("2026-12-31T10:00:00"))).toEqual({ open: false, at: at("2027-01-04T09:00:00"), off: "Véspera de Ano-Novo" });
+  });
+
+  it("does not guess the next opening beyond its rules", () => {
+    expect(turnAhead("win", at("2027-03-12T20:00:00"))).toEqual({ open: false, at: null, off: null });
   });
 
   it("dates by the Brasilia day", () => {

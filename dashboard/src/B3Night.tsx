@@ -1,5 +1,4 @@
 // The markets abroad on #/b3, and the bee in training that follows the night of the S&P 500.
-import { BeeFace, beeName } from "./B3Bee";
 import type { NightTradeView, NightView } from "./B3Feed";
 import { hour, money, Num, number, Table } from "./B3Shell";
 import { HERE } from "./b3Time";
@@ -92,9 +91,28 @@ export function Abroad({ n }: { n: NightView }) {
   );
 }
 
+/** The same markets in a few lines, for the first page. */
+export function AbroadBrief({ n }: { n: NightView }) {
+  return (
+    <>
+      {n.error && <p className="b3-warning">■ {n.error}</p>}
+      {n.cause && <p className="b3-badge">{CAUSES[n.cause.from]}</p>}
+      <dl className="b3-pairs">
+        {n.markets.map((m) => (
+          <div key={m.id}>
+            <dt>{MARKETS[m.id].name}</dt>
+            <dd className={m.change === null ? undefined : tone(m.change)}>{m.change === null ? "—" : percent(m.change)}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="b3-muted">Desde {when.format(n.since).replace(",", " às")}, o último fechamento do mini dólar.</p>
+    </>
+  );
+}
+
 const points = (x: number) => number(x, 1);
 
-function status(b: NightView["bee"]): string {
+export function owlStatus(b: NightView["bee"]): string {
   const p = b.position;
   if (p) return `${p.side > 0 ? "▲ Comprada" : "▼ Vendida"} · ${contracts(p.contracts)} desde ${when.format(p.signalAt)}${p.now === null ? " · sem cotação agora" : ` · ${gain(p.now)} agora`}`;
   if (b.retired) return "■ Aposentada: a regra caiu mais do que o normal";
@@ -106,21 +124,12 @@ function outcome(t: NightTradeView): string {
   return `${t.side > 0 ? "▲" : "▼"} ${contracts(t.contracts)} · ${!r ? "aberta" : r.why === "sem dados" ? "sem dados do fim" : `${gain(r.reais)} · ${r.why}`}`;
 }
 
+export const OWL = { method: "noite-sp500", name: "Volta depois da noite forte do S&P" };
 export function Owl({ b }: { b: NightView["bee"] }) {
   const { account: a, position: p } = b;
   return (
-    <article className={`b3-bee${p ? " b3-in" : ""}`}>
-      <header>
-        <BeeFace method="noite-sp500" size={84} />
-        <div>
-          <h3>{beeName("noite-sp500")}</h3>
-          <p>
-            Mini dólar
-            <span className="b3-muted b3-sub">Volta depois da noite forte do S&P</span>
-          </p>
-        </div>
-      </header>
-      <p className="b3-badge">{status(b)}</p>
+    <>
+      <p className="b3-badge">{owlStatus(b)}</p>
       {p && (
         <p className="b3-muted">
           Entrada {points(p.entry!)} · stop {points(p.stop!)} · {plain(p.atStop)} se bater no stop
@@ -157,6 +166,6 @@ export function Owl({ b }: { b: NightView["bee"] }) {
           </ul>
         </details>
       )}
-    </article>
+    </>
   );
 }

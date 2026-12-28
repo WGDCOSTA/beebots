@@ -23,7 +23,7 @@ export function Gold({ g }: { g: GoldView }) {
     ["Risco livre hoje", plain(g.room), `de ${plain(g.limits.day)}`],
   ];
   return (
-    <section id="ouro">
+    <section>
       <h2>Ouro (XAUUSD)</h2>
       <ul className="b3-feed">
         <li>{g.gray ? `■ ${g.gray}` : "● Ao vivo, preço da OKX"}</li>
@@ -63,7 +63,45 @@ export function Gold({ g }: { g: GoldView }) {
   );
 }
 
-function status(b: GoldBeeView): string {
+/** Its price, its account and its two bees in a few lines, for the first page. */
+export function GoldBrief({ g }: { g: GoldView }) {
+  return (
+    <>
+      {g.error && <p className="b3-warning">■ {g.error}</p>}
+      <p className="b3-gold-now">
+        {g.price === null ? "—" : dollars(g.price)}
+        <span className="b3-muted b3-sub">{g.gray ? `■ ${g.gray}` : "● Ao vivo, preço da OKX"}</span>
+      </p>
+      <dl className="b3-pairs">
+        <div>
+          <dt>Hoje</dt>
+          <dd className={tone(g.today)}>{gain(g.today)}</dd>
+        </div>
+        <div>
+          <dt>Saldo</dt>
+          <dd className={tone(g.balance)}>{gain(g.balance)}</dd>
+        </div>
+        <div>
+          <dt>Risco livre hoje</dt>
+          <dd>{plain(g.room)}</dd>
+        </div>
+      </dl>
+      <ul className="b3-few">
+        {g.bees.map((b) => (
+          <li key={b.rule}>
+            <BeeFace method={b.rule} size={36} />
+            <span>
+              {beeName(b.rule)}
+              <span className="b3-muted b3-sub">{goldStatus(b)}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function goldStatus(b: GoldBeeView): string {
   const p = b.position;
   if (p) return `${p.side > 0 ? "▲ Comprada" : "▼ Vendida"} · ${size(p.ounces)} desde ${when.format(p.signalAt)}${p.now === null ? " · sem cotação agora" : ` · ${gain(p.now)} agora`}`;
   if (b.retired) return "■ Aposentada: a regra caiu mais do que o normal";
@@ -90,7 +128,7 @@ function Bee({ b }: { b: GoldBeeView }) {
           </p>
         </div>
       </header>
-      <p className="b3-badge">{status(b)}</p>
+      <p className="b3-badge">{goldStatus(b)}</p>
       {p && (
         <p className="b3-muted">
           Entrada {dollars(p.entry)} · stop {dollars(p.stop)} · {plain(p.atStop)} se bater no stop

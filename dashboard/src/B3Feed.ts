@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAlarm } from "./B3Alarm";
 import type { Asset } from "./B3Shell";
+import type { Turns } from "./b3Front";
 
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
 
@@ -27,6 +28,8 @@ export interface B3Snapshot {
   rejectsToday: number;
   trusted: boolean;
   warnings: string[];
+  /** When each one closes, or opens again. */
+  turns: Turns;
   signals: Signals;
   team: TeamView;
   news: NewsView;

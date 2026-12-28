@@ -43,3 +43,25 @@ export function Direction({ asset, o }: { asset: Asset; o: OutlookView | null })
     </article>
   );
 }
+
+/** The same, in two lines, for the first page. */
+export function DirectionBrief({ asset, o }: { asset: Asset; o: OutlookView | null }) {
+  return (
+    <div>
+      <h4>{NAME[asset]}</h4>
+      {!o && <p>○ Aparece às {hour("09:30")}, com as cotações ao vivo.</p>}
+      {o && !o.day && <p>○ Sem direção: a menos de 0,3% do fechamento anterior.</p>}
+      {o?.day && o.rest && (
+        <>
+          <p className="b3-badge">
+            {o.side === 1 ? "▲ Fecha em alta" : "▼ Fecha em baixa"}: {chance(o.day.share)} dos dias parecidos
+          </p>
+          <p className="b3-muted">
+            Daqui até o fim, continuou {o.side === 1 ? "subindo" : "caindo"} em {pct(o.rest.share)}
+            {Math.abs(o.rest.share - 0.5) <= 0.06 ? ": quase cara ou coroa." : "."}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}

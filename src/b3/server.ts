@@ -10,7 +10,7 @@ import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
 import type { B3Auth } from "./auth.js";
-import { b3Date } from "./calendar.js";
+import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
@@ -89,7 +89,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), night, stats };
+    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), night, stats };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
