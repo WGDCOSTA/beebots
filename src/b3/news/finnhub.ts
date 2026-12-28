@@ -44,9 +44,9 @@ export function parseFinnhub(body: unknown): Headline[] {
   if (!Array.isArray(body)) return [];
   return body.flatMap((x: { headline?: unknown; source?: unknown; url?: unknown; datetime?: unknown } | null) => {
     if (typeof x?.headline !== "string" || typeof x.url !== "string") return [];
-    const [title, link] = [titleOf(x.headline), URL.canParse(x.url) ? new URL(x.url) : null];
-    if (!title || link?.protocol !== "https:") return [];
     const outlet = (typeof x.source === "string" ? titleOf(x.source).slice(0, 40) : "") || "Finnhub";
+    const [title, link] = [titleOf(x.headline).replace(` - ${outlet}`, ""), URL.canParse(x.url) ? new URL(x.url) : null];
+    if (!title || link?.protocol !== "https:") return [];
     return [{ outlet, title, link: link.href, at: typeof x.datetime === "number" && x.datetime > 0 ? x.datetime * 1000 : null }];
   });
 }

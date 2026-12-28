@@ -217,6 +217,9 @@ aparece mais na tela e não entra na cópia de segurança.
 - **O que o alerta faz:** as abelhas dos mercados atingidos ficam 15 minutos sem entrar, e o celular toca (dias úteis, das 8h às 18h30). Quem está em operação
   continua com o stop. São no máximo 4 alertas por dia, e o mesmo assunto só repete depois de 1 hora e com um novo salto do preço.
 
+**A Finnhub, medida em 28/12/2026:** a chave funcionou e trouxe 100 manchetes de 3 dias, 93 da Reuters e 7 da CNBC. A mais nova já tinha 45 minutos. Como o alerta
+precisa de uma notícia publicada há menos de 20 minutos, ela serve mais para ler do que para disparar; quem avisa a tempo são os sites. É uma medida de um dia só.
+
 **Limites:** as manchetes chegam de segundos a vários minutos depois do preço. É uma proteção, e não um sinal: não adivinha o lado e não abre operação. O assunto é
 reconhecido por palavras fixas, em `src/b3/news/topics.ts`, que podem errar. Guerras que são notícia todo dia (Ucrânia, Gaza e Líbano) não contam. Cada alerta
 anota o que o preço fez nos 15 minutos seguintes, em `alertas.sqlite`, para medir depois se vale a pena.

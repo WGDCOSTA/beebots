@@ -36,7 +36,7 @@ describe("reading a feed", () => {
 describe("what is grave", () => {
   const of = (t: string) => topicOf(t)?.id ?? null;
   it.each([
-    ["EUA atacam Cuba com caças e mísseis", "guerra"], ["Rússia lança mísseis contra a Polônia", "guerra"], ["U.S. launches airstrikes on Iran", "guerra"], ["US strikes Iran nuclear sites", "guerra"], ["Israel bombardeia alvos no Irã", "guerra"],
+    ["EUA atacam Cuba com caças e mísseis", "guerra"], ["Rússia lança mísseis contra a Polônia", "guerra"], ["U.S. launches airstrikes on Iran", "guerra"], ["US strikes Iran nuclear sites", "guerra"], ["US launches long-threatened attack on Cuban military targets", "guerra"], ["Trump says US struck military targets in Cuba, destroyed weapons", "guerra"], ["Cuban state media confirms US strikes on Havana port", "guerra"], ["Israel bombardeia alvos no Irã", "guerra"],
     ["Fed anuncia corte de emergência nos juros", "emergencia"], ["Federal Reserve makes emergency rate cut", "emergencia"],
     ["Copom eleva Selic em 0,5 ponto percentual", "juros"], ["Fed mantém taxa de juros entre 3,5% e 3,75%", "juros"], ["Federal Reserve issues FOMC statement", "juros"],
     ["Trump anuncia tarifa de 50% sobre produtos brasileiros", "tarifas"], ["China impõe novas sanções aos EUA", "tarifas"], ["Trump imposes 25% tariffs on Brazil", "tarifas"],
@@ -50,7 +50,11 @@ describe("what is grave", () => {
     "Do recorde ao circuit breaker: cinco fatores que ditaram o rumo do Ibovespa em 2026", "Ataques dos EUA a Cuba: o que sabemos até agora", "Crise entre EUA e Cuba chega à bolsa brasileira: entenda o impacto sobre o Ibovespa",
     "Como os EUA usaram caças F-35 e 32 bombas de precisão no ataque a Cuba", "Fed pode cortar juros em março, diz Goldman", "Ataque de tubarão fecha praia na Austrália", "Hackers fazem ataque a banco dos EUA", "Aneel mantém tarifa de energia",
     "Flamengo ataca mercado e contrata zagueiro", "Banco Central faz leilão de rolagem de swap", "Dólar sobe ante o real", "Economistas elevam expectativa para inflação no Focus", "Trump diz que não descarta novos ataques", "Petrobras (PETR4) sobe 2%", "Por que o Fed manteve os juros?",
-    "Stocks fall after U.S. attacks Cuba", "World leaders condemn as U.S. attacks Cuba",
+    "Stocks fall after U.S. attacks Cuba",
+    // As Finnhub sent them on 28/12/2026.
+    "Most Gulf markets fall as tanker attacks, Saudi-Houthi hostilities and Iran risks weigh", "World reacts to US military strikes on Cuba", "Russia denounces US strike on Cuba as 'act of unprovoked aggression'",
+    "Oil prices steady, shaking off US strike on Cuba", "Israel military denies strikes that caused large fire near Beirut", "US Democrats, some Republicans warn against Trump attack on Cuba", "Houthis claim responsibility for attack on Saudi power station",
+    "Russia says it struck cargo vessel near Ukraine's Odesa", "Israel launches wave of strikes on eastern Lebanon, after killing Hezbollah military commander", "World leaders condemn as U.S. attacks Cuba",
     // As they came on 2026-12-28, hours after the attack: what others say of it is not another one.
     "Ibovespa cai mais de 1% com último Boletim Focus e ataque dos EUA a Cuba; 5 coisas para saber antes de investir hoje (28)", "Cuba rompe relações diplomáticas com os EUA após ataques em Havana", "Brasil condena ataques dos EUA a Cuba: “flagrante violação”", "Rússia e Irã condenam ataques dos Estados Unidos a Cuba",
     "Presidente do México manifesta “firme oposição” ao ataque dos EUA a Cuba", "Grenada 2.0: estrategista vê paralelos entre ataques a Cuba e invasão de 1983", "Preços do petróleo se estabilizam após alta repentina causada por ataque dos EUA a Cuba", "Chip-export curbs and strikes on Cuba are factors as U.S. stocks open lower", "Zelenskiy afirma que Rússia utilizou mísseis norte-coreanos contra usina de energia em Kiev",
@@ -274,6 +278,7 @@ describe("Finnhub", () => {
       { outlet: "CNBC", title: "Fed cuts rates & more", link: "https://www.cnbc.com/x", at: NOON },
       { outlet: "Finnhub", title: "Fed cuts rates & more", link: "https://www.cnbc.com/y", at: null },
     ]);
+    expect(parseFinnhub([{ ...item, headline: "Oil prices steady - Reuters", source: "Reuters" }])[0]!.title).toBe("Oil prices steady");
     expect(parseFinnhub({ error: "x" })).toEqual([]);
   });
   it("the key stays in a file of its own, and leaves with it", () => {

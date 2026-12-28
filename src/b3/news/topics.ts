@@ -10,7 +10,7 @@ export interface Topic {
 
 const HERE = ["WIN", "WDO"] as const;
 const ALL = ["WIN", "WDO", "XAU"] as const;
-const PLACE = /\b(eua|us|ira|iran|israel|russia|ucrania|ukraine|china|taiwan|coreia|korea|cuba|venezuela|otan|nato|libano|siria|iemen|polonia|poland|india|paquistao|pakistan|arabia|brasil|colombia|mexico|groenlandia)\b/;
+const PLACE = /\b(eua|us|ira|iran|iranian|israel|russia|ucrania|ukraine|china|taiwan|coreia|korea|cuba|cuban|venezuela|otan|nato|libano|siria|iemen|polonia|poland|india|paquistao|pakistan|arabia|brasil|colombia|mexico|groenlandia)\b/;
 const CENTRAL = /\b(fed|fomc|federal reserve|copom|banco central|bc)\b/;
 
 /** Every pattern of `all` must be there, and `not` must not. The first topic that fits is the one. */
@@ -18,9 +18,9 @@ const TOPICS: ReadonlyArray<Topic & { all: RegExp[]; not?: RegExp }> = [
   { id: "parada", name: "Bolsa parada", markets: HERE, all: [/circuit breaker|\b(b3|bolsa|ibovespa)\b.*\b(suspende|interrompe|paralisa)\w*.*\b(negocia|preg)|\btrading halt/] },
   { id: "emergencia", name: "Juros fora de hora", markets: ALL, all: [/extraordinari|emergenc|emergency/, /\b(juros?|selic|rates?)\b/, CENTRAL] },
   { id: "juros", name: "Decisão de juros", markets: ALL, all: [/issues fomc statement|\b(eleva|aumenta|corta|reduz|mantem|sobe|hikes?|cuts?|raises?|holds?)\b.*\b(juros?|selic|rates?)\b/, CENTRAL] },
-  { id: "guerra", name: "Guerra ou ataque militar", markets: ALL, all: [/\b(atacam?|atacaram|atacou|bombarde(ia|iam|ou|aram)|invad(e|em|iu|iram)|(lanca|dispara)(m|ram)? (misseis|ataques?)|(launch(es)?|fires?) (air)?(strikes?|missiles?|attacks?)|attacks|(eua|us|israel|iran|russia|china) strikes|invades?|declaram? guerra|declares? war)\b/, PLACE],
+  { id: "guerra", name: "Guerra ou ataque militar", markets: ALL, all: [/\b(atacam?|atacaram|atacou|bombarde(ia|iam|ou|aram)|invad(e|em|iu|iram)|(lanca|dispara)(m|ram)? (misseis|ataques?)|(launch(es|ed)?|fires?|fired) ([\w-]+ ){0,3}(air)?(strikes?|missiles?|attacks?)|attacks|(eua|us|israel|iran|russia|china) (strikes|struck)|invades?|declaram? guerra|declares? war)\b/, PLACE],
     // What others say of it afterwards, and the wars that are news every day.
-    not: /\b(apos|depois|after|condemn\w*|condena\w*|repudia\w*|ucrania|ukraine|kiev|kyiv|gaza|hamas|libano|hezbollah)\b/ },
+    not: /\b(apos|depois|after|condemn\w*|denounc\w*|reacts?|denies|markets?|stocks?|shares|prices?|houthis?|lebanon|condena\w*|repudia\w*|ucrania|ukraine|kiev|kyiv|gaza|hamas|libano|hezbollah)\b/ },
   { id: "tarifas", name: "Tarifas ou sanções", markets: ALL, all: [/\b(tarifas?|tarifaco|sanc(ao|oes)|tariffs?|sanctions?|embargo)\b/, /\b(anunciam?|impoem?|impos|aplicam?|elevam?|assina|imposes?|announces?|raises?)\b/, /\b(trump|eua|china|uniao europeia|brasil\w*|brazil|russia)\b/] },
   { id: "governo", name: "Troca no comando da economia", markets: HERE, all: [/\b(ministro da fazenda|ministra da fazenda|presidente do (banco central|bc))\b/, /\b(demissao|demitid[oa]|demite|renuncia|exonerad[oa]|deixa o cargo|sai do governo|afastad[oa])\b/] },
   { id: "politica", name: "Crise política", markets: HERE, all: [/\b(impeachment|renuncia|morre|afastad[oa]|atentado|internad[oa]|resigns|assassinat\w+)\b/, /\b(presidente (da republica|do brasil|dos eua|lula|trump)|lula|trump|planalto)\b/] },
