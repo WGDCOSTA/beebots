@@ -11,6 +11,8 @@ export function unlockAudio(): boolean {
   }
 }
 
+export const audioReady = () => ctx?.state === "running";
+
 function tone(freq: number, start: number, dur: number, type: OscillatorType, gain: number) {
   if (!ctx) return;
   const o = ctx.createOscillator();

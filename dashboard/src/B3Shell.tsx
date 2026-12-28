@@ -1,5 +1,6 @@
 // What the tabs of #/b3 share: the owner's sign-in, the header, the tables and how they ask the engine.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { SoundButton } from "./B3Alarm";
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -64,11 +65,14 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "estatisticas"
         </a>
       </nav>
       {children}
-      {onLeft && (
-        <button type="button" onClick={() => void logout()}>
-          Sair
-        </button>
-      )}
+      <div className="b3-buttons">
+        <SoundButton />
+        {onLeft && (
+          <button type="button" onClick={() => void logout()}>
+            Sair
+          </button>
+        )}
+      </div>
     </header>
   );
 }

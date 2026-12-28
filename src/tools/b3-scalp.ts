@@ -2,6 +2,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { makeCopy } from "../b3/backup.js";
 import { loadB3Config } from "../b3/config.js";
 import { DiaryStore } from "../b3/scalp/diary-store.js";
 import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
@@ -40,7 +41,7 @@ function table(r: ScalpReport): void {
 }
 
 async function main(): Promise<number> {
-  const { dir } = loadB3Config(process.env);
+  const { dir, copies } = loadB3Config(process.env);
   const [command, method, typedAsset] = process.argv.slice(2);
   const store = new ScalpStore(join(dir, "scalp.sqlite"));
   const now = new Date().toISOString();
@@ -78,6 +79,13 @@ async function main(): Promise<number> {
           for (const line of diarySummary(diaryReport(diary, store.report("negocios")), waiting)) log(line);
         } finally {
           diary.close();
+        }
+        try {
+          makeCopy({ dir, dest: copies.dest, now: Date.now() });
+          log(`Cópia de segurança pronta em ${copies.dest}.`);
+        } catch (err) {
+          log(`A cópia de segurança falhou: ${err instanceof Error ? err.message : String(err)}`);
+          return 1;
         }
         return refused ? 1 : 0;
       }

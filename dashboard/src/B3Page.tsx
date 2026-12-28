@@ -1,6 +1,7 @@
 // The pages of #/b3, and #/b3/dados: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
 import { useEffect, useState } from "react";
+import { B3Care } from "./B3Care";
 import { B3Daily } from "./B3Daily";
 import { useFeed, type AssetState, type AssetView } from "./B3Feed";
 import { B3Home } from "./B3Home";
@@ -144,6 +145,7 @@ function LiveData() {
           </tbody>
         </table>
       )}
+      {view === "data" && <B3Care />}
       <footer className="b3-muted">Somente consulta. Este programa não envia ordens.</footer>
     </main>
   );

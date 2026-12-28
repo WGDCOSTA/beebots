@@ -1,16 +1,21 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
 // It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent and an agent of the night read public prices abroad. It cannot trade: there is no order code here or in the reader.
+import { execFile } from "node:child_process";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { Alerts } from "../alerts.js";
 import { log } from "../log.js";
 import { redactString } from "../redact.js";
 import { readAuth } from "./auth.js";
+import { Copier } from "./backup.js";
 import { phaseAt } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { GoldAgent } from "./gold/agent.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
 import { NightAgent } from "./night/agent.js";
+import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
@@ -27,6 +32,9 @@ import { WarningWatch } from "./watch.js";
 
 const CHECK_MS = 5000;
 const DAY_MS = 86_400_000;
+const COPY_CHECK_MS = 60_000;
+const COPY_TIMEOUT_MS = 10 * 60_000;
+const CLI = fileURLToPath(new URL(`../tools/b3${import.meta.url.endsWith(".ts") ? ".ts" : ".js"}`, import.meta.url));
 
 const errorText = (err: unknown) => redactString(err instanceof Error ? err.message : String(err));
 
@@ -42,6 +50,19 @@ function main(): void {
   const market = new B3Market(store);
   const alerts = new Alerts(cfg.alertWebhookUrl);
   const watch = new WarningWatch();
+  const phone = new Phone({ dir: cfg.dir, fetch });
+  const tell = (text: string) => {
+    alerts.send(`B3: ${text}`);
+    void phone.send({ title: "Beebots B3: atenção", message: text });
+  };
+  const copier = new Copier({ ...cfg.copies, tell: (text) => tell(redactString(text)), run: async () => {
+    try {
+      await promisify(execFile)(process.execPath, [...process.execArgv, CLI, "copia"], { timeout: COPY_TIMEOUT_MS, windowsHide: true });
+    } catch (err) {
+      const said = String((err as { stderr?: string }).stderr ?? "").trim().split("\n").at(-1);
+      throw new Error(said || "a cópia não terminou");
+    }
+  } });
   store.prune(Date.now());
 
   const file = join(cfg.dir, "sinais.sqlite");
@@ -67,8 +88,11 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir) });
-  server.on("listening", () => log.info("b3 engine listening", { port: cfg.port }));
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, night, pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier });
+  server.on("listening", () => {
+    log.info("b3 engine listening", { port: cfg.port });
+    void copier.tick();
+  });
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();
     fail(err.code === "EADDRINUSE" ? `A porta ${cfg.port} já está em uso. O Beebots B3 já está aberto?` : errorText(err));
@@ -77,8 +101,9 @@ function main(): void {
   const check = setInterval(() => {
     const now = Date.now();
     const open = ASSETS.some((a) => phaseAt(a.kind, now) === "open");
-    for (const w of watch.check(market.snapshot().warnings, open)) alerts.send(`B3: ${w}`);
+    for (const w of watch.check(market.snapshot().warnings, open)) tell(w);
   }, CHECK_MS);
+  const copies = setInterval(() => void copier.tick(), COPY_CHECK_MS);
   const prune = setInterval(() => store.prune(Date.now()), DAY_MS);
 
   let stopping = false;
@@ -87,6 +112,7 @@ function main(): void {
     stopping = true;
     clearInterval(check);
     clearInterval(prune);
+    clearInterval(copies);
     server.close(() => {
       store.close();
       live.stop();

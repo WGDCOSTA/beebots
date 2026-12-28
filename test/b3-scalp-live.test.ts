@@ -16,6 +16,8 @@ import { reasonOf } from "../src/b3/scalp/reasons.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { simulate } from "../src/b3/scalp/sim.js";
 import { pack } from "../src/b3/scalp/trades.js";
+import { SignalNotices } from "../src/b3/phone.js";
+import type { TeamView } from "../src/b3/scalp/team.js";
 import { B3Store } from "../src/b3/store.js";
 import type { Bar } from "../src/b3/types.js";
 import { BEFORE, minutes, ticks } from "./b3-scalp-walk.js";
@@ -152,6 +154,19 @@ describe("live signals", () => {
     expect(signal!.stopPoints).toBe(-lost);
     if (signal!.target !== null) expect(signal!.targetPoints).toBe(Math.abs(signal!.target - signal!.entry!));
     for (const x of [signal!.entry!, signal!.stop, signal!.target ?? 0]) expect(x % 5).toBe(0);
+  });
+
+  it("tells the phone once, on the second the rule decides", async () => {
+    const { date, w } = pick((x) => !s0(x.method).watch);
+    const s = new Scene(date);
+    await s.signals.ready();
+    const sent: string[] = [];
+    const notices = new SignalNotices((n) => void sent.push(n.title));
+    for (const t of [w.at - 30_000, w.at + 1500, w.at + 2500]) {
+      s.at(t);
+      notices.tick(s.signals.view(), { bees: [] } as unknown as TeamView);
+    }
+    expect(sent.filter((x) => x.includes(s.rule(w.method).name))).toEqual([expect.stringMatching(w.side > 0 ? /^▲ COMPRA · WIN/ : /^▼ VENDA · WIN/)]);
   });
 
   it("invites for a minute, while the price is near", async () => {

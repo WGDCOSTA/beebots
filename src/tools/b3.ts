@@ -1,8 +1,9 @@
-// B3 command line: the page's password, the comparison with Profit and the data report.
+// B3 command line: the page's password, the comparison with Profit, the data report and the safety copies.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { writeAuth } from "../b3/auth.js";
+import { makeCopy, restoreCopy } from "../b3/backup.js";
 import { b3Date } from "../b3/calendar.js";
 import { compareBars, onlySession, parseProfitCsv } from "../b3/compare.js";
 import { loadB3Config } from "../b3/config.js";
@@ -13,7 +14,9 @@ import { assetOf, B3_TZ, rootOf } from "../b3/types.js";
 const HELP = `Uso:
   pnpm b3:cli senha                                      cria ou troca a senha da tela
   pnpm b3:cli comparar --arquivo x.csv --ativo WING27    compara com um arquivo de 1 minuto exportado do Profit
-  pnpm b3:cli relatorio                                  histórico, atraso, contratos e dados recusados`;
+  pnpm b3:cli relatorio                                  histórico, atraso, contratos e dados recusados
+  pnpm b3:cli copia                                      faz agora a cópia de segurança
+  pnpm b3:cli restaurar [--dia 2026-12-28]               traz de volta a última cópia, ou a do dia pedido`;
 const PASS_PCT = 99;
 
 /** Reads a line from the terminal without showing it. */
@@ -89,7 +92,7 @@ function compare(dir: string, file: string, symbol: string): boolean {
 
 async function main(): Promise<number> {
   const cfg = loadB3Config(process.env);
-  const { positionals, values } = parseArgs({ allowPositionals: true, options: { arquivo: { type: "string" }, ativo: { type: "string" } } });
+  const { positionals, values } = parseArgs({ allowPositionals: true, options: { arquivo: { type: "string" }, ativo: { type: "string" }, dia: { type: "string" } } });
   switch (positionals[0]) {
     case "senha":
       await setPassword(cfg.dir);
@@ -101,6 +104,17 @@ async function main(): Promise<number> {
       const store = openStore(cfg.dir);
       console.log(coverageReport(store));
       store.close();
+      return 0;
+    }
+    case "copia":
+      makeCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now() });
+      console.log(`Cópia pronta em ${cfg.copies.dest}.`);
+      return 0;
+    case "restaurar": {
+      if (await fetch(`http://${cfg.bind}:${cfg.port}/b3/health`).then(() => true, () => false)) throw new Error("O Beebots B3 está aberto. Feche a janela do motor e tente de novo.");
+      const { date, aside } = restoreCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now(), ...(values.dia ? { date: values.dia } : {}) });
+      console.log(`Cópia de ${brDate(date)} de volta. O que havia antes ficou em ${aside}.`);
+      if (!existsSync(join(cfg.dir, "auth.json"))) console.log("Falta criar a senha da tela: pnpm b3:cli senha");
       return 0;
     }
     default:

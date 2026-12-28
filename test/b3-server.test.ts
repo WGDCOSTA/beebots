@@ -19,6 +19,8 @@ import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { Agenda } from "../src/b3/scalp/news.js";
 import { Team } from "../src/b3/scalp/team.js";
+import { Copier } from "../src/b3/backup.js";
+import { Phone } from "../src/b3/phone.js";
 import { Brokers } from "../src/b3/stats/brokers.js";
 import { Pressure } from "../src/b3/stats/pressure.js";
 import { Readings } from "../src/b3/stats/readings.js";
@@ -44,6 +46,8 @@ describe("B3 server", () => {
   let auth: B3Auth;
   let port: number;
   let now: number;
+  let posted: Array<Record<string, unknown>>;
+  let copies: number;
 
   // node:http sends the path and Host exactly as given; fetch would normalise them.
   const call = (method: string, path: string, headers: http.OutgoingHttpHeaders = {}, body?: string): Promise<Reply> =>
@@ -73,10 +77,16 @@ describe("B3 server", () => {
     store = new B3Store(":memory:");
     now = NOON;
     const clock = () => now;
+    [posted, copies] = [[], 0];
+    const phone = new Phone({ dir, now: clock, fetch: (async (_url: string, init: RequestInit) => {
+      posted.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return new Response("");
+    }) as typeof fetch });
+    const copier = new Copier({ dest: join(dir, "copias"), apart: false, now: clock, tell: () => {}, run: async () => void copies++ });
     const market = new B3Market(store, clock);
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -104,6 +114,22 @@ describe("B3 server", () => {
     expect(r.status).toBe(200);
     expect(JSON.parse(r.body)).toMatchObject({ trusted: true });
     expect(JSON.parse(r.body).assets).toHaveLength(7);
+  });
+
+  it("turns the phone on, tests it and copies, for the owner only", async () => {
+    for (const [m, p] of [["GET", "/b3/avisos"], ["POST", "/b3/avisos/celular"], ["POST", "/b3/avisos/teste"], ["POST", "/b3/avisos/copia"]] as const) expect((await call(m, p, {}, "{}")).status).toBe(401);
+    const s = await session();
+    expect(JSON.parse((await call("GET", "/b3/avisos", s)).body)).toMatchObject({ phone: { topic: null }, copies: { last: null, apart: false } });
+    expect((await call("POST", "/b3/avisos/celular", s, '{"on":"sim"}')).status).toBe(400);
+    const on = JSON.parse((await call("POST", "/b3/avisos/celular", s, '{"on":true}')).body);
+    expect(on.phone.topic).toMatch(/^beebots-/);
+    const tested = JSON.parse((await call("POST", "/b3/avisos/teste", s)).body);
+    expect(tested.phone.last).toEqual({ at: now, error: null });
+    expect(posted).toMatchObject([{ topic: on.phone.topic }]);
+    expect((await call("POST", "/b3/avisos/copia", s)).status).toBe(200);
+    expect(copies).toBe(1);
+    expect((await call("POST", "/b3/avisos/teste", { ...s, origin: "http://outro.site" })).status).toBe(403);
+    expect(JSON.parse((await call("POST", "/b3/avisos/celular", s, '{"on":false}')).body).phone.topic).toBeNull();
   });
 
   it("sets a strict cookie", async () => {

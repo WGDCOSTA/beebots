@@ -1,3 +1,7 @@
+
+
+
+
 # Beebots B3, fase 1: dados ao vivo
 
 Para usar a ProfitDLL em vez do MetaTrader 5, leia também [B3_PROFITDLL.md](B3_PROFITDLL.md). O teste de estratégias com dados diários está em [B3_DIARIO.md](B3_DIARIO.md), e o de operações curtas em [B3_SCALPER.md](B3_SCALPER.md).
@@ -37,6 +41,36 @@ Ele avisa se faltar algum programa, pede uma senha para a tela (**use uma difere
 1. Abra o MT5 e confira o login.
 2. Abra o atalho **Beebots B3**. Surgem duas janelas minimizadas (motor e leitor) e a tela no navegador. As cotações ficam na aba **Dados**.
 3. Para desligar, feche as duas janelas.
+
+### Avisos no celular
+Na aba **Dados**, em **Avisos no celular**, clique em **Ligar avisos** e siga os três passos: instalar o aplicativo grátis
+**ntfy**, digitar o canal que aparece na tela e enviar um teste. Chegam:
+
+- cada sinal novo das regras candidatas, com entrada, stop e alvo em pontos e reais, e se a abelha entrou. As regras em treino não avisam;
+- os problemas durante o pregão, como o leitor parado, e a cópia de segurança que falhou.
+
+O computador precisa estar ligado, com o Beebots B3 aberto: é ele que envia. **Um sinal só vale por 1 minuto**, e o aviso diz até que hora. Se o celular
+receber atrasado, não entre. No Android, ligue a entrega instantânea do canal; sem ela, o aviso pode demorar muitos minutos.
+O texto passa pelo serviço público ntfy.sh, sem nada da sua conta. O canal funciona como senha: não o divulgue.
+
+### Som no computador
+O botão **Som**, no alto da tela, toca a cada sinal novo em Início, Estatísticas, Scalper e Dados. A escolha fica guardada. Depois de reabrir a tela, o
+navegador só libera o som quando você clica em qualquer lugar.
+
+### Cópia de segurança
+É feita sozinha depois de cada pregão (ou quando você abrir o programa de novo) e também no fim do `pnpm b3:scalp diario`. Guarda o diário, as leituras, os testes e os arquivos
+de negócios da B3, que saem do ar em cerca de um mês. Ficam os últimos 7 dias e o último de cada mês. A senha da tela e o canal do celular não são copiados.
+Os arquivos dos anos antigos também não: baixe de novo com `pnpm b3:scalp antigos`.
+
+**Sem mudar nada, a cópia fica no mesmo disco** (`data\b3-copias`) e se perde se ele quebrar. Para usar um pen drive, um HD externo ou uma pasta
+sincronizada com a nuvem, rode uma vez no PowerShell, com o seu caminho, e abra o Beebots de novo:
+
+```
+setx B3_COPIA_DIR "D:\beebots-copias"
+```
+
+Para trazer uma cópia de volta, feche o motor e o leitor e rode `pnpm b3:cli restaurar`, ou `pnpm b3:cli restaurar --dia 2026-12-28`. O que havia antes não é apagado: fica
+em uma pasta `antes-de-restaurar-…`, dentro de `data\b3`. Em um computador novo, instale o Beebots, defina o mesmo `B3_COPIA_DIR` e rode esse comando.
 
 Se algo parar, abra o atalho de novo: ele só religa o que não estiver funcionando.
 

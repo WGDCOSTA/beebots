@@ -29,8 +29,10 @@ import type { Pressure } from "./stats/pressure.js";
 import type { Readings } from "./stats/readings.js";
 import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
+import type { Copier } from "./backup.js";
 import type { Ingest } from "./ingest.js";
 import type { B3Market } from "./market.js";
+import { SignalNotices, type Phone } from "./phone.js";
 
 const MAX_BODY = 2 * 1024 * 1024;
 const SESSION_MS = 12 * 3_600_000;
@@ -54,11 +56,12 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; night: NightAgent; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
   const streams = new Map<ServerResponse, string>();
+  const notices = new SignalNotices((n) => void d.phone.send(n));
 
   const sessionId = (req: IncomingMessage) => new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? "")?.[1] ?? "";
   const alive = (id: string) => {
@@ -83,7 +86,15 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   /** The bees act on what the signals have just found. */
   const act = () => {
     const news = d.signals.tick();
-    return [d.team.tick(), d.night.tick(), news].some(Boolean);
+    const changed = [d.team.tick(), d.night.tick(), news].some(Boolean);
+    if (changed) {
+      try {
+        notices.tick(d.signals.view(), d.team.view());
+      } catch (err) {
+        log.error("b3 notice failed", { err: safeError(err) });
+      }
+    }
+    return changed;
   };
 
   /** What the book and the tape say each second is kept, to count later how often the price follows. */
@@ -132,6 +143,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/logout":
       case "GET /b3/snapshot":
       case "GET /b3/events":
+      case "GET /b3/avisos":
+      case "POST /b3/avisos/celular":
+      case "POST /b3/avisos/teste":
+      case "POST /b3/avisos/copia":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -141,6 +156,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
+    if (path.startsWith("/b3/avisos")) return care(path, req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -151,6 +167,18 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  /** The notices on the phone and the safety copy. */
+  async function care(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (path.endsWith("/celular")) {
+      const on = ((await readJson(req, 1024).catch(() => null)) as { on?: unknown } | null)?.on;
+      if (typeof on !== "boolean") return send(res, 400, { error: "invalid body" });
+      d.phone.turn(on);
+    }
+    if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
+    if (path.endsWith("/copia")) await d.copier.copy();
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view() });
   }
 
   /** Null when no item was asked for. A malformed name is one that no lab has. */

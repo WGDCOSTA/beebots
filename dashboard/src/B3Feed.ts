@@ -1,6 +1,7 @@
 // What the engine knows, once a second, for the pages of #/b3 that show the present. Nothing old is handed over: without
 // news for five seconds `live` is null.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useAlarm } from "./B3Alarm";
 import type { Asset } from "./B3Shell";
 
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
@@ -284,5 +285,7 @@ export function useFeed() {
     };
   }, [view, ask, show]);
 
-  return { view, live: snap && !offline ? snap : null, offline, ask };
+  const live = snap && !offline ? snap : null;
+  useAlarm(live?.signals);
+  return { view, live, offline, ask };
 }

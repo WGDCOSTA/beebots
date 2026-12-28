@@ -1,9 +1,8 @@
 // The live signals, on top of #/b3/scalper. A direction is shown only with a live quote, and an invitation only while the
 // signal is fresh. It is a simulation: the page has no way to send an order.
-import { useEffect, useRef, useState } from "react";
+import { SoundButton } from "./B3Alarm";
 import { useFeed, type RuleView, type Signals, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
-import { playOrder, unlockAudio } from "./sound";
 
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const price = (a: Asset, x: number) => number(x, a === "WIN" ? 0 : 1);
@@ -23,26 +22,14 @@ interface Past {
 
 export function B3Live() {
   const { live, offline } = useFeed();
-  const [sound, setSound] = useState(false);
   const [past] = useAnswer<Past | { empty: true }>("/b3/scalp/diario");
-  const invited = live?.signals.rules.filter((r) => !r.watch && r.signal?.invite).map((r) => `${r.method} ${r.signal!.signalAt}`).join() ?? "";
-  const heard = useRef<string[] | null>(null);
-  useEffect(() => {
-    if (!live) return;
-    const now = invited.split(",").filter(Boolean);
-    // What was already there when the page opened is not news.
-    if (sound && heard.current && now.some((k) => !heard.current!.includes(k))) playOrder("open");
-    heard.current = [...(heard.current ?? []), ...now];
-  }, [invited, sound, live]);
 
   const records = past.kind === "ok" && "rules" in past.data ? past.data.rules : [];
   return (
     <section>
       <div className="b3-live-head">
         <h2>Sinais ao vivo</h2>
-        <button type="button" aria-pressed={sound} onClick={() => setSound(!sound && unlockAudio())}>
-          Som: {sound ? "ligado" : "desligado"}
-        </button>
+        <SoundButton />
       </div>
       {offline && (
         <p className="b3-warning" role="alert">

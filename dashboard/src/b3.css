@@ -1007,3 +1007,32 @@ body:has(.b3),
     max-height: 360px;
   }
 }
+
+.b3-care {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+.b3-care article {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+.b3-care h2 {
+  margin-top: 0;
+}
+.b3-care li {
+  margin-bottom: 8px;
+}
+.b3-care code {
+  overflow-wrap: anywhere;
+}
+.b3-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.b3-head .b3-buttons {
+  margin-left: auto;
+}
