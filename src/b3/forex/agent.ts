@@ -20,7 +20,8 @@ const AGAIN_MS = 3 * 3_600_000;
 const SETTLE_MS = 4_000;
 const RETRY_MS = 20_000;
 const QUOTES_MS = 60_000;
-const STALE_MS = 5 * 60_000;
+/** Longer than the wait between two rounds. */
+const STALE_MS = 7 * 60_000;
 const QUOTE_STALE_MS = 2 * 60_000;
 /** A holiday next to a weekend. */
 const RATE_STALE_MS = 5 * 86_400_000;

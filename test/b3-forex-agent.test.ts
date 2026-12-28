@@ -136,6 +136,12 @@ describe("the forex agent", () => {
     expect(Object.keys(p.stretch)).toEqual(["elastico-20h", "elastico-4h"]);
     expect(agent.view().rates.USD).toBe(5);
   });
+  it("keeps the price until the next round", () => {
+    now += 5 * 60_000 + 10_000;
+    expect(agent.view().pairs[0]!.price).toBe(1.1);
+    now += 5 * 60_000;
+    expect(agent.view().pairs[0]!.price).toBeNull();
+  });
   it("tells when it can go in next", () => {
     expect(agent.view().window).toEqual({ on: true, at: OPEN + 480 * 60_000 });
     now = at(700);
