@@ -145,6 +145,15 @@ export function phaseOf(m: Market, now: number, last: number | null): PhaseView 
   return { state: "fechada", until: later() };
 }
 
+/** From the opening to the close of the session under way, or of the next one. `idle`: today's is not happening. */
+export function sessionNear(m: Market, now: number, idle: boolean): [number, number] | null {
+  for (let i = idle ? 1 : 0; i <= 14; i++) {
+    const day = hoursOf(m, now + i * DAY);
+    if (day.length && day.at(-1)![1] > now) return [day[0]![0], day.at(-1)![1]];
+  }
+  return null;
+}
+
 // ---- How much it moved
 
 export interface Changes {
@@ -205,7 +214,7 @@ function priceOf(a: Answer): Price | null {
   return { price, at: seconds * 1000, high: good(high) ? high : null, low: good(low) ? low : null, ...changes, day, line: [...bars.filter((b) => b.date < date).map((b) => b.c).slice(-(LINE - 1)), price] };
 }
 
-export type MarketView = Pick<Market, "id" | "name" | "country" | "code" | "region" | "digits"> & { [K in keyof Omit<Price, "line">]: Price[K] | null } & { line: number[]; hours: Hours; phase: PhaseView | null };
+export type MarketView = Pick<Market, "id" | "name" | "country" | "code" | "region" | "digits"> & { [K in keyof Omit<Price, "line">]: Price[K] | null } & { line: number[]; hours: Hours; phase: PhaseView | null; session: [number, number] | null };
 export interface WorldView {
   now: number;
   /** Midnight of today in Brasília: where the bar of hours starts. */
@@ -258,7 +267,8 @@ export class World {
       now, day: start,
       markets: MARKETS.map((m) => {
         const p = this.prices.get(m.id);
-        return { id: m.id, name: m.name, country: m.country, code: m.code, region: m.region, digits: m.digits, ...(p ?? NOTHING), hours: hoursToday(m, start), phase: m.hours.length ? phaseOf(m, now, p?.at ?? null) : null };
+        const phase = m.hours.length ? phaseOf(m, now, p?.at ?? null) : null;
+        return { id: m.id, name: m.name, country: m.country, code: m.code, region: m.region, digits: m.digits, ...(p ?? NOTHING), hours: hoursToday(m, start), phase, session: phase && sessionNear(m, now, phase.state === "parada") };
       }),
     };
   }

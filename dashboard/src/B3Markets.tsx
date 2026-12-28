@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { Choice, Head, Login, number, useAnswer } from "./B3Shell";
 import { Waiting } from "./B3Tape";
+import { WorldMap } from "./B3WorldMap";
 
 type Region = "americas" | "europa" | "asia" | "oriente" | "outros";
-type State = "aberta" | "almoco" | "fechada" | "parada";
-interface Market {
+export type State = "aberta" | "almoco" | "fechada" | "parada";
+export interface Market {
   id: string;
   name: string;
   country: string;
@@ -25,8 +26,10 @@ interface Market {
   line: number[];
   hours: Array<[number, number]>;
   phase: { state: State; until: number | null } | null;
+  /** The one under way, or the next. */
+  session: [number, number] | null;
 }
-interface World {
+export interface World {
   now: number;
   day: number;
   markets: Market[];
@@ -35,15 +38,15 @@ type Shown = "todos" | "abertas" | Region;
 type Order = "regiao" | "day" | "week" | "month";
 
 const REGIONS: Array<[Region, string]> = [["americas", "Américas"], ["europa", "Europa"], ["asia", "Ásia e Oceania"], ["oriente", "Oriente Médio e África"], ["outros", "Dólar, petróleo, metais e medo"]];
-const STATES: Record<State, string> = { aberta: "● Aberta", almoco: "◐ Almoço", fechada: "○ Fechada", parada: "■ Sem negócios" };
+export const STATES: Record<State, string> = { aberta: "● Aberta", almoco: "◐ Almoço", fechada: "○ Fechada", parada: "■ Sem negócios" };
 const EVERY_MS = 60_000;
 const DAY_MS = 86_400_000;
 const zone = { timeZone: "America/Sao_Paulo" } as const;
-const clock = new Intl.DateTimeFormat("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" });
+export const clock = new Intl.DateTimeFormat("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" });
 const dayOf = new Intl.DateTimeFormat("pt-BR", { ...zone, day: "2-digit", month: "2-digit" });
 const weekday = new Intl.DateTimeFormat("pt-BR", { ...zone, weekday: "long" });
-const tone = (x: number | null) => (x === null || Math.abs(x) < 0.00005 ? undefined : x > 0 ? "b3-good" : "b3-bad");
-const move = (x: number | null) => (x === null ? "—" : `${Math.abs(x) < 0.00005 ? "=" : x > 0 ? "▲" : "▼"} ${number(Math.abs(100 * x), 2)}%`);
+export const tone = (x: number | null) => (x === null || Math.abs(x) < 0.00005 ? undefined : x > 0 ? "b3-good" : "b3-bad");
+export const move = (x: number | null) => (x === null ? "—" : `${Math.abs(x) < 0.00005 ? "=" : x > 0 ? "▲" : "▼"} ${number(Math.abs(100 * x), 2)}%`);
 
 export function B3Markets() {
   const [answer, again] = useAnswer<World>("/b3/mercados");
@@ -72,13 +75,13 @@ export function B3Markets() {
         </p>
       )}
       <h2>Mercados do mundo</h2>
-      {kept ? <Body w={kept} /> : answer.kind === "loading" && <Waiting>Buscando os preços</Waiting>}
+      {kept ? <Body w={kept} again={again} /> : answer.kind === "loading" && <Waiting>Buscando os preços</Waiting>}
       <footer className="b3-muted">Preços públicos do Yahoo, com até 20 minutos de atraso. Só para consulta: nenhuma abelha opera por eles.</footer>
     </main>
   );
 }
 
-function Body({ w }: { w: World }) {
+function Body({ w, again }: { w: World; again: () => void }) {
   const [shown, setShown] = useState<Shown>("todos");
   const [order, setOrder] = useState<Order>("regiao");
   const exchanges = w.markets.filter((m) => m.phase);
@@ -107,6 +110,7 @@ function Body({ w }: { w: World }) {
         Na última sessão de cada uma, {count((x) => x > 0)} subiram e {count((x) => x < 0)} caíram.
         {next[0] && ` Próxima a abrir: ${next.filter((m) => m.phase!.until === next[0]!.phase!.until).slice(0, 3).map((m) => m.name).join(", ")}, ${whenOf(next[0].phase!.until!, w.now)}.`}
       </p>
+      <WorldMap w={w} onChange={again} />
       <div className="b3-choices">
         <Choice label="Quais mercados" options={[["todos", "Todos"], ["abertas", "Abertas agora"], ...REGIONS.map(([id, name]): [Shown, string] => [id, id === "outros" ? "Dólar e matérias-primas" : name])]} value={shown} onChange={setShown} />
         <Choice label="Ordem" options={[["regiao", "Por região"], ["day", "Alta no dia"], ["week", "Na semana"], ["month", "No mês"]]} value={order} onChange={setOrder} />
@@ -135,7 +139,7 @@ function Body({ w }: { w: World }) {
   );
 }
 
-function whenOf(ts: number, now: number): string {
+export function whenOf(ts: number, now: number): string {
   const time = clock.format(ts);
   const day = dayOf.format(ts);
   return day === dayOf.format(now) ? `às ${time}` : `${day === dayOf.format(now + DAY_MS) ? "amanhã" : weekday.format(ts)} às ${time}`;

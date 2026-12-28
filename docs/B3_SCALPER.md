@@ -251,6 +251,10 @@ ano, a posição entre a mínima e a máxima de 12 meses e o horário de cada bo
 aberta, e nenhuma abelha os usa. Os horários são os normais: em feriado, a bolsa aparece como “Sem negócios” cerca de uma hora depois da abertura. Para seis
 índices (Polônia, Tailândia, Vietnã, Filipinas, Arábia Saudita e Egito) a fonte só traz a variação do dia. Argentina, Chile e Colômbia ficaram de fora por falta de dados.
 
+No alto ficam o **mapa** e os **relógios**. O mapa mostra as 41 praças, quais estão abertas e onde é noite agora. Cada relógio tem a hora de lá, o cronômetro até abrir, fechar
+ou parar para o almoço, e um anel com a parte do pregão que já passou. O mostrador é claro onde é dia e escuro onde é noite. Quando um cronômetro zera, a página busca a situação de novo.
+O contorno dos continentes é do Natural Earth, de domínio público, e vem junto com o programa.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

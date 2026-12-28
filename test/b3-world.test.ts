@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
-import { changesOf, hoursOf, MARKETS, phaseOf, World } from "../src/b3/world/markets.js";
+import { FEATURED, leftOf, nightOf, nightPath, PLACES, turnOf } from "../dashboard/src/b3Places.js";
+import { changesOf, hoursOf, MARKETS, phaseOf, sessionNear, World } from "../src/b3/world/markets.js";
 
 const at = (iso: string) => Date.parse(iso);
 const market = (id: string) => MARKETS.find((m) => m.id === id)!;
@@ -68,7 +69,7 @@ describe("the prices of the world", () => {
     const v = await w.view();
     expect(s.asked).toHaveLength(MARKETS.length);
     expect(v.markets).toHaveLength(MARKETS.length);
-    expect(v.markets.find((m) => m.id === "sp500")).toMatchObject({ price: 112, at: NOW - 15 * MIN, day: expect.closeTo(112 / 110 - 1, 9), before: expect.closeTo(0.1, 9), high: 120, low: 80, phase: { state: "aberta" }, line: [100, 110, 112] });
+    expect(v.markets.find((m) => m.id === "sp500")).toMatchObject({ price: 112, at: NOW - 15 * MIN, day: expect.closeTo(112 / 110 - 1, 9), before: expect.closeTo(0.1, 9), high: 120, low: 80, phase: { state: "aberta" }, session: [expect.any(Number), expect.any(Number)], line: [100, 110, 112] });
     await w.view();
     expect(s.asked).toHaveLength(MARKETS.length);
     s.now += 4 * MIN;
@@ -87,5 +88,53 @@ describe("the prices of the world", () => {
   it("strange numbers are not shown", async () => {
     const { w } = world(() => Response.json(chart(-3)));
     expect((await w.view()).markets[0]).toMatchObject({ price: null });
+  });
+});
+
+describe("the session of the clocks", () => {
+  const near = (id: string, now: string, idle = false) => sessionNear(market(id), at(now), idle);
+  it("is the one under way, lunch included, also when it crosses midnight in Brasília", () => {
+    expect(near("nikkei", "2027-01-06T01:00:00Z")).toEqual([at("2027-01-06T00:00:00Z"), at("2027-01-06T06:30:00Z")]);
+    expect(near("nikkei", "2027-01-06T03:10:00Z")).toEqual([at("2027-01-06T00:00:00Z"), at("2027-01-06T06:30:00Z")]);
+  });
+  it("is the next one when it is closed, and skips today's in a holiday", () => {
+    expect(near("sp500", "2027-01-08T22:00:00Z")).toEqual([at("2027-01-11T14:30:00Z"), at("2027-01-11T21:00:00Z")]);
+    expect(near("sp500", "2027-01-18T16:00:00Z", true)).toEqual([at("2027-01-19T14:30:00Z"), at("2027-01-19T21:00:00Z")]);
+  });
+});
+
+describe("the map", () => {
+  it("has each exchange in one city, and each city in a clock that exists", () => {
+    expect(PLACES.flatMap((p) => p.markets).sort()).toEqual(MARKETS.filter((m) => m.hours.length).map((m) => m.id).sort());
+    for (const p of PLACES) {
+      expect(() => new Intl.DateTimeFormat("pt-BR", { timeZone: p.tz }), p.name).not.toThrow();
+      expect(Math.abs(p.lon) <= 180 && p.lat < 80 && p.lat > -56, p.name).toBe(true);
+    }
+    for (const id of FEATURED) expect(PLACES.some((p) => p.id === id), id).toBe(true);
+  });
+  it("is dark where the sun is down", () => {
+    // Noon in Greenwich, in December and in June.
+    const [winter, summer] = [at("2026-12-21T12:00:00Z"), at("2026-06-21T12:00:00Z")];
+    expect([nightOf(winter, 0, 0), nightOf(winter, 179, 0), nightOf(winter, 0, 75), nightOf(winter, 90, -50)]).toEqual([false, true, true, false]);
+    expect([nightOf(summer, 0, 75), nightOf(summer, 179, 75), nightOf(summer, 179, 0)]).toEqual([false, false, true]);
+    // São Paulo, 2027-01-06: the sun sets at about 18:58 in Brasília.
+    expect([nightOf(at("2027-01-06T21:50:00Z"), -46.6, -23.5), nightOf(at("2027-01-06T22:06:00Z"), -46.6, -23.5)]).toEqual([false, true]);
+  });
+  it("draws the night to the pole that has none of the sun, also at the equinox", () => {
+    expect(nightPath(at("2026-12-21T12:00:00Z"))).toMatch(/^M0 0L/);
+    expect(nightPath(at("2026-06-21T12:00:00Z"))).toMatch(/^M0 136L/);
+    for (let h = 0; h < 72; h++) expect(nightPath(at("2027-03-20T00:00:00Z") + h * 60 * MIN)).not.toMatch(/NaN|Infinity/);
+  });
+});
+
+describe("the countdown", () => {
+  it("goes down to zero and no further", () => {
+    const now = at("2027-01-06T12:00:00Z");
+    expect([0, 1, 1000, 61_000, 3_600_000 * 5 + 3000, 86_400_000 * 2 + 1000, -5000].map((x) => leftOf(now + x, now))).toEqual(["00:00:00", "00:00:01", "00:00:01", "00:01:01", "05:00:03", "2 d 00:00:01", "00:00:00"]);
+  });
+  it("the hands follow the time of the city", () => {
+    const noon = at("2027-01-06T15:00:30Z");
+    expect(turnOf(noon, "America/Sao_Paulo")).toMatchObject({ text: "12:00", hour: 360.25, minute: 4323, second: 43230 * 6 });
+    expect(turnOf(noon, "Asia/Kolkata").text).toBe("20:30");
   });
 });

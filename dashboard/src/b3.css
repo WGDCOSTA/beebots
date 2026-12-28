@@ -1566,3 +1566,309 @@ body:has(.b3),
   border-top: 1px solid var(--line);
   padding-top: 12px;
 }
+
+/* The map of the world and the clocks of the exchanges. */
+.b3-map-of {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 20px;
+}
+.b3-map-of > button {
+  justify-self: start;
+}
+.b3-map {
+  position: relative;
+  container-type: inline-size;
+}
+.b3-map > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #0d1420;
+}
+.b3-land {
+  fill: #35506b;
+}
+.b3-night {
+  fill: #05060b;
+  fill-opacity: 0.62;
+}
+.b3-is-aberta {
+  --state: var(--good-text);
+}
+.b3-is-almoco {
+  --state: var(--warning);
+}
+.b3-is-fechada {
+  --state: #a9a7b4;
+}
+.b3-is-parada {
+  --state: var(--critical-text);
+}
+.b3 .b3-pin {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  min-width: 0;
+  min-height: 0;
+  margin: -10px 0 0 -10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+.b3-pin i,
+.b3-legend i {
+  display: block;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--state);
+  border-radius: 50%;
+}
+.b3-pin i {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  box-shadow: 0 0 0 1.5px #05060b;
+}
+.b3-is-aberta > i {
+  background: var(--state);
+}
+.b3-is-almoco > i {
+  background: linear-gradient(90deg, var(--state) 50%, transparent 50%);
+}
+.b3-is-parada > i {
+  border-radius: 1px;
+  background: var(--state);
+}
+.b3-pin.b3-is-aberta,
+.b3-pin.b3-picked {
+  z-index: 1;
+}
+.b3-picked i {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.b3-pin > span {
+  /* The width of the map is 360 degrees. */
+  --gap: max(18px, calc(var(--far) * 100cqw / 360));
+  position: absolute;
+  top: 50%;
+  left: calc(2px + var(--gap));
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: rgb(5 6 11 / 0.72);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+.b3-pin > .b3-left {
+  right: calc(2px + var(--gap));
+  left: auto;
+  text-align: right;
+}
+.b3-pin > .b3-above {
+  transform: translateY(-90%);
+}
+/* From the pin to a name that is far. */
+.b3-pin > span::before {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  width: calc(var(--gap) - 14px);
+  height: 1px;
+  background: var(--text-2);
+  opacity: 0.6;
+  content: "";
+}
+.b3-pin > .b3-left::before {
+  right: auto;
+  left: 100%;
+}
+.b3-pin > .b3-above::before {
+  content: none;
+}
+.b3-pin small {
+  display: block;
+  color: var(--text-2);
+  font-size: 11px;
+}
+.b3-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  font-size: 0.875em;
+}
+.b3-legend > span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.b3-told {
+  margin: 8px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.b3-told > span {
+  margin-left: 12px;
+  white-space: nowrap;
+}
+.b3-clocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+}
+.b3 .b3-dial {
+  display: flex;
+  justify-self: stretch;
+  width: 100%;
+  max-width: none;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  font-weight: 400;
+  text-align: left;
+}
+.b3 .b3-dial:hover {
+  background: var(--card-2);
+}
+.b3 .b3-dial[aria-pressed="true"] {
+  border-color: var(--text-2);
+}
+.b3-dial svg {
+  flex: none;
+  width: 88px;
+  height: 88px;
+}
+.b3-dial > span {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.b3-dial > span > b {
+  font-size: 1rem;
+}
+.b3-dial em {
+  margin-left: 4px;
+  color: var(--state);
+  font-style: normal;
+}
+.b3-dial strong {
+  font-size: 1.125rem;
+}
+.b3-dial strong small {
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+.b3 .b3-dial .b3-dial-ring,
+.b3 .b3-dial .b3-dial-gone {
+  fill: none;
+  stroke: var(--axis);
+  stroke-width: 4;
+}
+.b3 .b3-dial .b3-dial-gone {
+  stroke: var(--state);
+}
+/* Light by day, dark by night. */
+.b3-dial svg {
+  --face: #e9e6da;
+  --ink: #16151d;
+}
+.b3-dial .b3-dial-dark {
+  --face: #1d2436;
+  --ink: #f2f0e8;
+}
+.b3 .b3-dial .b3-dial-face {
+  fill: var(--face);
+}
+.b3 .b3-dial .b3-dial-tick,
+.b3 .b3-dial .b3-dial-hour,
+.b3 .b3-dial .b3-dial-minute {
+  stroke: var(--ink);
+  stroke-linecap: round;
+}
+.b3 .b3-dial .b3-dial-tick {
+  stroke-width: 1.5;
+}
+.b3 .b3-dial .b3-dial-hour {
+  stroke-width: 4;
+}
+.b3 .b3-dial .b3-dial-minute {
+  stroke-width: 2.5;
+}
+.b3 .b3-dial .b3-dial-second {
+  stroke: #e2483d;
+  stroke-width: 1.5;
+}
+.b3 .b3-dial .b3-dial-hub {
+  fill: #e2483d;
+}
+.b3 .b3-dial .b3-dial-hour,
+.b3 .b3-dial .b3-dial-minute,
+.b3 .b3-dial .b3-dial-second {
+  transform-origin: 50px 50px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b3 .b3-dial .b3-dial-hour,
+  .b3 .b3-dial .b3-dial-minute,
+  .b3 .b3-dial .b3-dial-second {
+    transition: transform 180ms cubic-bezier(0.3, 1.6, 0.6, 1);
+  }
+  .b3-pin.b3-is-aberta::before {
+    position: absolute;
+    inset: 5px;
+    border-radius: 50%;
+    background: var(--state);
+    content: "";
+    animation: b3-pulse 2.4s ease-out infinite;
+  }
+}
+@keyframes b3-pulse {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+@media (max-width: 900px) {
+  .b3-legend > .b3-named,
+  .b3-pin > span {
+    display: none;
+  }
+  .b3-pin i {
+    width: 7px;
+    height: 7px;
+  }
+}
+@media (max-width: 600px) {
+  .b3-clocks {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .b3 .b3-dial {
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 6px;
+    text-align: center;
+  }
+  .b3-dial strong small {
+    display: block;
+  }
+  /* The next six are enough until the others are asked for. */
+  .b3-clocks:not(.b3-all) > :nth-child(n + 7):not([aria-pressed="true"]) {
+    display: none;
+  }
+}
