@@ -24,6 +24,13 @@ describe("reading a feed", () => {
   it("Investing writes its times without the zone, and they are in UTC", () => {
     expect(parseFeed(item("X", "https://br.investing.com/news/x", "2027-01-06 14:58:00"), feed("investing-14"))[0]!.at).toBe(NOON - 2 * MIN);
   });
+  it("reads the Central Bank's feed, which is written in another form", () => {
+    const entry = (href: string) => `<entry><id>1</id><title type="text">BC - Copom Comunicado - 283ª Reunião - Copom mantém a taxa Selic em 13,75% a.a.</title><updated>2027-01-06T11:58:00-03:00</updated><link rel="alternate" href="${href}" /><content type="html">&lt;p&gt;x</content></entry>`;
+    const xml = `<feed xmlns="http://www.w3.org/2005/Atom"><title type="text">RSS</title><updated>2027-01-06T12:00:00-03:00</updated>${entry("https://www.bcb.gov.br//controleinflacao/comunicadoscopom/21352")}${entry("https://golpe.com/")}</feed>`;
+    const got = parseFeed(xml, feed("bc-copom"));
+    expect(got).toEqual([{ outlet: "Banco Central", title: expect.stringContaining("Selic em 13,75%"), link: "https://www.bcb.gov.br//controleinflacao/comunicadoscopom/21352", at: NOON - 2 * MIN }]);
+    expect(topicOf(got[0]!.title)?.id).toBe("juros");
+  });
   it("what comes from outside is only text: no other site, no script, no endless title", () => {
     const got = parseFeed(["javascript:alert(1)", "https://infomoney.com.br.golpe.com/x", "http://golpe.com/?www.infomoney.com.br"].map((l) => item("X", l, "")).join("") + item(`&lt;b&gt;Oi&lt;/b&gt;\u0007 ${"a".repeat(900)}`, "https://www.infomoney.com.br/c", ""), feed("infomoney"));
     expect(got).toHaveLength(1);

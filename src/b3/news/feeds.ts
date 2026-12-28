@@ -15,8 +15,10 @@ export const FEEDS: readonly Feed[] = [
   { id: "moneytimes", outlet: "Money Times", url: "https://www.moneytimes.com.br/feed/", host: "www.moneytimes.com.br" },
   ...["14", "1", "11", "25", "95"].map((n) => ({ id: `investing-${n}`, outlet: "Investing", url: `https://br.investing.com/rss/news_${n}.rss`, host: "br.investing.com", bare: true })),
   { id: "marketwatch", outlet: "MarketWatch", url: "https://feeds.content.dowjones.io/public/rss/mw_bulletins", host: "www.marketwatch.com" },
+  ...["100003114", "100727362"].map((n) => ({ id: `cnbc-${n}`, outlet: "CNBC", url: `https://www.cnbc.com/id/${n}/device/rss/rss.html`, host: "www.cnbc.com" })),
   { id: "agencia", outlet: "Agência Brasil", url: "https://agenciabrasil.ebc.com.br/rss/ultimasnoticias/feed.xml", host: "agenciabrasil.ebc.com.br" },
   { id: "fed", outlet: "Fed", url: "https://www.federalreserve.gov/feeds/press_monetary.xml", host: "www.federalreserve.gov" },
+  ...[["copom", "comunicadoscopom"], ["notas", "notasImprensa"]].map(([id, path]) => ({ id: `bc-${id}`, outlet: "Banco Central", url: `https://www.bcb.gov.br/api/feed/sitebcb/sitefeeds/${path}`, host: "www.bcb.gov.br" })),
 ];
 
 export interface Headline {
@@ -53,11 +55,12 @@ function linkOf(raw: string, host: string): string | null {
   }
 }
 
+/** RSS, or Atom, which the Central Bank uses. */
 export function parseFeed(xml: string, feed: Feed): Headline[] {
-  return [...xml.matchAll(/<item(?:\s[^>]*)?>([\s\S]*?)<\/item>/gi)].flatMap(([, item]) => {
-    const [title, link] = [titleOf(field(item!, "title")), linkOf(field(item!, "link"), feed.host)];
+  return [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1>/gi)].flatMap(([, , item]) => {
+    const [title, link] = [titleOf(field(item!, "title")), linkOf(field(item!, "link") || (/<link\s[^>]*href="([^"]*)"/i.exec(item!)?.[1] ?? ""), feed.host)];
     if (!title || !link) return [];
-    const said = field(item!, "pubDate");
+    const said = field(item!, "pubDate") || field(item!, "updated");
     const at = Date.parse(feed.bare ? `${said.replace(" ", "T")}Z` : said);
     return [{ outlet: feed.outlet, title, link, at: Number.isFinite(at) ? at : null }];
   });

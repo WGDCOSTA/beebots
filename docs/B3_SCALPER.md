@@ -208,7 +208,7 @@ estas regras nem o que já foi anotado. Ideias que usem os marcadores e o agress
 
 ## A Gazeta: notícias e alertas
 
-A Gazeta lê, a cada 2 minutos, InfoMoney, Money Times, Investing, MarketWatch, Agência Brasil e o Fed. Com a sua chave gratuita da **Finnhub**, lê também as
+A Gazeta lê, a cada 2 minutos, InfoMoney, Money Times, Investing, MarketWatch, CNBC, Agência Brasil, o Fed e o Banco Central. Com a sua chave gratuita da **Finnhub**, lê também as
 manchetes internacionais dela: abra **Dados**, **Notícias da Finnhub**, e cole a chave no computador onde o Beebots roda. Ela fica em `data\b3\finnhub.json`, não
 aparece mais na tela e não entra na cópia de segurança.
 
@@ -219,6 +219,9 @@ aparece mais na tela e não entra na cópia de segurança.
 
 **A Finnhub, medida em 28/12/2026:** a chave funcionou e trouxe 100 manchetes de 3 dias, 93 da Reuters e 7 da CNBC. A mais nova já tinha 45 minutos. Como o alerta
 precisa de uma notícia publicada há menos de 20 minutos, ela serve mais para ler do que para disparar; quem avisa a tempo são os sites. É uma medida de um dia só.
+
+**Outras fontes olhadas em 28/12/2026:** nos planos gratuitos, a NewsAPI atrasa 24 horas, a GNews 12 horas e a Polygon (hoje Massive) atualiza de hora em hora; a Alpha
+Vantage permite 25 pedidos por dia e a Marketaux, 100, com 3 notícias cada. Nenhuma avisa a tempo. A CNBC, sem chave, tinha uma notícia de 4 minutos e entrou.
 
 **Limites:** as manchetes chegam de segundos a vários minutos depois do preço. É uma proteção, e não um sinal: não adivinha o lado e não abre operação. O assunto é
 reconhecido por palavras fixas, em `src/b3/news/topics.ts`, que podem errar. Guerras que são notícia todo dia (Ucrânia, Gaza e Líbano) não contam. Cada alerta
