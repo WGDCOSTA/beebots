@@ -23,7 +23,7 @@ rodar uma vez. O `testar` leva cerca de 10 minutos.
 
 Fica na página **Início** e começa sozinho quando o programa abre. **É dinheiro fictício: nenhuma ordem é enviada.**
 
-- São **24 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; dezoito estão **em treino**, e o dinheiro delas não entra na conta do time.
+- São **25 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; dezenove estão **em treino**, e o dinheiro delas não entra na conta do time.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
@@ -81,11 +81,11 @@ Para funcionar, precisa de duas coisas:
 - Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
 - **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
 - O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As dezoito regras em observação ficam recolhidas, sem convite e sem som.
+- As dezenove regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
-Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: 170 sinais das 24 regras foram os mesmos do diário da noite, e 5 anotações não bateram: 2 só ao vivo e 3 só à noite, todas de regras que usam a VWAP, que ao vivo é calculada por minuto. **Ainda falta conferir com o MetaTrader 5 de verdade.**
+Conferido com 13 pregões reais de dezembro de 2026, repetidos segundo a segundo no programa: 170 sinais das 24 regras de então foram os mesmos do diário da noite, e 5 anotações não bateram: 2 só ao vivo e 3 só à noite, todas de regras que usam a VWAP, que ao vivo é calculada por minuto. **Ainda falta conferir com o MetaTrader 5 de verdade.**
 
 ## A direção provável e a página de estatísticas
 
@@ -161,11 +161,11 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 | Ouro | 210 | 69 | 71 | 70 | 0 |
 
 - Com mais de mil casos, o acerto ficou entre 44% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
-- A única que pagou foi o estocástico sobrecomprado do mini índice em 5 minutos, 6 candles depois: 52,9% em 4.716 casos, com média de 18,6 e 23,4 pontos contra 17,5 de custo. Em 690 combinações, uma dessas pode ser sorte.
+- A única que pagou foi o estocástico sobrecomprado do mini índice em 5 minutos, 6 candles depois: 52,9% em 4.716 casos, com média de 18,6 e 23,4 pontos contra 17,5 de custo. Em 690 combinações, uma dessas pode ser sorte. Ela está [em observação](#o-estocástico-em-observação) desde a versão 6 das regras.
 - No ouro, comprar o sobrevendido acertou um pouco mais e seguir a tendência errou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,35 por onça.
 - O Placar não acertou mais que os indicadores sozinhos.
 
-**Limites:** o ouro não tem MFI, porque o histórico não traz o volume. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Nenhuma abelha usa estes indicadores por causa desta página.
+**Limites:** o ouro não tem MFI, porque o histórico não traz o volume. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Só a Gangorra, em treino, segue uma leitura desta página.
 
 ## O diário dos sinais
 
@@ -173,7 +173,7 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras dezoito regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras dezenove regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -191,7 +191,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 73 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 74 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -211,7 +211,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 3.066 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 3.108 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -354,7 +354,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 |---|---|
 | Confluência de 4 famílias | Classifica o mercado em tendência ou lateral e exige 4 de 6 famílias de indicadores de acordo |
 
-### Os 22 criados aqui
+### Os 23 criados aqui
 
 Os seis primeiros saíram de uma busca em cerca de um milhão de combinações de entrada, filtros e saída por mercado, no mini índice de 2021 e 2022, no índice
 cheio de 2009 a 2013 e no mini dólar de 2017 a 2019. A lista de finalistas foi congelada antes de abrir os anos seguintes.
@@ -484,6 +484,23 @@ As cinco somam cerca de 1,5 operação por dia. Quase todo o resto do aumento ve
 
 Repetindo ao vivo 13 pregões de dezembro com as dezoito em treino, de 1 a 5 contratos e limite de R$ 2.000 por dia: 115 operações, **−R$ 2.351**. As duas
 originais ganharam R$ 4.691; as outras dezesseis perderam R$ 7.042.
+
+#### O estocástico em observação
+
+A única leitura da página de indicadores que pagou o custo virou a regra **Estocástico sobrecomprado, 30 minutos** (abelha Gangorra), para descobrir com dias novos se era sorte.
+Vende 1 mini índice quando o estocástico de 5 minutos entra em 80 ou mais e sai 6 candles depois, sem alvo. O stop é de R$ 1.000 por contrato (5.000 pontos). Ele não fazia parte
+da medição e fica longe para quase nunca interferir.
+
+**Repetida como operação de verdade, ela perdeu nos anos antigos**, com 1 contrato e custos:
+
+| Período | Operações | Acerto | Total | Maior queda |
+|---|---|---|---|---|
+| Contrato cheio, jun/2009 a jun/2014 | 4.061 | 49,5% | −R$ 4.563 | R$ 8.429 |
+| Mini índice, jun/2021 a out/2023 | 1.241 | 48,8% | −R$ 1.413 | R$ 2.808 |
+| 19 pregões, 27/11 a 23/12/2026 | 65 | 52,3% | +R$ 843 | R$ 549 |
+
+A página conta todos os casos, em pontos do preço de hoje. A regra faz uma operação por vez, nos preços da época, e o acerto dela já desconta os custos. O ganho bruto foi de cerca de 12 pontos
+por operação, menos que os 17,5 de custo. Deve dar cerca de 3 operações por dia. O limite de queda é R$ 5.500.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

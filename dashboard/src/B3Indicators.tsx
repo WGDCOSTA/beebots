@@ -327,7 +327,7 @@ function verdict(p: Past, b: Board, m: (typeof MARKET)[Market]): string {
   if (p.verdict === "acaso") return "É o que o acaso daria: sozinha, esta leitura não mostrou para onde o preço vai.";
   if (p.verdict === "contra") return "Errou mais do que o acaso explica: o preço costumou ir para o outro lado.";
   if (p.verdict === "nao-paga") return `Acertou um pouco mais que o acaso, mas o ganho médio não pagou os ${cost} de entrar e sair nas duas épocas.`;
-  return `Acertou mais que o acaso, e o ganho médio passou dos ${cost} de entrar e sair nas duas épocas. É uma pista, não uma prova: contamos perto de 700 combinações, e algumas passam por sorte.`;
+  return `Acertou mais que o acaso, e o ganho médio, em pontos de hoje, passou dos ${cost} de entrar e sair nas duas épocas. É uma pista, não uma prova: contamos perto de 700 combinações, e algumas passam por sorte.`;
 }
 
 /** From 30% to 70%. */
@@ -408,7 +408,7 @@ function Everything({ b, m }: { b: Board; m: (typeof MARKET)[Market] }) {
   return (
     <details className="b3-panel b3-roomy">
       <summary>Ver o acerto de todas as leituras, em candles de {sizeName(b.minutes)}</summary>
-      <Table head={["Leitura", "Vezes", ...AFTER.map((n) => `${candles(n)} depois`)]} caption={`De ${b.periods[0]} e de ${b.periods[1]}. Embaixo de cada acerto, a média em ${m.unit} de cada época, antes do custo de ${number(b.cost, m.points || 1)}. ▸ marca as leituras de agora.`}>
+      <Table head={["Leitura", "Vezes", ...AFTER.map((n) => `${candles(n)} depois`)]} caption={`De ${b.periods[0]} e de ${b.periods[1]}. Embaixo de cada acerto, a média em ${m.unit} de cada época, antes do custo de ${number(b.cost, m.points || 1)}. ▸ marca as leituras de agora. Todos os casos entram na conta; quem faz uma operação por vez pode ganhar menos.`}>
         {rows.map((r) => (
           <tr key={`${r.i.id}${r.side}`} className="b3-row">
             <th scope="row" className="b3-name">
@@ -440,6 +440,9 @@ function Everything({ b, m }: { b: Board; m: (typeof MARKET)[Market] }) {
   );
 }
 
+/** The only reading of this page that a rule follows, to find out if it was luck. */
+const READING = "estocastico-topo";
+
 function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
   const lead = "Os únicos sinais desta página: entrada, stop, alvo e motivo. São regras candidatas em conta fictícia, ainda sem prova, e não usam o placar dos indicadores.";
   if (market === "XAU") {
@@ -466,9 +469,9 @@ function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
       </section>
     );
   }
-  const rules = live.signals.rules.filter((r) => r.asset === market && !r.watch);
+  const rules = live.signals.rules.filter((r) => r.asset === market && (!r.watch || r.method === READING));
   const gray = live.signals.assets.find((a) => a.asset === market)?.gray ?? null;
-  const open = rules.filter((r) => r.signal && !r.signal.result);
+  const open = rules.filter((r) => !r.watch && r.signal && !r.signal.result);
   return (
     <section>
       <h2>Sinais das regras</h2>
@@ -480,7 +483,10 @@ function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
         {rules.filter((r) => !open.includes(r)).map((r) => (
           <li key={r.method}>
             <strong>{r.name}</strong>
-            <span className="b3-muted">{state(r, gray)}</span>
+            <span className="b3-muted">
+              {r.watch && "em observação, só anotada · "}
+              {state(r, gray)}
+            </span>
           </li>
         ))}
         {!rules.length && <li>Nenhuma regra acompanha este ativo</li>}

@@ -286,7 +286,7 @@ describe("B3 server", () => {
       diary.put({ asset: "WIN", date: "2026-12-22", state: "ok", example: true, joined: true, source: "negocios", skippedCost: 0, entries: [], reactions: [] }, "a");
       const r = await call("GET", "/b3/scalp/diario", cookie);
       expect(JSON.parse(r.body)).toMatchObject({ from: "2027-01-04", until: "2026-12-22", sessions: { new: 0, example: 1 }, nextVerdict: 250 });
-      expect(JSON.parse(r.body).rules).toHaveLength(24);
+      expect(JSON.parse(r.body).rules).toHaveLength(25);
       // Nothing else is taken for it.
       expect((await call("GET", "/b3/scalp/diario2", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/daily/diario", cookie)).status).toBe(404);
@@ -296,9 +296,9 @@ describe("B3 server", () => {
     it("streams the live signals, with nothing to compare before the first day", async () => {
       const s = await session();
       const snap = JSON.parse((await call("GET", "/b3/snapshot", s)).body);
-      expect(snap.signals.rules).toHaveLength(24);
+      expect(snap.signals.rules).toHaveLength(25);
       expect(snap.team).toMatchObject({ balance: 0, trades: 0, today: 0, room: 2000, error: null });
-      expect(snap.team.bees).toHaveLength(24);
+      expect(snap.team.bees).toHaveLength(25);
       expect(snap.gold).toMatchObject({ balance: 0, trades: 0, room: 2000, price: null, limits: { risk: 500, day: 2000 } });
       expect(snap.gold.bees).toHaveLength(2);
       expect(snap.night.markets).toHaveLength(6);

@@ -103,6 +103,10 @@ const REASONS: Record<string, Reason> = {
     buy: "Ontem caiu. Acima da VWAP e perto da máxima do dia, o preço recuou do primeiro desvio: compra o recuo.",
     sell: "Ontem subiu. Abaixo da VWAP e perto da mínima do dia, o preço recuou do primeiro desvio: vende o repique.",
   },
+  "estocastico-topo": {
+    buy: "Esta regra só vende.",
+    sell: "O estocástico de 14 candles acabou de passar de 80: preço perto da máxima recente. Sai em 30 minutos, com stop de R$ 1.000 por contrato e sem alvo.",
+  },
   "vwap-macd": {
     buy: "O dia sobe, com o MACD para cima e as médias de 20 e 80 para baixo. O preço recuou de 1,5 desvio acima da VWAP: compra o recuo.",
     sell: "O dia cai, com o MACD para baixo e as médias de 20 e 80 para cima. O preço recuou de 1,5 desvio abaixo da VWAP: vende o repique.",

@@ -101,7 +101,7 @@ Os valores e textos acima são só ilustração.
 - **Candle completo ou nada.** O sinal espera o último minuto do candle chegar, em vez de decidir sem ele depois de 3 s. Passando de 10 s do fechamento, entra como atrasado. O atraso de cada candle fica gravado, para conferir o aceite dos 3 s.
 - **Mais de 5 minutos faltando hoje**, ou o último pregão ausente: nenhum sinal, com o motivo na tela.
 - **O fim da operação** vem das cotações de cada segundo e, quando o minuto fecha, da máxima e da mínima dele: um toque rápido no alvo ou no stop pode cair entre duas cotações.
-- **As regras em observação** (cinco na versão 3, onze na 4, dezoito desde a 5) também são gravadas ao vivo, sem convite nem som.
+- **As regras em observação** (cinco na versão 3, onze na 4, dezoito na 5, dezenove desde a 6) também são gravadas ao vivo, sem convite nem som.
 - **Contrato diferente:** se o leitor acompanhar outro contrato que não o do diário, não há sinais daquele ativo no dia. Pode ocorrer no último dia de um contrato do dólar.
 - **Arquivos:** `live.ts` (motor e conferência), `follow.ts` (saída), `live-store.ts` (banco), `reasons.ts` (textos), `dashboard/src/B3Live.tsx` (tela).
 

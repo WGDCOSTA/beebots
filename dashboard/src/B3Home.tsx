@@ -123,7 +123,7 @@ function Hive({ t, s, news, night, old }: { t: TeamView; s: Signals; news: NewsV
       <Latest bees={t.bees} />
       <h2>Em treino</h2>
       <p className="b3-lead">
-        Seguem regras em observação: juntas, devem dar cerca de 11 operações por dia, além das 2 do time. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Coruja segue a noite do S&P 500 e tem conta e limite próprios. O dinheiro delas não entra na conta do time.
+        Seguem regras em observação: juntas, devem dar cerca de 14 operações por dia, além das 2 do time. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Gangorra só anota se a leitura do estocástico, achada na página Indicadores, era sorte. A Coruja segue a noite do S&P 500 e tem conta e limite próprios. O dinheiro delas não entra na conta do time.
         {practice.length > 0 && ` Hoje: ${trades(practice.reduce((a, b) => a + b.today.trades, 0))}, ${gain(practice.reduce((a, b) => a + b.today.reais, 0))}.`}
       </p>
       <div className="b3-hive">

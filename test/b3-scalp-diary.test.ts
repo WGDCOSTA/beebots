@@ -58,7 +58,8 @@ describe("the nightly diary", () => {
     for (const r of FROZEN.rules) {
       const lab = simulate(METHODS.find((m) => m.id === r.method)!, BEFORE.map((d) => fromTicks(ticks(r.asset, d), r.asset, r.minutes)), r.target);
       const mine = all.store.days().filter((d) => d.asset === r.asset).flatMap((d) => d.entries.filter((e) => e.method === r.method).map((e) => e.trade));
-      expect(mine, r.method).toEqual(lab.trades);
+      // The diary keeps JSON, which has no minus zero.
+      expect(mine, r.method).toEqual(JSON.parse(JSON.stringify(lab.trades)));
       count += mine.length;
     }
     expect(count).toBeGreaterThan(5);
@@ -201,7 +202,7 @@ describe("the diary's report", () => {
   it("examples are never added to new days", () => {
     const r = diaryReport(store(day("2026-12-22", [entry("engolfo-manha", -500)]), day(NEW[0]!, [entry("engolfo-manha", 10), entry("engolfo-manha", -4, 1)])), null);
     expect(r.rules.find((x) => x.method === "engolfo-manha")).toMatchObject({ trades: 2, hit: 0.5, total: 6, perTrade: 3, total2x: -1, fall: 4, limit: 2350, over: false, example: { trades: 1, total: -500 }, old: null });
-    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(18).fill(true)]);
+    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(19).fill(true)]);
     expect(r.sessions).toMatchObject({ example: 1, empty: 0 });
     expect(r.last.map((e) => [e.trade.reais, e.example])).toEqual([[-4, false], [10, false], [-500, true]]);
   });

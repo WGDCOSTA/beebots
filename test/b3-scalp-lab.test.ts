@@ -109,9 +109,9 @@ describe("screening with real trades", () => {
   it("runs 3,066 combinations, and counts each attempt once", () => {
     const store = new ScalpStore(":memory:");
     const r = screenAll({ dir, store, log: quiet, now: NOW });
-    expect(r.rows).toHaveLength(3066);
-    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 3066 });
-    expect(new Set(r.rows.map((x) => x.id)).size).toBe(3066);
+    expect(r.rows).toHaveLength(3108);
+    expect(r).toMatchObject({ source: "negocios", from: "2026-12-21", until: "2026-12-23", sessions: 3, attempts: 3108 });
+    expect(new Set(r.rows.map((x) => x.id)).size).toBe(3108);
     expect(r.rows.every((x) => x.status === "Poucos dados")).toBe(true); // three sessions prove nothing
     expect(store.report("negocios")).toEqual(r);
     // Short profit and surf are for the mini index only.
@@ -127,7 +127,7 @@ describe("screening with real trades", () => {
     expect(d.days.map((x) => x.date)).toEqual(SCREENED);
     expect(d.days.reduce((a, x) => a + x.reais, 0)).toBeCloseTo(traded.stats.total);
     expect(d.hours.reduce((a, x) => a + x.trades, 0)).toBe(traded.stats.trades);
-    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(3066); // the same ones again
+    expect(screenAll({ dir, store, log: quiet, now: NOW, targets: TWO }).attempts).toBe(3108); // the same ones again
   });
 
   it("draws trades to check on the chart, with times in Brasilia", () => {
