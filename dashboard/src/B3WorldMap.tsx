@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { clock, move, STATES, tone, whenOf, type Market, type State, type World } from "./B3Markets";
 import { FEATURED, leftOf, nightOf, nightPath, PLACES, TALL, turnOf, WIDE, xOf, yOf, type Place } from "./b3Places";
+import { PLACE } from "./b3Time";
 import { LAND } from "./worldLand";
 
 interface Spot extends Place {
@@ -12,7 +13,7 @@ interface Spot extends Place {
 }
 /** Where a name goes so that it covers no neighbour: the side, and how many degrees away. */
 const ASIDE: Record<string, { left?: boolean; up?: boolean; far?: number }> = { londres: { left: true, far: 10 }, frankfurt: { far: 25 }, riade: { up: true }, singapura: { left: true, far: 6 }, hongkong: { far: 11 }, xangai: { left: true }, sydney: { left: true } };
-const RANK: Record<State, number> = { aberta: 0, almoco: 1, fechada: 2, parada: 3 };
+const RANK: Record<State, number> = { aberta: 0, almoco: 1, fechada: 2, feriado: 3, parada: 4 };
 const MINUTE = 60_000;
 
 /** The server's time, each second. */
@@ -100,11 +101,14 @@ export function WorldMap({ w, onChange }: { w: World; onChange: () => void }) {
           <span className="b3-is-fechada">
             <i /> Fechada
           </span>
+          <span className="b3-is-feriado">
+            <i /> Feriado
+          </span>
           <span className="b3-is-parada">
             <i /> Sem negócios
           </span>
           <span className="b3-muted">Parte escura: onde é noite agora. Toque em um ponto para ver a praça.</span>
-          <span className="b3-muted b3-named">Ao lado do nome, a hora de lá; embaixo, o pregão em Brasília.</span>
+          <span className="b3-muted b3-named">Ao lado do nome, a hora de lá; embaixo, o pregão no seu horário ({PLACE}).</span>
         </p>
         {told && <Told s={told} now={now} />}
       </div>
@@ -124,7 +128,7 @@ function Told({ s, now }: { s: Spot; now: number }) {
   return (
     <p className="b3-told">
       <strong>{s.name}</strong>, {turnOf(now, s.tz).text} lá. {STATES[s.state]}.
-      {s.until !== null && ` ${nextStep(s)} ${leftOf(s.until, now)}, ${whenOf(s.until, now)} de Brasília.`}
+      {s.until !== null && ` ${nextStep(s)} ${leftOf(s.until, now)}, ${whenOf(s.until, now)} no seu horário.`}
       {s.indexes.map((m) => (
         <span key={m.id}>
           {m.name} <span className={tone(m.day)}>{move(m.day)}</span>
@@ -162,7 +166,7 @@ function Dial({ s, now, picked, onPick }: { s: Spot; now: number; picked: boolea
         <strong>
           <small>{s.until === null ? "" : nextStep(s)}</small> {s.until === null ? "—" : leftOf(s.until, now)}
         </strong>
-        <span className="b3-muted">Brasília: {hoursText(s)}</span>
+        <span className="b3-muted">{PLACE}: {hoursText(s)}</span>
       </span>
     </button>
   );

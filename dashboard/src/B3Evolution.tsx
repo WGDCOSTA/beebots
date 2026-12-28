@@ -5,7 +5,7 @@ import { BeeFace, beeName } from "./B3Bee";
 import { Ideas } from "./B3Ideas";
 import { useFeed, type B3Snapshot } from "./B3Feed";
 import { BEES, GENERATIONS, ring, spread, TOOLS, usersOf, type Origin, type ToolId } from "./b3Lineage";
-import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer } from "./B3Shell";
+import { Choice, date, Head, hour, Login, money, NAME, Num, number, pct, Table, useAnswer } from "./B3Shell";
 import { Waiting } from "./B3Tape";
 
 interface Report {
@@ -407,7 +407,7 @@ function Road({ bees, days, from, report }: { bees: Bee[]; days: number; from: s
           <span className="b3-muted b3-sub">Cerca de um ano. Antes disso, um bom resultado ainda pode ser sorte.</span>
         </li>
       </ol>
-      {!report && <p className="b3-muted">Os pregões novos são contados pelo diário. Rode pnpm b3:scalp diario toda noite, depois das 21h.</p>}
+      {!report && <p className="b3-muted">Os pregões novos são contados pelo diário. Rode pnpm b3:scalp diario toda noite, depois das {hour("21:00")}.</p>}
     </section>
   );
 }

@@ -2,6 +2,7 @@
 // the public ones of Yahoo's site, up to 20 minutes late, asked for only while someone looks at the page. No bee uses them.
 import { hhmm, localParts, tzOffsetMs } from "../../lab/gold/time.js";
 import { sessionOn } from "../calendar.js";
+import { HOLIDAYS } from "./holidays.js";
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -20,6 +21,8 @@ export interface Market {
   hours: ReadonlyArray<readonly [string, string]>;
   /** Sunday to Thursday. */
   sunday?: boolean;
+  /** Closes earlier on Fridays. */
+  friday?: string;
   digits: number;
 }
 const NY = "America/New_York";
@@ -29,6 +32,7 @@ const rows = (region: Region, all: Row[]): Market[] =>
     id, symbol, name, country, code, region, tz, digits: 0,
     hours: hours.replace("dom ", "").split(" ").filter(Boolean).map((x) => x.split("-") as [string, string]),
     ...(hours.startsWith("dom ") && { sunday: true }),
+    ...(id === "ta35" && { friday: "13:50" }),
   }));
 
 /** Normal hours, compared with the ones Yahoo gives on 2026-12-28. Mexico follows New York's clock. */
@@ -108,31 +112,88 @@ function timeIn(tz: string, date: string, time: string): number {
 }
 
 export type Hours = Array<[number, number]>;
-/** The sessions of the day that `now` is in, there. Empty when it does not open. */
-export function hoursOf(m: Market, now: number): Hours {
+interface Special {
+  /** Announced by the exchange. */
+  sure: boolean;
+  /** A shorter day. None: closed. */
+  open?: string;
+  close?: string;
+}
+const SPECIAL = new Map(
+  Object.entries(HOLIDAYS).flatMap(([id, days]) =>
+    days.split(" ").map((x): [string, Special] => {
+      const [date, , maybe, open, close] = /^([\d-]{8})((\?)|@(?:([\d:]{5})-)?([\d:]{5})?)?$/.exec(x)!.slice(1);
+      return [`${id} 20${date}`, { sure: !maybe, ...(open && { open }), ...(close && { close }) }];
+    }),
+  ),
+);
+
+/** A day of the week when it opens. */
+function isUsual(m: Market, date: string): boolean {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return m.sunday ? day <= 4 : day > 0 && day < 6;
+}
+function isHoliday(m: Market, date: string, last: number | null): boolean {
+  if (!isUsual(m, date)) return false;
+  if (m.id === "ibovespa") return sessionOn("stock", date).status === "closed";
+  const s = SPECIAL.get(`${m.id} ${date}`);
+  if (!s || s.open || s.close) return false;
+  // One that was only expected did not happen if there is a price of that day.
+  return s.sure || last === null || dateIn(m.tz, last) !== date;
+}
+
+/** The sessions of the day that `now` is in, there. Empty when it does not open. `last`: when the last price is from. */
+export function hoursOf(m: Market, now: number, last: number | null = null): Hours {
   const date = dateIn(m.tz, now);
   if (m.id === "ibovespa") {
     const s = sessionOn("stock", date);
     if (s.status !== "unknown") return s.status === "open" ? [[s.openMs, s.closeMs]] : [];
   }
-  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-  if (m.sunday ? day > 4 : day === 0 || day === 6) return [];
-  return m.hours.map(([a, b]) => [timeIn(m.tz, date, a), timeIn(m.tz, date, b)]);
+  if (!isUsual(m, date) || isHoliday(m, date, last)) return [];
+  const s = SPECIAL.get(`${m.id} ${date}`);
+  const from = s?.open ?? "00:00";
+  const isFriday = new Date(`${date}T00:00:00Z`).getUTCDay() === 5;
+  const until = s?.close ?? (isFriday ? m.friday : undefined) ?? "24:00";
+  return m.hours.flatMap(([a, b]) => {
+    const [open, close] = [a > from ? a : from, b > until ? until : b];
+    return open < close ? [[timeIn(m.tz, date, open), timeIn(m.tz, date, close)] as [number, number]] : [];
+  });
+}
+
+export interface DayOff {
+  /** There. */
+  date: string;
+  sure: boolean;
+  /** Of a shorter day; null when it does not open. */
+  hours: [number, number] | null;
+}
+/** The days off and the shorter ones of the next `days`, from today. */
+export function daysOff(m: Market, now: number, days: number): DayOff[] {
+  return Array.from({ length: days + 1 }, (_, i) => now + i * DAY).flatMap((ts): DayOff[] => {
+    const date = dateIn(m.tz, ts);
+    const s = SPECIAL.get(`${m.id} ${date}`);
+    if (isHoliday(m, date, null)) return [{ date, sure: s?.sure ?? true, hours: null }];
+    const hours = s ? hoursOf(m, ts) : [];
+    return hours.length ? [{ date, sure: s!.sure, hours: [hours[0]![0], hours.at(-1)![1]] }] : [];
+  });
 }
 
 export interface PhaseView {
-  /** "parada": it should be open, but there are no new prices, as in a holiday or a shorter day. */
-  state: "aberta" | "almoco" | "fechada" | "parada";
+  /** "parada": it should be open, but there are no new prices, as in a holiday that the lists do not have. */
+  state: "aberta" | "almoco" | "fechada" | "feriado" | "parada";
   /** When that changes. */
   until: number | null;
 }
 /** Prices come up to 20 minutes late. */
 const QUIET = 60 * MINUTE;
+/** Longer than any holiday. */
+const AHEAD = 20;
+const SOON = 30;
 
 export function phaseOf(m: Market, now: number, last: number | null): PhaseView {
-  const today = hoursOf(m, now);
+  const today = hoursOf(m, now, last);
   const later = (): number | null => {
-    for (let i = 1; i <= 14; i++) {
+    for (let i = 1; i <= AHEAD; i++) {
       const next = hoursOf(m, now + i * DAY)[0];
       if (next) return next[0];
     }
@@ -142,13 +203,13 @@ export function phaseOf(m: Market, now: number, last: number | null): PhaseView 
     if (now < open) return { state: i ? "almoco" : "fechada", until: open };
     if (now < close) return last !== null && now - Math.max(last, open) > QUIET ? { state: "parada", until: later() } : { state: "aberta", until: close };
   }
-  return { state: "fechada", until: later() };
+  return { state: isHoliday(m, dateIn(m.tz, now), last) ? "feriado" : "fechada", until: later() };
 }
 
 /** From the opening to the close of the session under way, or of the next one. `idle`: today's is not happening. */
-export function sessionNear(m: Market, now: number, idle: boolean): [number, number] | null {
-  for (let i = idle ? 1 : 0; i <= 14; i++) {
-    const day = hoursOf(m, now + i * DAY);
+export function sessionNear(m: Market, now: number, idle: boolean, last: number | null = null): [number, number] | null {
+  for (let i = idle ? 1 : 0; i <= AHEAD; i++) {
+    const day = hoursOf(m, now + i * DAY, last);
     if (day.length && day.at(-1)![1] > now) return [day[0]![0], day.at(-1)![1]];
   }
   return null;
@@ -214,19 +275,28 @@ function priceOf(a: Answer): Price | null {
   return { price, at: seconds * 1000, high: good(high) ? high : null, low: good(low) ? low : null, ...changes, day, line: [...bars.filter((b) => b.date < date).map((b) => b.c).slice(-(LINE - 1)), price] };
 }
 
-export type MarketView = Pick<Market, "id" | "name" | "country" | "code" | "region" | "digits"> & { [K in keyof Omit<Price, "line">]: Price[K] | null } & { line: number[]; hours: Hours; phase: PhaseView | null; session: [number, number] | null };
+export type MarketView = Pick<Market, "id" | "name" | "country" | "code" | "region" | "digits"> & { [K in keyof Omit<Price, "line">]: Price[K] | null } & { line: number[]; hours: Hours; phase: PhaseView | null; session: [number, number] | null; off: DayOff[] };
 export interface WorldView {
   now: number;
-  /** Midnight of today in Brasília: where the bar of hours starts. */
+  /** Midnight of today and of tomorrow where the owner is: the ends of the bar of hours. */
   day: number;
+  end: number;
   markets: MarketView[];
 }
 const NOTHING = { price: null, at: null, high: null, low: null, day: null, before: null, week: null, month: null, year: null, line: [] };
 
-/** The hours that fall in Brasília's day: half the world opens on the day before or after. */
-function hoursToday(m: Market, day: number): Hours {
-  const all = [-1, 0, 1].flatMap((i) => hoursOf(m, day + DAY / 2 + i * DAY));
-  return all.filter(([a, b], i) => b > day && a < day + DAY && all.findIndex((x) => x[0] === a) === i).map(([a, b]) => [Math.max(a, day), Math.min(b, day + DAY)]);
+/** The hours that fall in the owner's day: half the world opens on the day before or after. */
+function hoursToday(m: Market, day: number, end: number, last: number | null): Hours {
+  const all = [-1, 0, 1].flatMap((i) => hoursOf(m, day + DAY / 2 + i * DAY, last));
+  return all.filter(([a, b], i) => b > day && a < end && all.findIndex((x) => x[0] === a) === i).map(([a, b]) => [Math.max(a, day), Math.min(b, end)]);
+}
+const BRASILIA = "America/Sao_Paulo";
+function known(tz: string): boolean {
+  try {
+    return !!new Intl.DateTimeFormat("pt-BR", { timeZone: tz });
+  } catch {
+    return false;
+  }
 }
 
 export class World {
@@ -254,21 +324,24 @@ export class World {
     await Promise.all(Array.from({ length: AT_ONCE }, one));
   }
 
-  async view(): Promise<WorldView> {
+  /** `tz`: where the owner is. */
+  async view(tz = BRASILIA): Promise<WorldView> {
     if (this.now() - this.asked > STALE && !this.asking) {
       this.asked = this.now();
       this.asking = this.bring().finally(() => (this.asking = null));
     }
     await this.asking;
     const now = this.now();
-    const day = localParts(now, "America/Sao_Paulo").dayStart;
-    const start = day - tzOffsetMs("America/Sao_Paulo", now);
+    const zone = known(tz) ? tz : BRASILIA;
+    const today = dateIn(zone, now);
+    const start = timeIn(zone, today, "00:00");
+    const end = timeIn(zone, new Date(Date.parse(`${today}T00:00:00Z`) + DAY).toISOString().slice(0, 10), "00:00");
     return {
-      now, day: start,
+      now, day: start, end,
       markets: MARKETS.map((m) => {
         const p = this.prices.get(m.id);
         const phase = m.hours.length ? phaseOf(m, now, p?.at ?? null) : null;
-        return { id: m.id, name: m.name, country: m.country, code: m.code, region: m.region, digits: m.digits, ...(p ?? NOTHING), hours: hoursToday(m, start), phase, session: phase && sessionNear(m, now, phase.state === "parada") };
+        return { id: m.id, name: m.name, country: m.country, code: m.code, region: m.region, digits: m.digits, ...(p ?? NOTHING), hours: hoursToday(m, start, end, p?.at ?? null), phase, session: phase && sessionNear(m, now, phase.state === "parada", p?.at ?? null), off: m.hours.length ? daysOff(m, now, SOON) : [] };
       }),
     };
   }

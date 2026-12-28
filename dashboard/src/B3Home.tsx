@@ -8,8 +8,9 @@ import { Gold } from "./B3Gold";
 import { Newsroom } from "./B3Newsroom";
 import { useFeed, type BeeView, type NewsView, type NightView, type Signals, type TeamView, type TradeView } from "./B3Feed";
 import { date, Head, Login, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 const plain = (reais: number) => money(reais).replace("+", "");
 const gain = (reais: number) => (reais === 0 ? plain(0) : money(reais));
 const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
@@ -144,7 +145,7 @@ function Hive({ t, s, news, night, old }: { t: TeamView; s: Signals; news: NewsV
   );
 }
 
-const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 function NewsLine({ n }: { n: NewsView }) {
   const today = n.today.map((x) => (x.at === null ? `${x.name} (depois do fechamento, sem pausa)` : `${x.name} às ${clock.format(x.at)}`));

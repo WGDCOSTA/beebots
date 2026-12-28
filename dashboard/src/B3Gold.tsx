@@ -2,8 +2,9 @@
 import { BeeFace, beeName } from "./B3Bee";
 import type { GoldBeeView, GoldTradeView, GoldView } from "./B3Feed";
 import { money, number } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const plain = (reais: number) => money(reais).replace("+", "");
 const gain = (reais: number) => (reais === 0 ? plain(0) : money(reais));
 const dollars = (x: number) => `US$ ${number(x, 2)}`;

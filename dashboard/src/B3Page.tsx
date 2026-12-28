@@ -12,8 +12,9 @@ import { B3Markets } from "./B3Markets";
 import { Head, Login } from "./B3Shell";
 import { B3Stats } from "./B3Stats";
 import "./b3.css";
+import { HERE } from "./b3Time";
 
-const TZ = "America/Sao_Paulo";
+const TZ = HERE;
 
 const STATE: Record<AssetState, { icon: string; label: string }> = {
   live: { icon: "●", label: "Ao vivo" },

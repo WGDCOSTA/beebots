@@ -1,6 +1,7 @@
 // What the tabs of #/b3 share: the owner's sign-in, the header, the tables and how they ask the engine.
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { SoundButton } from "./B3Alarm";
+import { BRASILIA, HERE, hourHere, PLACE } from "./b3Time";
 
 export function Login({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState("");
@@ -39,6 +40,30 @@ export function Login({ onDone }: { onDone: () => void }) {
   );
 }
 
+const clockIn = (timeZone: string) => new Intl.DateTimeFormat("pt-BR", { timeZone, hour: "2-digit", minute: "2-digit" });
+const [clockHere, clockThere] = [clockIn(HERE), clockIn(BRASILIA)];
+/** The time here, which all the pages use, beside the market's. */
+function Now() {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const every = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(every);
+  }, []);
+  const [here, there] = [clockHere.format(now), clockThere.format(now)];
+  return (
+    <p className="b3-times" title={`Os horários das telas estão no fuso deste computador (${PLACE}).`}>
+      <span>
+        {PLACE} <strong>{here}</strong>
+      </span>
+      {here !== there && (
+        <span>
+          Brasília <strong>{there}</strong>
+        </span>
+      )}
+    </p>
+  );
+}
+
 export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "evolucao" | "estatisticas" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
@@ -47,6 +72,7 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "
   return (
     <header className="b3-head">
       <h1>Beebots B3</h1>
+      <Now />
       <nav className="b3-tabs" aria-label="Telas">
         <a href="#/b3" aria-current={tab === "inicio" ? "page" : undefined}>
           Início
@@ -152,6 +178,7 @@ export const number = (x: number, d = 0) => new Intl.NumberFormat("pt-BR", { min
 export const pct = (x: number, d = 0) => `${number(100 * x, d)}%`;
 /** A share of cases: 100% only when it was all of them. */
 export const chance = (x: number) => pct(x < 1 ? Math.min(x, 0.99) : 1);
-export const hour = (time: string) => time.replace(/^0/, "").replace(":", "h").replace(/h00$/, "h");
+/** An hour of Brasília, as the clock here shows it today. */
+export const hour = (time: string) => hourHere(time).replace(/^0/, "").replace(":", "h").replace(/h00$/, "h");
 export const money = (x: number) => `${x < 0 ? "−" : "+"}R$\u00a0${number(Math.abs(x), 2)}`;
 export const date = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");

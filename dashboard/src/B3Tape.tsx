@@ -2,9 +2,10 @@
 import { useState, type ReactNode } from "react";
 import type { Level, OrderView, TapeView } from "./B3Feed";
 import { Choice, digits, number, type Asset } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const second = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const minute = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const second = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const minute = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 
 export function Ladder({ t, asset, last }: { t: TapeView; asset: Asset; last: number | null }) {
   const d = digits(asset);

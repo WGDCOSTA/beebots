@@ -4,8 +4,9 @@ import { SoundButton } from "./B3Alarm";
 import { useFeed, type B3Snapshot, type RuleView, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 import { LiveChart, useChoice } from "./B3TradeChart";
+import { HERE } from "./b3Time";
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 const price = (a: Asset, x: number) => number(x, a === "WIN" ? 0 : 1);
 const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
 /** Reais a point, one contract. */

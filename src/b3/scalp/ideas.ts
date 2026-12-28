@@ -276,7 +276,7 @@ const BREAKOUTS: Method[] = [
     const r = first(x, 60);
     return x.minutes > 60 && x.at().c > top(r) && x.at(1).c <= top(r) && { level: null, stop: (top(r) + bottom(r)) / 2 };
   }, { warmup: 0, once: true }),
-  idea("meio-dia", "Posição no dia às 13 h", (x) => {
+  idea("meio-dia", "Posição no dia às 13 h de Brasília", (x) => {
     if (x.clock !== 13 * HOUR) return null;
     const [h, l] = [top(x.today), bottom(x.today)];
     return x.at().c >= h - 0.1 * (h - l) && { level: null, stop: (h + l) / 2 };

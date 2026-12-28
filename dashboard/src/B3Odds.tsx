@@ -197,6 +197,7 @@ export function Hours({ r, last, now }: { r: Report; last: number | null; now: n
     return points === null ? null : <span className="b3-muted b3-sub">R$ {number(points * POINT[asset])} por contrato</span>;
   };
   const hours = r.hours.filter((h) => h.hour);
+  const of = (h: number) => hour(`${String(h).padStart(2, "0")}:00`);
   const most = Math.max(...hours.map((h) => h.high));
   const at = (x: number) => `${(100 * x) / most}%`;
   const session = r.hours.find((h) => !h.hour);
@@ -209,7 +210,7 @@ export function Hours({ r, last, now }: { r: Report; last: number | null; now: n
           <li key={h.hour} className={h.hour === now ? "b3-here" : undefined} title={`Hora calma ${text(h.low)}, normal ${text(h.middle)}, agitada ${text(h.high)}`}>
             <span>
               {h.hour === now ? "▸ " : ""}
-              {h.hour}h
+              {of(h.hour)}
             </span>
             <span className="b3-track">
               <u className="b3-range" style={{ left: at(h.low), width: at(h.high - h.low) }} />
@@ -230,7 +231,7 @@ export function Hours({ r, last, now }: { r: Report; last: number | null; now: n
         <Table head={["Hora", "Hora calma", "Normal", "Hora agitada"]} caption={`Uma em cada 4 horas anda menos que a calma; uma em cada 4 anda mais que a agitada. Valores brutos${last === null ? "" : `, com o preço de agora (${number(last, digits(asset))})`}.`}>
           {r.hours.map((h) => (
             <tr key={h.hour} className="b3-row">
-              <th scope="row">{h.hour ? `${h.hour}h às ${h.hour + 1}h` : "Pregão inteiro"}</th>
+              <th scope="row">{h.hour ? `${of(h.hour)} às ${of(h.hour + 1)}` : "Pregão inteiro"}</th>
               {([["Hora calma", h.low], ["Normal", h.middle], ["Hora agitada", h.high]] as const).map(([k, v]) => (
                 <Num key={k} label={k}>
                   {text(v)}

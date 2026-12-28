@@ -7,12 +7,14 @@ import { useFeed, type B3Snapshot, type PressureView, type StatsView } from "./B
 import { ByPrice, DayFlow, useFlow } from "./B3Flow";
 import { Card, state } from "./B3Live";
 import { Abroad, Brokers, DayOdds, Gaps, Hours, Reactions, ReadingOdds, type Report } from "./B3Odds";
-import { chance, Choice, digits, Head, Login, NAME, Num, number, pct, signed, Table, useAnswer, type Asset } from "./B3Shell";
+import { hour, chance, Choice, digits, Head, Login, NAME, Num, number, pct, signed, Table, useAnswer, type Asset } from "./B3Shell";
 import { Ladder, LiveBrokers, Times, Waiting } from "./B3Tape";
+import { BRASILIA, HERE, shifted } from "./b3Time";
 
 type View = "vivo" | "chances";
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const hourOf = (at: number) => Number(clock.format(at).slice(0, 2));
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
+/** The hour in Brasília, as in the study. */
+const hourOf = (at: number) => new Date(shifted(at, BRASILIA)).getUTCHours();
 
 export function B3Stats() {
   const { view, live, offline, ask } = useFeed();
@@ -177,7 +179,7 @@ function Tiles({ s, d }: { s: StatsView; d: number }) {
     [
       "Direção provável do dia",
       <strong key="v">{o?.day ? `${o.side === 1 ? "▲ Alta" : "▼ Baixa"} ${chance(o.day.share)}` : "○ Sem direção"}</strong>,
-      o?.rest ? `daqui em diante: ${pct(o.rest.share)}${Math.abs(o.rest.share - 0.5) <= 0.06 ? ", quase cara ou coroa" : " dos dias"}` : o ? "perto demais do fechamento anterior" : "aparece às 9h30, com cotação",
+      o?.rest ? `daqui em diante: ${pct(o.rest.share)}${Math.abs(o.rest.share - 0.5) <= 0.06 ? ", quase cara ou coroa" : " dos dias"}` : o ? "perto demais do fechamento anterior" : `aparece às ${hour("09:30")}, com cotação`,
     ],
     ["Agressão, 5 minutos", p.five && all(p.five) ? <Split key="v" buy={p.five.buy / all(p.five)} /> : <strong key="v">—</strong>, p.five ? `preço andou ${signed(p.five.points, d)} pontos` : (p.gray ?? "sem dados")],
     ["Agressão, hoje", all(p.day) ? <Split key="v" buy={p.day.buy / all(p.day)} /> : <strong key="v">—</strong>, all(p.day) ? net(p.day.buy - p.day.sell) : "nada recebido"],
@@ -265,7 +267,7 @@ function Moves({ p, odds, d }: { p: PressureView; odds: Report["odds"] | null; d
     <section className="b3-panel">
       <h3>Reações vistas hoje</h3>
       <p className="b3-lead">O lado é o que a reação sugere.{odds && (beyond ? " No passado, só algumas se afastaram de cara ou coroa." : " No passado, nenhuma se afastou de cara ou coroa.")}</p>
-      {!p.moves.length && <Waiting>{p.gray ?? "Nenhuma até agora. Elas começam a aparecer às 9h30"}</Waiting>}
+      {!p.moves.length && <Waiting>{p.gray ?? `Nenhuma até agora. Elas começam a aparecer às ${hour("09:30")}`}</Waiting>}
       <ul className="b3-list">
         {p.moves.slice(0, NEWEST).map((m) => (
           <li key={`${m.kind}${m.at}`}>

@@ -20,8 +20,8 @@ describe("a rule with one piece changed", () => {
     expect(all.map((c) => childId("engolfo-manha", c))).toEqual(["engolfo-manha~h9-11", "engolfo-manha~magitado", "engolfo-manha~s1.5", "engolfo-manha~tsurf"]);
     for (const c of all) expect(parentOf(childId("engolfo-manha", c))).toEqual({ parent: "engolfo-manha", change: c });
     expect(parentOf("engolfo-manha")).toBeNull();
-    expect(all.map(labelOf)).toEqual(["só das 9h às 11h", "só com mercado agitado", "stop 1,5 vez", "saída Surf"]);
-    expect(methodOf("engolfo-manha~h9-11").name).toBe(`${methodOf("engolfo-manha").name}, só das 9h às 11h`);
+    expect(all.map(labelOf)).toEqual(["só das 9h às 11h de Brasília", "só com mercado agitado", "stop 1,5 vez", "saída Surf"]);
+    expect(methodOf("engolfo-manha~h9-11").name).toBe(`${methodOf("engolfo-manha").name}, só das 9h às 11h de Brasília`);
   });
   it("refuses a recipe that it does not know", () => {
     for (const id of ["nada", "nada~h9-11", "engolfo-manha~", "engolfo-manha~h11-9", "engolfo-manha~x1", "engolfo-manha~s0", "engolfo-manha~tnada", "engolfo-manha~h9-11~s2"]) expect(() => methodOf(id), id).toThrow();

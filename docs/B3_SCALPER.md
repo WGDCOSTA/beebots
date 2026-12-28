@@ -245,14 +245,22 @@ fica em `data\b3\claude.json`, não aparece mais na tela e não entra na cópia 
 ## A página de mercados
 
 `#/b3/mercados` mostra 46 índices de bolsas do mundo, mais dólar, petróleo, metais, VIX e Bitcoin: preço, variação do dia, do dia anterior, da semana, do mês e do
-ano, a posição entre a mínima e a máxima de 12 meses e o horário de cada bolsa **em Brasília**, com a mudança de horário de cada país.
+ano, a posição entre a mínima e a máxima de 12 meses e o horário de cada bolsa **no fuso do seu computador**, com a mudança de horário de cada país.
 
 **Limites:** os preços vêm do serviço público do site do Yahoo, com até 20 minutos de atraso. Ele não é uma API oficial e pode mudar ou parar sem aviso. São pedidos só com a página
-aberta, e nenhuma abelha os usa. Os horários são os normais: em feriado, a bolsa aparece como “Sem negócios” cerca de uma hora depois da abertura. Para seis
+aberta, e nenhuma abelha os usa. Para seis
 índices (Polônia, Tailândia, Vietnã, Filipinas, Arábia Saudita e Egito) a fonte só traz a variação do dia. Argentina, Chile e Colômbia ficaram de fora por falta de dados.
 
 No alto ficam o **mapa** e os **relógios**. O mapa mostra as 41 praças, quais estão abertas e onde é noite agora. Cada relógio tem a hora de lá, o cronômetro até abrir, fechar
 ou parar para o almoço, e um anel com a parte do pregão que já passou. O mostrador é claro onde é dia e escuro onde é noite. Quando um cronômetro zera, a página busca a situação de novo.
+
+**Feriados:** os dias sem pregão e os mais curtos de cada bolsa estão em `src/b3/world/holidays.ts`, até o fim de 2027, com a origem de cada lista. “Previsto” marca as datas que a
+bolsa ainda não confirmou, quase todas do calendário lunar; se chegar um preço do dia, vale o preço. Uma parada fora da lista aparece como “Sem negócios” cerca de uma hora depois da
+abertura. As listas de 2028 precisam ser acrescentadas até dezembro de 2027.
+
+**Horário:** todas as telas e os avisos do celular usam o fuso do computador, com a hora de Brasília ao lado no alto da página. As regras das abelhas continuam no horário de Brasília,
+que é o do pregão, e os comandos do terminal também.
+
 O contorno dos continentes é do Natural Earth, de domínio público, e vem junto com o programa.
 
 ## O diário dos sinais
@@ -433,7 +441,7 @@ A venda é sempre a mesma regra de cabeça para baixo.
 | TTM Squeeze (John Carter) | Bandas estreitas que se abrem |
 | SuperTrend | Virada do indicador (10, 3) |
 | Tendência desde a abertura (Al Brooks) | Dois candles fortes na primeira meia hora |
-| Posição no dia às 13 h | Preço perto da máxima do dia às 13 h |
+| Posição no dia às 13 h de Brasília | Preço perto da máxima do dia às 13 h |
 | Rompimento por volatilidade (Larry Williams) | Metade da amplitude de ontem acima da abertura |
 
 **Várias medidas juntas**

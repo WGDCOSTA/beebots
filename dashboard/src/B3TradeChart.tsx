@@ -6,10 +6,11 @@ import type { Lower } from "./B3Candles";
 import type { B3Snapshot } from "./B3Feed";
 import { Choice, digits, NAME, number, type Asset } from "./B3Shell";
 import { Waiting } from "./B3Tape";
+import { HERE } from "./b3Time";
 
 const B3Candles = lazy(() => import("./B3Candles"));
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const full = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
+const full = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const nameOf = (t: Trade) => `${t.side > 0 ? "▲" : "▼"} ${full.format(t.at)} · ${t.name}${t.team ? "" : " (em observação)"}${t.open ? " · aberta" : ""}`;
 
 export function TradeChart({ b, live, d, lower }: { b: Board; live: B3Snapshot | null; d: number; lower?: Lower }) {

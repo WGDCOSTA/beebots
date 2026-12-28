@@ -7,6 +7,7 @@ import { writePrivateJson } from "../settings.js";
 import type { Asset } from "./scalp/download.js";
 import type { LiveView } from "./scalp/live.js";
 import type { TeamView } from "./scalp/team.js";
+import { bothClocks, clockHere } from "./here.js";
 
 const SERVER = "https://ntfy.sh/";
 /** Typed by hand on a phone: no letters or digits that look alike. */
@@ -92,7 +93,6 @@ export class Phone {
 const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
 const MOST = 5;
 const VALID_MS = 60_000;
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 const sign = (x: number) => (x < 0 ? "−" : "+");
 const reais = (x: number) => `${sign(x)}R$ ${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(Math.abs(x))}`;
 
@@ -120,7 +120,7 @@ export class SignalNotices {
           end("Stop", s.stop, s.stopPoints ?? 0),
           s.target === null || s.targetPoints === null ? "Alvo: fim do pregão" : end("Alvo", s.target, s.targetPoints),
           ...(bee ? [bee.skipped ? `A abelha não entrou: ${bee.skipped}.` : `A abelha entrou com ${contracts} ${n === 1 ? "fictício" : "fictícios"}.`] : []),
-          `Sinal das ${clock.format(s.signalAt)}: só vale até ${clock.format(s.signalAt + VALID_MS)}. Valores antes dos custos. Regra ainda sem prova.`,
+          `Sinal das ${bothClocks(s.signalAt)}: só vale até ${clockHere(s.signalAt + VALID_MS)}. Valores antes dos custos. Regra ainda sem prova.`,
         ].join("\n"),
       });
     }

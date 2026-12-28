@@ -167,7 +167,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (!alive(id)) return send(res, 401, { error: "login needed" });
     if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
-    if (path === "/b3/mercados") return send(res, 200, await d.world.view());
+    if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");

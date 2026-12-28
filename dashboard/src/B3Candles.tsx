@@ -6,6 +6,7 @@ import { type AutoscaleInfo, CandlestickSeries, createChart, createSeriesMarkers
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { barAt, fits, type Bar, type Trade } from "./b3Prices";
 import { number } from "./B3Shell";
+import { HERE, shifted } from "./b3Time";
 
 export interface LineOf {
   name: string;
@@ -22,12 +23,12 @@ export interface Lower {
 }
 
 const MINUTE = 60_000;
-/** The library writes hours in UTC and has no time zones. Brazil has had no summer time since 2019. */
-const OFFSET = 3 * 3_600_000;
 const HEIGHT = 340;
 const LOWER = 160;
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const day = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit" });
+/** The library writes hours in UTC and has no time zones: it gets the time here as if it were UTC. */
+const written = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 interface Parts {
   chart: IChartApi;
@@ -42,7 +43,7 @@ export default function B3Candles({ bars, minutes, d, lower, trades, chosen, for
   const [parts, setParts] = useState<Parts | null>(null);
   const [hover, setHover] = useState<number | null>(null);
   const levels = useRef<Array<number | null>>([]);
-  const timeOf = (b: Bar) => ((b.at - minutes * MINUTE - OFFSET) / 1000) as UTCTimestamp;
+  const timeOf = (b: Bar) => (shifted(b.at - minutes * MINUTE, HERE) / 1000) as UTCTimestamp;
 
   useEffect(() => {
     const el = box.current!;
@@ -58,7 +59,7 @@ export default function B3Candles({ bars, minutes, d, lower, trades, chosen, for
       autoSize: true,
       layout: { background: { color: "transparent" }, textColor: color("--text-2"), fontFamily: getComputedStyle(el).fontFamily, fontSize: 12, panes: { enableResize: false, separatorColor: line } },
       grid: { vertLines: { color: color("--grid") }, horzLines: { color: color("--grid") } },
-      localization: { locale: "pt-BR", timeFormatter: (t: Time) => `${day.format(Number(t) * 1000 + OFFSET)} ${clock.format(Number(t) * 1000 + OFFSET)}` },
+      localization: { locale: "pt-BR", timeFormatter: (t: Time) => written.format(Number(t) * 1000).replace(",", "") },
       crosshair: { mode: 0 },
       rightPriceScale: { borderColor: line },
       timeScale: { borderColor: line, timeVisible: true, secondsVisible: false, rightOffset: 4 },

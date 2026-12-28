@@ -8,6 +8,7 @@ import { lastSession } from "../scalp/download.js";
 import { contractsFor, Follow, reaisAt, type Exit } from "../scalp/follow.js";
 import { COST, EXIT_TICKS, flatAt, onTick } from "../scalp/sim.js";
 import type { Bar } from "../types.js";
+import { clockHere } from "../here.js";
 
 const MINUTE = 60_000;
 const CANDLE_MS = 5 * MINUTE;
@@ -76,7 +77,6 @@ const SHOWN = 10;
 
 const DOLLAR = "WDO";
 const { tick: TICK } = COST[DOLLAR];
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
 
 /** What the live signals know of the mini dollar. */
 export interface Dollar {
@@ -431,7 +431,7 @@ export class NightAgent {
   private waiting(date: string, now: number, decided: boolean): string | null {
     const [signalAt, closeMs] = [signalOf(date), closeOf(date)];
     if (signalAt === null || closeMs === null) return "sem pregão hoje";
-    if (now < signalAt) return `decide às ${clock.format(signalAt)}`;
+    if (now < signalAt) return `decide às ${clockHere(signalAt)}`;
     if (decided || now >= closeMs) return "volta no próximo pregão";
     const plan = this.plan(date, new Array<number>(NEED).fill(1));
     return !plan ? "faltam preços do S&P 500" : plan.side === null ? "noite calma no S&P 500" : "esperando a cotação do mini dólar";

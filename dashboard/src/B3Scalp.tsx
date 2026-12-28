@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { B3Diary } from "./B3Diary";
 import { B3Live } from "./B3Live";
 import { Choice, date, Head, Login, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
+import { HERE } from "./b3Time";
 
 type Way = "metodo" | "lucro" | "zero" | "surf";
 type Source = "negocios" | "candles";
@@ -75,7 +76,7 @@ const ABOUT: Record<Way, string> = {
 const wayOf = (target: string): Way => (target === "surf" ? "surf" : target.startsWith("lucro") ? "lucro" : target.startsWith("zero") ? "zero" : "metodo");
 const exitName = (target: string) => (target === "surf" ? "surf" : target === "zero" ? "zero a zero ao ganhar o risco" : target === "zerocedo" ? "zero a zero assim que positivo" : wayOf(target) === "lucro" ? `lucro de R$ ${target.slice(5)}` : `alvo ${target}`);
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 function Status({ row }: { row: Row }) {
   const s = STATUS[row.status];

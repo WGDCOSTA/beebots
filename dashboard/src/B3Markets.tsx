@@ -1,12 +1,18 @@
-// #/b3/mercados: the stock indexes of the world, how much each moved, and when it opens, in Brasília's time. To look at
+// #/b3/mercados: the stock indexes of the world, how much each moved, and when it opens, in the time of who looks. To look at
 // only: no bee follows these prices, which come up to 20 minutes late.
 import { useEffect, useState } from "react";
 import { Choice, Head, Login, number, useAnswer } from "./B3Shell";
 import { Waiting } from "./B3Tape";
 import { WorldMap } from "./B3WorldMap";
+import { HERE, PLACE } from "./b3Time";
 
 type Region = "americas" | "europa" | "asia" | "oriente" | "outros";
-export type State = "aberta" | "almoco" | "fechada" | "parada";
+export type State = "aberta" | "almoco" | "fechada" | "feriado" | "parada";
+interface DayOff {
+  date: string;
+  sure: boolean;
+  hours: [number, number] | null;
+}
 export interface Market {
   id: string;
   name: string;
@@ -28,20 +34,23 @@ export interface Market {
   phase: { state: State; until: number | null } | null;
   /** The one under way, or the next. */
   session: [number, number] | null;
+  /** Days off and shorter ones, of the next 30 days. */
+  off: DayOff[];
 }
 export interface World {
   now: number;
   day: number;
+  end: number;
   markets: Market[];
 }
 type Shown = "todos" | "abertas" | Region;
 type Order = "regiao" | "day" | "week" | "month";
 
 const REGIONS: Array<[Region, string]> = [["americas", "Américas"], ["europa", "Europa"], ["asia", "Ásia e Oceania"], ["oriente", "Oriente Médio e África"], ["outros", "Dólar, petróleo, metais e medo"]];
-export const STATES: Record<State, string> = { aberta: "● Aberta", almoco: "◐ Almoço", fechada: "○ Fechada", parada: "■ Sem negócios" };
+export const STATES: Record<State, string> = { aberta: "● Aberta", almoco: "◐ Almoço", fechada: "○ Fechada", feriado: "✕ Feriado", parada: "■ Sem negócios" };
 const EVERY_MS = 60_000;
 const DAY_MS = 86_400_000;
-const zone = { timeZone: "America/Sao_Paulo" } as const;
+const zone = { timeZone: HERE } as const;
 export const clock = new Intl.DateTimeFormat("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" });
 const dayOf = new Intl.DateTimeFormat("pt-BR", { ...zone, day: "2-digit", month: "2-digit" });
 const weekday = new Intl.DateTimeFormat("pt-BR", { ...zone, weekday: "long" });
@@ -49,7 +58,7 @@ export const tone = (x: number | null) => (x === null || Math.abs(x) < 0.00005 ?
 export const move = (x: number | null) => (x === null ? "—" : `${Math.abs(x) < 0.00005 ? "=" : x > 0 ? "▲" : "▼"} ${number(Math.abs(100 * x), 2)}%`);
 
 export function B3Markets() {
-  const [answer, again] = useAnswer<World>("/b3/mercados");
+  const [answer, again] = useAnswer<World>(`/b3/mercados?fuso=${encodeURIComponent(HERE)}`);
   // The last ones stay on the screen while the next come.
   const [kept, setKept] = useState<World | null>(null);
   useEffect(() => {
@@ -111,6 +120,7 @@ function Body({ w, again }: { w: World; again: () => void }) {
         {next[0] && ` Próxima a abrir: ${next.filter((m) => m.phase!.until === next[0]!.phase!.until).slice(0, 3).map((m) => m.name).join(", ")}, ${whenOf(next[0].phase!.until!, w.now)}.`}
       </p>
       <WorldMap w={w} onChange={again} />
+      <Holidays markets={exchanges} />
       <div className="b3-choices">
         <Choice label="Quais mercados" options={[["todos", "Todos"], ["abertas", "Abertas agora"], ...REGIONS.map(([id, name]): [Shown, string] => [id, id === "outros" ? "Dólar e matérias-primas" : name])]} value={shown} onChange={setShown} />
         <Choice label="Ordem" options={[["regiao", "Por região"], ["day", "Alta no dia"], ["week", "Na semana"], ["month", "No mês"]]} value={order} onChange={setOrder} />
@@ -131,7 +141,7 @@ function Body({ w, again }: { w: World; again: () => void }) {
         : cards([...here].sort((a, b) => (b[order] ?? -Infinity) - (a[order] ?? -Infinity)))}
       <details>
         <summary>Como ler</summary>
-        <p className="b3-lead">Todos os horários são de Brasília e os normais de cada bolsa. “Sem negócios” quer dizer que ela deveria estar aberta, mas os preços pararam: é o que acontece em feriados e em dias mais curtos.</p>
+        <p className="b3-lead">Todos os horários estão no fuso deste computador ({PLACE}). Os feriados e os dias mais curtos de cada bolsa estão cadastrados até o fim de 2027. “Previsto” quer dizer que a bolsa ainda não confirmou a data. “Sem negócios” quer dizer que ela deveria estar aberta, mas os preços pararam.</p>
         <p className="b3-lead">Dia anterior é a sessão antes da última. Semana, mês e ano contam desde o último fechamento da semana, do mês e do ano anteriores, na moeda de cada país. Um traço quer dizer que a fonte não traz os dias antigos daquele índice.</p>
         <p className="b3-lead">A barra de 12 meses mostra onde o preço está entre o menor e o maior valor do último ano.</p>
       </details>
@@ -191,21 +201,63 @@ function Card({ m, w }: { m: Market; w: World }) {
   );
 }
 
-/** Brasília's day, with the part of it when the exchange is open. */
+const dateOf = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" });
+const dayText = (date: string) => dateOf.format(Date.parse(date)).replace(".,", "");
+const offText = (d: DayOff) => (d.hours ? `${clock.format(d.hours[0])} a ${clock.format(d.hours[1])}` : d.sure ? "não abre" : "não abre (previsto)");
+
+/** Which countries stop, day by day. */
+function Holidays({ markets }: { markets: Market[] }) {
+  const days = new Map<string, { closed: string[]; short: string[] }>();
+  for (const m of markets)
+    for (const d of m.off) {
+      const x = days.get(d.date) ?? { closed: [], short: [] };
+      const name = `${m.country}${d.hours ? ` (${offText(d)})` : d.sure ? "" : " (previsto)"}`;
+      const list = d.hours ? x.short : x.closed;
+      if (!list.includes(name)) list.push(name);
+      days.set(d.date, x);
+    }
+  if (!days.size) return null;
+  return (
+    <details className="b3-off">
+      <summary>Feriados e dias mais curtos nos próximos 30 dias</summary>
+      <dl>
+        {[...days].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, x]) => (
+          <div key={date}>
+            <dt>{dayText(date)}</dt>
+            <dd>
+              {x.closed.length > 0 && <p>✕ Não abrem: {x.closed.join(", ")}.</p>}
+              {x.short.length > 0 && <p>Horário menor: {x.short.join(", ")}.</p>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="b3-muted">A data é a de cada país; os horários estão no seu fuso ({PLACE}).</p>
+    </details>
+  );
+}
+
+/** The day here, with the part of it when the exchange is open. */
 function Hours({ m, w, state, until }: { m: Market; w: World; state: State; until: number | null }) {
-  const at = (ts: number) => `${(100 * (ts - w.day)) / DAY_MS}%`;
-  const spans = m.hours.map(([a, b]) => `${clock.format(a)} a ${b === w.day + DAY_MS ? "24:00" : clock.format(b)}`);
+  const at = (ts: number) => `${(100 * (ts - w.day)) / (w.end - w.day)}%`;
+  // The holiday of today is already told.
+  const next = m.off[state === "feriado" ? 1 : 0];
+  const spans = m.hours.map(([a, b]) => `${clock.format(a)} a ${b === w.end ? "24:00" : clock.format(b)}`);
   return (
     <div className="b3-hours-of">
       <div className="b3-clock" aria-hidden>
         {m.hours.map(([a, b]) => (
-          <i key={a} style={{ left: at(a), width: `${(100 * (b - a)) / DAY_MS}%` }} />
+          <i key={a} style={{ left: at(a), width: `${(100 * (b - a)) / (w.end - w.day)}%` }} />
         ))}
         <b style={{ left: at(w.now) }} />
       </div>
       <p>
-        {spans.length ? `Hoje: ${spans.join(" · ")}` : "Não abre hoje"}
+        {spans.length ? `Hoje: ${spans.join(" · ")}` : state === "feriado" ? "Feriado: não abre hoje" : "Não abre hoje"}
         <span className="b3-muted b3-sub">{until === null ? "" : `${state === "aberta" ? "Fecha" : "Abre"} ${whenOf(until, w.now)}`}</span>
+        {next && (
+          <span className="b3-muted b3-sub">
+            {dayText(next.date)}: {offText(next)}
+          </span>
+        )}
       </p>
     </div>
   );

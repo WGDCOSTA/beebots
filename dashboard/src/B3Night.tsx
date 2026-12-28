@@ -1,9 +1,10 @@
 // The markets abroad on #/b3, and the bee in training that follows the night of the S&P 500.
 import { BeeFace, beeName } from "./B3Bee";
 import type { NightTradeView, NightView } from "./B3Feed";
-import { money, Num, number, Table } from "./B3Shell";
+import { hour, money, Num, number, Table } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const plain = (reais: number) => money(reais).replace("+", "");
 const gain = (reais: number) => (reais === 0 ? plain(0) : money(reais));
 const tone = (x: number) => (x > 0 ? "b3-good" : x < 0 ? "b3-bad" : undefined);
@@ -142,7 +143,7 @@ export function Owl({ b }: { b: NightView["bee"] }) {
       <p className="b3-muted">{a.trades ? `${number(a.trades)} ${a.trades === 1 ? "operação" : "operações"}.` : "Nenhuma operação encerrada."} Cerca de 1 a 2 por semana.</p>
       <details>
         <summary>Como ela opera</summary>
-        <p>S&P 500 subiu forte à noite: compra o mini dólar às 9h05. Caiu forte: vende. Sai no stop ou no fim do pregão. Nos testes antigos lucrou, mas sem prova forte, e perdeu em dezembro de 2026.</p>
+        <p>S&P 500 subiu forte à noite: compra o mini dólar às {hour("09:05")}. Caiu forte: vende. Sai no stop ou no fim do pregão. Nos testes antigos lucrou, mas sem prova forte, e perdeu em dezembro de 2026.</p>
       </details>
       {b.last.length > 0 && (
         <details>

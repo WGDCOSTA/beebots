@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { net } from "./B3Bars";
 import { digits, Num, number, signed, Table, type Asset } from "./B3Shell";
+import { HERE } from "./b3Time";
 
 export interface Flow {
   minutes: Array<[at: number, price: number, net: number]>;
@@ -12,7 +13,7 @@ export interface Flow {
   average: number;
 }
 const EVERY_MS = 10_000;
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 
 export function useFlow(asset: Asset, on: boolean): Flow | null {
   const [got, setGot] = useState<{ asset: Asset; flow: Flow | null } | null>(null);

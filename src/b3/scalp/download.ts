@@ -163,7 +163,7 @@ export async function collect(d: Net & { dir: string; now: number }): Promise<{ 
   let saved = 0;
   let empty = 0;
   const today = b3Date(d.now);
-  if (d.now < b3Time(today, READY) && isSession(today)) d.log("Os negócios de hoje só ficam completos à noite. Rode de novo depois das 21h.");
+  if (d.now < b3Time(today, READY) && isSession(today)) d.log("Os negócios de hoje só ficam completos à noite. Rode de novo depois das 21h de Brasília.");
   for (let date = lastReady(d.now); empty < END && date > move(today, -MAX_DAYS); date = lastSession(date)) {
     let found = false;
     for (const asset of ASSETS) {

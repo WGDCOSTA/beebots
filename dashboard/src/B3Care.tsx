@@ -1,6 +1,7 @@
 // The notices on the phone, the safety copy and the keys of the news, on #/b3/dados.
 import { useEffect, useState, type ReactNode } from "react";
 import { useAnswer } from "./B3Shell";
+import { HERE } from "./b3Time";
 
 interface Key {
   on: boolean;
@@ -13,7 +14,7 @@ interface Care {
   note: Key;
 }
 type Action = "celular" | "teste" | "copia" | "noticias" | "nota";
-const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const at = (ts: number) => when.format(ts).replace(",", " às");
 
 export function B3Care() {

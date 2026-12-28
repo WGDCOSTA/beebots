@@ -11,6 +11,7 @@ import { Card, state } from "./B3Live";
 import { Choice, Head, Login, NAME, Num, number, pct, signed, Table } from "./B3Shell";
 import { Waiting } from "./B3Tape";
 import { TradeChart } from "./B3TradeChart";
+import { HERE } from "./b3Time";
 
 const AFTER = [1, 3, 6] as const;
 /** The one in the headline: neither the next candle nor half a session. */
@@ -84,8 +85,8 @@ const ABOUT: Record<Id, About> = {
   },
 };
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const full = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
+const full = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const EXPECTS: Record<Side, string> = { "1": "▲ os livros esperam alta", "0": "○ os livros não esperam nada", "-1": "▼ os livros esperam queda" };
 const ARROW: Record<Side, string> = { "1": "▲", "0": "○", "-1": "▼" };
 const valueOf = (i: Item) => (i.value === null ? "—" : i.id === "placar" || i.id === "roc" || i.id === "macd" ? signed(i.value, ABOUT[i.id].d) : signed(i.value, ABOUT[i.id].d).replace("+", "")) + (i.id === "roc" && i.value !== null ? "%" : "");

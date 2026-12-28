@@ -23,7 +23,7 @@ const codeOf = (c: Change): string => (c.piece === "horario" ? `h${c.from}-${c.u
 export const childId = (parent: string, c: Change): string => `${parent}~${codeOf(c)}`;
 
 export function labelOf(c: Change): string {
-  if (c.piece === "horario") return `só das ${c.from}h às ${c.until}h`;
+  if (c.piece === "horario") return `só das ${c.from}h às ${c.until}h de Brasília`;
   if (c.piece === "mercado") return `só com mercado ${CLIMATE[c.kind]}`;
   if (c.piece === "stop") return `stop ${br(c.times)} ${c.times >= 2 ? "vezes" : "vez"}`;
   return `saída ${c.target === "surf" ? "Surf" : c.target === "curto" ? "no alvo curto" : c.target === "longo" ? "no alvo longo" : `com lucro de R$ ${c.target.slice("lucro".length)}`}`;

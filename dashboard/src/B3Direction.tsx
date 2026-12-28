@@ -13,7 +13,7 @@ export function Direction({ asset, o }: { asset: Asset; o: OutlookView | null })
   return (
     <article className="b3-bee">
       <h3>{NAME[asset]}</h3>
-      {!o && <p>○ Aparece às 9h30, com o pregão aberto e as cotações ao vivo.</p>}
+      {!o && <p>○ Aparece às {hour("09:30")}, com o pregão aberto e as cotações ao vivo.</p>}
       {o && !o.day && (
         <>
           <p className="b3-direction">○ Sem direção</p>

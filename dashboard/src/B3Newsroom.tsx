@@ -3,9 +3,10 @@
 import { BeeFace, beeName } from "./B3Bee";
 import type { CriticView, RoomView } from "./B3Feed";
 import { number } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const day = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const NAME = { WIN: "mini índice", WDO: "mini dólar", XAU: "ouro" } as const;
 type Name = keyof typeof NAME;
 const list = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} e ${a.at(-1)}`);

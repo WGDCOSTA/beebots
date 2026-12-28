@@ -29,6 +29,14 @@ body:has(.b3),
   margin: 0;
   color: var(--text-2);
 }
+.b3-times {
+  display: flex;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.b3-times strong {
+  color: var(--text);
+}
 .b3-head button {
   margin-left: auto;
 }
@@ -1603,6 +1611,9 @@ body:has(.b3),
 .b3-is-fechada {
   --state: #a9a7b4;
 }
+.b3-is-feriado {
+  --state: #d29be8;
+}
 .b3-is-parada {
   --state: var(--critical-text);
 }
@@ -1638,6 +1649,11 @@ body:has(.b3),
 }
 .b3-is-almoco > i {
   background: linear-gradient(90deg, var(--state) 50%, transparent 50%);
+}
+.b3-is-feriado > i {
+  border-radius: 1px;
+  background: var(--state);
+  transform: rotate(45deg) scale(0.85);
 }
 .b3-is-parada > i {
   border-radius: 1px;
@@ -1870,5 +1886,30 @@ body:has(.b3),
   /* The next six are enough until the others are asked for. */
   .b3-clocks:not(.b3-all) > :nth-child(n + 7):not([aria-pressed="true"]) {
     display: none;
+  }
+}
+.b3-off {
+  margin: 16px 0;
+}
+.b3-off dl {
+  margin: 8px 0;
+}
+.b3-off dl > div {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--grid);
+}
+.b3-off dt {
+  font-weight: 600;
+}
+.b3-off dd,
+.b3-off dd p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .b3-off dl > div {
+    grid-template-columns: 1fr;
   }
 }

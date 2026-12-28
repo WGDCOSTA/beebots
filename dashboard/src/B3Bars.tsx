@@ -1,8 +1,9 @@
 // Bought less sold by the aggressors in each quarter of an hour of the day. One axis, with zero in the middle.
 import { useState, type KeyboardEvent } from "react";
 import { number, Num, Table } from "./B3Shell";
+import { HERE } from "./b3Time";
 
-const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 const QUARTER = 15 * 60_000;
 const span = (at: number) => `${clock.format(at)} às ${clock.format(at + QUARTER)}`;
 export const net = (x: number) => (x === 0 ? "igual" : `${number(Math.abs(x))} a mais de ${x > 0 ? "compra" : "venda"}`);

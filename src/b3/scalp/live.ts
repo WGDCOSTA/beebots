@@ -17,6 +17,7 @@ import { fromStore } from "./lab.js";
 import type { LiveSignal, LiveStore, Result } from "./live-store.js";
 import { reasonOf } from "./reasons.js";
 import { carry, COST, distanceTo, ENTRY_TICKS, EXIT_TICKS, HOLD, lastEntry, onTick, simulateDay } from "./sim.js";
+import { hourAt } from "../here.js";
 
 const MINUTE = 60_000;
 /** The reader sends a minute one to three seconds after it ends. Later than this nobody should act on it. */
@@ -393,10 +394,12 @@ export class LiveSignals {
     const session = sessionOn(kindOf(asset), this.date);
     if (session.status !== "open" || now >= session.closeMs) return "pregão fechado";
     const { from, until } = reasonOf(method);
-    const hour = (now - Date.parse(`${this.date}T00:00:00-03:00`)) / (60 * MINUTE);
+    const start = Date.parse(`${this.date}T00:00:00-03:00`);
+    const hour = (now - start) / (60 * MINUTE);
+    const here = (h: number) => hourAt(start + h * 60 * MINUTE);
     if (now >= lastEntry(session) || (until && hour >= until)) return "sem novas entradas hoje";
-    if (from && hour < from) return `esperando · entra das ${from}h às ${until}h`;
-    return until ? `esperando · só entra até ${until}h` : "esperando";
+    if (from && hour < from) return `esperando · entra das ${here(from)} às ${here(until ?? 24)}`;
+    return until ? `esperando · só entra até ${here(until)}` : "esperando";
   }
 
   private show(side: Side, s: LiveSignal, quote: AssetView | null, now: number): SignalView {

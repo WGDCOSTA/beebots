@@ -1,7 +1,8 @@
 // The diary of the signals, over the lab's results in #/b3/scalper: what the frozen rules did in days that nobody had
 // seen, and how the market answered to those who hit it.
 import { useState, type ReactNode } from "react";
-import { Choice, date, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
+import { Choice, date, hour, money, NAME, Num, number, pct, Table, useAnswer, type Asset } from "./B3Shell";
+import { HERE } from "./b3Time";
 
 type Minutes = 1 | 5 | 15 | 30;
 interface Report {
@@ -38,7 +39,7 @@ const AFTER: Minutes[] = [1, 5, 15, 30];
 const ENOUGH = 60;
 const VERDICT: Record<number, string> = { 250: "primeiro", 500: "segundo", 750: "último" };
 
-const when = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const signed = (x: number, d: number) => `${x < 0 ? "−" : "+"}${number(Math.abs(x), d)}`;
 const plural = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
 
@@ -56,7 +57,7 @@ export function B3Diary() {
       <h2>Diário dos sinais</h2>
       {"empty" in answer.data ? (
         <>
-          <p className="b3-lead">Ainda vazio. Rode este comando toda noite, depois das 21h, na pasta do projeto:</p>
+          <p className="b3-lead">Ainda vazio. Rode este comando toda noite, depois das {hour("21:00")}, na pasta do projeto:</p>
           <pre>pnpm b3:scalp diario</pre>
         </>
       ) : (
