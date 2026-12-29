@@ -20,7 +20,7 @@ function orders(past: C[], today: C[], tick = 5): Array<Order | null | undefined
 
 describe("the stochastic that is only watched", () => {
   it("sells on the candle that enters overbought, the same ones that the page of indicators shows, and never buys", () => {
-    const { side } = read([...YESTERDAY, ...TODAY]).estocastico;
+    const { side } = read([...YESTERDAY, ...TODAY], "estocastico");
     const enters = TODAY.map((_, i) => side[108 + i] === -1 && side[107 + i] !== -1);
     expect(enters.filter(Boolean).length).toBeGreaterThan(1);
     const got = orders(YESTERDAY, TODAY);

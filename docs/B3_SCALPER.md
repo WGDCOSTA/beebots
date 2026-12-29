@@ -152,9 +152,25 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 ### A página de indicadores
 
-`#/b3/indicadores` mostra IFR (RSI), MACD, estocástico, ADX, ROC, CCI e MFI do mini índice, do mini dólar e do ouro, em candles de 1, 5, 15, 30 e 60 minutos. O **Placar** soma quantos esperam alta menos quantos esperam queda. Cada um traz o valor, o mostrador, o gráfico, a explicação e, no lugar de uma "confiança", **quantas vezes a mesma leitura deu certo em dias antigos**. Só candles fechados contam.
+`#/b3/indicadores` lê **42 indicadores** do mini índice, do mini dólar e do ouro (33 no ouro), em candles de 1, 5, 15, 30 e 60 minutos. No lugar de uma "confiança", cada um mostra **quantas vezes a mesma leitura deu certo em dias antigos**.
 
-**O gráfico** é de candles, com o indicador embaixo, e guarda até 300 candles. Arraste para ver o passado, use + e − (ou dois dedos no celular) para aproximar e **Agora** para voltar. Com a cotação ao vivo, o
+| Família | Indicadores |
+|---|---|
+| Tendência | Médias 9 e 21, média de 200, Hull, VWMA, MACD, ADX, Ichimoku, SAR, SuperTrend, Aroon, Vortex, TRIX |
+| Força do movimento | IFR, IFR estocástico, estocástico, Williams %R, CCI, ROC, Ultimate, Awesome, TSI |
+| Volatilidade | Bollinger, Keltner, Donchian, ATR, desvio padrão, Choppiness, aperto |
+| Volume | MFI, OBV, CMF, acumulação e distribuição, VWAP, Force Index, perfil de volume, volume relativo |
+| Níveis de preço | Pivôs, Camarilla, Fibonacci, máxima e mínima de ontem, faixa da abertura, números redondos |
+
+- **Placar das famílias:** cada família tem um voto. Ela vota quando um lado passa o outro em pelo menos um terço dos membros. Há maioria com 2 votos de diferença. ATR, desvio, Choppiness, aperto e volume relativo não votam: dizem quanto o preço anda, não o lado.
+- **Sua escolha:** desmarque o que não usa e mude os períodos. Fica guardado no navegador. Com outro período, ou com indicadores desmarcados no placar, a página diz que o acerto não foi medido.
+- **Por que o preço está andando:** compara os últimos 6 candles com o comum e lista o que aconteceu junto: níveis cruzados, agressores, notícias, agenda e mercado de fora. Acontecer junto não prova a causa. Sem nada, a página diz "Sem causa visível".
+- **Marcações:** quem entrou numa leitura em cada candle, as reações dos agressores e as operações simuladas, da mais nova para a mais antiga.
+- **Os agressores** aparecem ao lado do placar, sem votar: não há anos antigos de agressão para medir.
+- As leituras usam só candles fechados. Quando o candle em formação mudaria uma delas, o cartão avisa.
+- **Para acrescentar um indicador:** a conta vai em `src/b3/indicators/calc.ts`, as palavras em `about.ts` e o acerto contado em `counts.ts`.
+
+**O gráfico** é de candles e guarda até 300. Cabem 3 indicadores sobre o preço, mais o que está em exame, sobre o preço ou embaixo. Bolinhas marcam onde ele entrou numa leitura. Arraste para ver o passado, use + e − (ou dois dedos no celular) para aproximar e **Agora** para voltar. Com a cotação ao vivo, o
 último candle se mexe a cada segundo; o indicador só usa candles fechados. O mesmo gráfico está na aba Scalper, em 1, 5 e 15 minutos.
 
 - Ele marca as operações **simuladas** do time. Ao escolher uma na lista, aparecem a entrada, o stop e o alvo. As regras em observação só aparecem quando escolhidas.
@@ -174,16 +190,19 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 | Ativo | Combinações | No acaso | Acertou mais, sem pagar o custo | Errou mais | Pagou o custo |
 |---|---|---|---|---|---|
-| Mini índice | 240 | 231 | 8 | 0 | 1 |
-| Mini dólar | 240 | 233 | 6 | 1 | 0 |
-| Ouro | 210 | 69 | 71 | 70 | 0 |
+| Mini índice | 1.140 | 1.100 | 18 | 19 | 3 |
+| Mini dólar | 1.140 | 1.110 | 13 | 17 | 0 |
+| Ouro | 900 | 314 | 190 | 396 | 0 |
 
-- Com mais de mil casos, o acerto ficou entre 44% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
-- A única que pagou foi o estocástico sobrecomprado do mini índice em 5 minutos, 6 candles depois: 52,9% em 4.716 casos, com média de 18,6 e 23,4 pontos contra 17,5 de custo. Em 690 combinações, uma dessas pode ser sorte. Ela está [em observação](#o-estocástico-em-observação) desde a versão 6 das regras.
-- No ouro, comprar o sobrevendido acertou um pouco mais e seguir a tendência errou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,35 por onça.
-- O Placar não acertou mais que os indicadores sozinhos.
+- Com mais de mil casos, o acerto ficou entre 43% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
+- Três pagaram, todas no mini índice: estocástico sobrecomprado em 5 minutos, 6 candles depois (52,9% de 4.716 casos); Ultimate sobrecomprado em 5 minutos, 3 candles depois (55,3% de 970); e SuperTrend virando para baixo em 30 minutos, 6 candles depois (61,1% de 252). Em 3.180 combinações, isso pode ser sorte. O estocástico está [em observação](#o-estocástico-em-observação) desde a versão 6 das regras.
+- No ouro, seguir a tendência costumou errar mais que o acaso, e apostar na volta acertou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,65 por onça.
+- O placar das famílias não acertou mais que o acaso no mini índice. Juntar indicadores não criou uma vantagem.
+- **O que funcionou foi medir a agitação:** com o ATR alto, o preço andou depois de 1,04 a 1,49 vez o comum, quase sempre acima de 1,15, nos três ativos. Isso ajuda no tamanho do stop, não no lado.
 
-**Limites:** o ouro não tem MFI, porque o histórico não traz o volume. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Só a Gangorra, em treino, segue uma leitura desta página.
+**Correção:** no mini índice, os candles de 2010 a 2014 não trazem o volume de verdade. O MFI tinha sido medido com eles. Agora, tudo o que usa volume no mini índice, e também o placar, conta só de jun/2021 a out/2023, em duas metades.
+
+**Limites:** o ouro não tem os indicadores de volume, porque o histórico não o traz. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Só a Gangorra, em treino, segue uma leitura desta página.
 
 ### A página de evolução
 

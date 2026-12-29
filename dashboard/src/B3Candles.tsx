@@ -2,7 +2,7 @@
 //
 // TradingView Lightweight Charts™
 // Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
-import { type AutoscaleInfo, CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineSeries, LineStyle, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time, type UTCTimestamp } from "lightweight-charts";
+import { type AutoscaleInfo, CandlestickSeries, createChart, createSeriesMarkers, HistogramSeries, LineSeries, LineStyle, LineType, type IChartApi, type IPriceLine, type ISeriesApi, type ISeriesMarkersPluginApi, type SeriesMarker, type Time, type UTCTimestamp } from "lightweight-charts";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { barAt, fits, type Bar, type Trade } from "./b3Prices";
 import { number } from "./B3Shell";
@@ -22,6 +22,17 @@ export interface Lower {
   digits: number;
 }
 
+/** Drawn over the prices: its main line, then the others, thinner. */
+export interface Over {
+  id: string;
+  tone: string;
+  /** Dots, or levels that hold and then jump. */
+  shape: "line" | "dots" | "steps";
+  values: Array<Array<number | null>>;
+}
+/** A candle where the indicator looked at entered a reading; 0 when it has no side. */
+export type Turn = [at: number, side: -1 | 0 | 1];
+
 const MINUTE = 60_000;
 const HEIGHT = 340;
 const LOWER = 160;
@@ -38,7 +49,7 @@ interface Parts {
   color: (name: string, tone?: string) => string;
 }
 
-export default function B3Candles({ bars, minutes, d, lower, trades, chosen, forming }: { bars: Bar[]; minutes: number; d: number; lower?: Lower; trades: Trade[]; chosen: Trade | null; /** How many of the last are not closed. */ forming: number }) {
+export default function B3Candles({ bars, minutes, d, lower, over = [], turns = [], trades, chosen, forming }: { bars: Bar[]; minutes: number; d: number; lower?: Lower; over?: Over[]; turns?: Turn[]; trades: Trade[]; chosen: Trade | null; /** How many of the last are not closed. */ forming: number }) {
   const box = useRef<HTMLDivElement>(null);
   const [parts, setParts] = useState<Parts | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -103,8 +114,12 @@ export default function B3Candles({ bars, minutes, d, lower, trades, chosen, for
     price.applyOptions({ priceFormat: { type: "custom", minMove: 10 ** -d, formatter: (x: number) => number(x, d) } });
     price.setData(bars.map((b) => ({ time: timeOf(b), open: b.o, high: b.h, low: b.l, close: b.c })));
     volume.setData(bars.some((b) => b.vol) ? bars.map((b) => ({ time: timeOf(b), value: b.vol })) : []);
-    marks.setMarkers(
-      trades
+    marks.setMarkers([
+      ...turns.flatMap(([at, side]): Array<SeriesMarker<Time>> => {
+        const k = bars.findIndex((b) => b.at === at);
+        return k < 0 ? [] : [{ time: timeOf(bars[k]!), position: side < 0 ? "aboveBar" : "belowBar", shape: "circle", size: 0.7, color: side ? color("--series", side > 0 ? "b3-buy" : "b3-sell") : color("--text-2"), text: "" }];
+      }),
+      ...trades
         .filter((t) => t.team || t === chosen)
         .flatMap((t): Array<SeriesMarker<Time>> => {
           const [i, j] = [barAt(bars, minutes, t.at), t.end && barAt(bars, minutes, t.end.at)];
@@ -113,9 +128,8 @@ export default function B3Candles({ bars, minutes, d, lower, trades, chosen, for
             ...(i === null ? [] : [{ time: timeOf(bars[i]!), position: t.side > 0 ? ("belowBar" as const) : ("aboveBar" as const), shape: t.side > 0 ? ("arrowUp" as const) : ("arrowDown" as const), color: tone, text: t.side > 0 ? "Compra" : "Venda" }]),
             ...(j === null ? [] : [{ time: timeOf(bars[j]!), position: t.side > 0 ? ("aboveBar" as const) : ("belowBar" as const), shape: "square" as const, color: color("--text-2"), text: "Saída" }]),
           ];
-        })
-        .sort((a, b) => Number(a.time) - Number(b.time)),
-    );
+        }),
+    ].sort((a, b) => Number(a.time) - Number(b.time)));
     if (!shown.current && bars.length) {
       shown.current = true;
       const n = box.current!.clientWidth < 600 ? 45 : 90;
@@ -168,6 +182,37 @@ export default function B3Candles({ bars, minutes, d, lower, trades, chosen, for
   }, [parts, id]);
   useEffect(() => {
     drawn.current.forEach((s, k) => s.setData(bars.map((b, i) => ({ time: timeOf(b), ...(lower!.lines[k]!.values[i] != null && { value: lower!.lines[k]!.values[i]! }) }))));
+  });
+
+  const above = useRef<Array<Array<ISeriesApi<"Line">>>>([]);
+  const names = over.map((o) => `${o.id} ${o.tone} ${o.values.length}`).join();
+  useEffect(() => {
+    if (!parts) return;
+    const { chart, color } = parts;
+    above.current = over.map((o) =>
+      o.values.map((_, k) =>
+        chart.addSeries(LineSeries, {
+          color: color("--series", o.tone),
+          lineWidth: k ? 1 : 2,
+          lineStyle: k ? LineStyle.Dashed : LineStyle.Solid,
+          lineType: o.shape === "steps" ? LineType.WithSteps : LineType.Simple,
+          ...(o.shape === "dots" && { lineVisible: false, pointMarkersVisible: true, pointMarkersRadius: 1.5 }),
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+          // A far line must not flatten the candles.
+          autoscaleInfoProvider: () => null,
+        }),
+      ),
+    );
+    return () => {
+      const all = above.current.flat();
+      above.current = [];
+      if (box.current?.firstChild) for (const s of all) chart.removeSeries(s);
+    };
+  }, [parts, names]);
+  useEffect(() => {
+    above.current.forEach((lines, n) => lines.forEach((s, k) => s.setData(bars.map((b, i) => ({ time: timeOf(b), ...(over[n]!.values[k]![i] != null && { value: over[n]!.values[k]![i]! }) })))));
   });
 
   const zoom = (by: number) => {

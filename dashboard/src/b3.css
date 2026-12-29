@@ -2124,3 +2124,236 @@ body:has(.b3),
     gap: 2px 8px;
   }
 }
+
+/* #/b3/indicadores */
+.b3-s-yellow {
+  --series: #d28e05;
+}
+.b3-s-violet {
+  --series: #9887ef;
+}
+.b3-s-text {
+  --series: #efefef;
+}
+.b3-i-votes {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.b3-i-votes > div:first-child {
+  border-color: var(--axis);
+}
+.b3-i-votes .b3-duel {
+  margin: 6px 0 4px;
+}
+.b3-i-none {
+  --series: var(--axis);
+}
+.b3-i-desk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  align-items: start;
+  gap: 12px;
+}
+.b3-i-spot {
+  scroll-margin-top: 76px;
+}
+.b3-i-detail {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.b3 .b3-i-x {
+  min-width: 28px;
+  min-height: 28px;
+  margin-left: 2px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.b3-i-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--series);
+}
+.b3-i-add {
+  max-width: 340px;
+  margin-bottom: 8px;
+}
+.b3-i-lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.b3-i-lines > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 12px;
+}
+.b3-i-lines dt {
+  color: var(--text-2);
+}
+.b3-i-lines dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.b3-i-detail > :last-child {
+  grid-column: 1 / -1;
+}
+.b3-i-detail h4 {
+  margin: 12px 0 6px;
+}
+.b3-i-set {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  margin: 12px 0;
+}
+.b3-i-set label {
+  display: grid;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: 0.875em;
+}
+.b3-i-set input {
+  box-sizing: border-box;
+  width: 6.5em;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+}
+.b3-i-why,
+.b3-i-marks,
+.b3-i-cards {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.b3-i-why li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.b3-i-marks li {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.5;
+}
+.b3-i-marks time {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.b3-i-marks li > div {
+  display: grid;
+}
+.b3 .b3-i-link {
+  min-height: 24px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-color: var(--axis);
+  text-underline-offset: 3px;
+}
+.b3-i-all > .b3-live-head {
+  margin-top: 24px;
+}
+.b3-i-all > .b3-live-head h2 {
+  margin: 0;
+}
+.b3-i-family {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 18px 0 8px;
+}
+.b3-i-family h3 {
+  margin: 0;
+}
+.b3-i-family button {
+  margin-left: auto;
+}
+.b3-i-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+}
+.b3-i-cards li {
+  position: relative;
+  display: grid;
+}
+.b3-i-cards input {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #338ced;
+}
+.b3-i-cards button {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-color: var(--line);
+  background: var(--card);
+  text-align: left;
+}
+.b3-i-cards button[aria-pressed="true"] {
+  border-color: var(--text);
+  background: var(--card-2);
+}
+.b3-i-cards button > span:first-child {
+  padding-right: 32px;
+  color: var(--text-2);
+}
+.b3-i-cards em {
+  font-style: normal;
+}
+.b3-i-cards strong {
+  font-size: 1.25em;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.b3-i-cards .b3-muted {
+  font-size: 0.875em;
+}
+.b3-i-side {
+  padding-left: 8px;
+  border-left: 3px solid var(--series, var(--axis));
+}
+.b3-i-off button {
+  opacity: 0.5;
+}
+@media (max-width: 1100px) {
+  .b3-i-desk,
+  .b3-i-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .b3-i-votes,
+  .b3-i-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .b3-i-family button {
+    margin-left: 0;
+  }
+}

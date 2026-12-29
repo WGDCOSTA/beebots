@@ -1,53 +1,28 @@
 // The candles of a market and its indicators, asked for every few seconds.
 import { useEffect, useState } from "react";
-import type { Bar, Market } from "./b3Prices";
+import type { BoardView, Item, Past, Shown, Sides, Stir } from "../../src/b3/indicators/board.js";
+import type { Id } from "../../src/b3/indicators/calc.js";
+import type { Market } from "./b3Prices";
+import { FACTORY, tasteIn, type Taste } from "./b3Taste";
 
-export type Id = "ifr" | "macd" | "estocastico" | "adx" | "roc" | "cci" | "mfi" | "placar";
+export { FACTORY, MOST, type Taste } from "./b3Taste";
+
+export type { Id, Item, Past, Shown, Sides, Stir };
+export type Board = BoardView;
 export type Side = -1 | 0 | 1;
-export interface Past {
-  n: number;
-  share: number;
-  chance: number;
-  luck: number;
-  shares: [number, number];
-  points: [number, number];
-  verdict: "acaso" | "contra" | "nao-paga" | "paga";
-}
-export type After = [Past | null, Past | null, Past | null];
-export interface Item {
-  id: Id;
-  value: number | null;
-  lines: Array<Array<number | null>>;
-  side: Side;
-  age: number;
-  past: { rise: After; fall: After };
-}
-export interface Board {
-  market: Market;
-  minutes: number;
-  at: number | null;
-  price: number | null;
-  stale: boolean;
-  have: number;
-  need: number;
-  candles: Bar[];
-  /** Not closed yet: only for the chart. */
-  open: Bar[];
-  items: Item[];
-  cost: number;
-  periods: [string, string];
-}
+const KEY = "b3-indicadores";
 const EVERY_MS = 5_000;
 
-export function useBoard(market: Market, minutes: string): [Board | null, string | null] {
+/** `ask`: what goes after the address. Until the new answer comes, the one before stays. */
+export function useBoard(market: Market, minutes: string, ask = ""): [Board | null, string | null] {
   const [got, setGot] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     const stop = new AbortController();
     setError(null);
-    const ask = async () => {
+    const get = async () => {
       try {
-        const r = await fetch(`/b3/indicadores/${market}/${minutes}`, { cache: "no-store", signal: stop.signal });
+        const r = await fetch(`/b3/indicadores/${market}/${minutes}${ask}`, { cache: "no-store", signal: stop.signal });
         if (r.ok) setGot((await r.json()) as Board);
         // Without a session the page is already asking for the password.
         setError(r.ok || r.status === 401 ? null : "Os preços não chegaram. O programa tenta de novo sozinho.");
@@ -55,12 +30,33 @@ export function useBoard(market: Market, minutes: string): [Board | null, string
         if (!stop.signal.aborted) setError("Os indicadores não carregaram. O programa tenta de novo sozinho.");
       }
     };
-    void ask();
-    const t = setInterval(() => void ask(), EVERY_MS);
+    void get();
+    const t = setInterval(() => void get(), EVERY_MS);
     return () => {
       clearInterval(t);
       stop.abort();
     };
-  }, [market, minutes]);
+  }, [market, minutes, ask]);
   return [got?.market === market && String(got.minutes) === minutes ? got : null, error];
+}
+
+export function useTaste(): [Taste, (t: Taste) => void] {
+  const [taste, setTaste] = useState(() => {
+    try {
+      return tasteIn(localStorage.getItem(KEY));
+    } catch {
+      return FACTORY;
+    }
+  });
+  return [
+    taste,
+    (t) => {
+      setTaste(t);
+      try {
+        localStorage.setItem(KEY, JSON.stringify(t));
+      } catch {
+        // It lasts until the page closes.
+      }
+    },
+  ];
 }

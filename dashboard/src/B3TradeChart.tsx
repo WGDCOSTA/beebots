@@ -2,7 +2,7 @@
 import { lazy, Suspense, useState } from "react";
 import { useBoard, type Board } from "./b3Board";
 import { joined, tradesOf, type Trade } from "./b3Prices";
-import type { Lower } from "./B3Candles";
+import type { Lower, Over, Turn } from "./B3Candles";
 import type { B3Snapshot } from "./B3Feed";
 import { Choice, digits, NAME, number, type Asset } from "./B3Shell";
 import { Waiting } from "./B3Tape";
@@ -13,13 +13,17 @@ const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit"
 const full = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const nameOf = (t: Trade) => `${t.side > 0 ? "▲" : "▼"} ${full.format(t.at)} · ${t.name}${t.team ? "" : " (em observação)"}${t.open ? " · aberta" : ""}`;
 
-export function TradeChart({ b, live, d, lower }: { b: Board; live: B3Snapshot | null; d: number; lower?: Lower }) {
+/** The quote of this second, while there is one. */
+export function quoteOf(live: B3Snapshot | null, market: string) {
+  const a = live?.assets.find((x) => x.root === market);
+  return a?.state === "live" && a.last !== null && a.quoteTs !== null ? { price: a.last, at: a.quoteTs } : null;
+}
+
+export function TradeChart({ b, live, d, lower, over, turns }: { b: Board; live: B3Snapshot | null; d: number; lower?: Lower; over?: Over[]; turns?: Turn[] }) {
   const [picked, setPicked] = useState("");
   const trades = live ? tradesOf(live, b.market) : [];
   const chosen = trades.find((t) => t.key === picked) ?? trades.find((t) => t.team && t.open) ?? null;
-  const a = live?.assets.find((x) => x.root === b.market);
-  const quote = a?.state === "live" && a.last !== null && a.quoteTs !== null ? { price: a.last, at: a.quoteTs } : null;
-  const bars = joined(b, quote);
+  const bars = joined(b, quoteOf(live, b.market));
   return (
     <>
       {trades.length > 0 && (
@@ -36,7 +40,7 @@ export function TradeChart({ b, live, d, lower }: { b: Board; live: B3Snapshot |
         </label>
       )}
       <Suspense fallback={<Waiting>Carregando o gráfico</Waiting>}>
-        <B3Candles key={`${b.market}${b.minutes}`} bars={bars} minutes={b.minutes} d={d} trades={trades} chosen={chosen} forming={bars.length - b.candles.length} {...(lower && { lower })} />
+        <B3Candles key={`${b.market}${b.minutes}`} bars={bars} minutes={b.minutes} d={d} trades={trades} chosen={chosen} forming={bars.length - b.candles.length} {...(lower && { lower })} {...(over && { over })} {...(turns && { turns })} />
       </Suspense>
       {chosen && (
         <p className="b3-levels">
@@ -70,7 +74,7 @@ export const useChoice = () => useState<{ asset: Asset; size: (typeof SIZES)[num
 
 /** Among the live signals: prices only. */
 export function LiveChart({ live, choice: [{ asset, size }, choose] }: { live: B3Snapshot; choice: ReturnType<typeof useChoice> }) {
-  const [b, error] = useBoard(asset, size);
+  const [b, error] = useBoard(asset, size, "?linhas=");
   return (
     <section className="b3-panel b3-live-chart">
       <h3>Gráfico de candles</h3>

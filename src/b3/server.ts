@@ -29,7 +29,7 @@ import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
 import { ASSETS, type Asset } from "./scalp/download.js";
-import type { Board } from "./indicators/board.js";
+import { idsIn, settingsIn, type Board } from "./indicators/board.js";
 import { MINUTES } from "./indicators/past.js";
 import type { Brokers } from "./stats/brokers.js";
 import { outlook } from "./stats/outlook.js";
@@ -177,7 +177,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (part) return send(res, 200, { asset, flow: d.pressure.flow(asset, d.signals.view().assets.find((a) => a.asset === asset)?.symbol ?? null) });
       return statistics(asset, res);
     }
-    if (lab?.[1] === "indicadores") return indicators((lab[2] ?? "").split("/"), res);
+    if (lab?.[1] === "indicadores") return indicators((lab[2] ?? "").split("/"), new URLSearchParams((req.url ?? "").split("?")[1]), res);
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
@@ -261,11 +261,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     }
   }
 
-  async function indicators([name, size, ...more]: string[], res: ServerResponse): Promise<void> {
+  async function indicators([name, size, ...more]: string[], query: URLSearchParams, res: ServerResponse): Promise<void> {
     const market = ([...ASSETS, "XAU"] as const).find((m) => m === name);
     const minutes = MINUTES.find((m) => String(m) === size);
     if (!market || !minutes || more.length) return send(res, 404, { error: "not found" });
-    const view = await d.board.view(market, minutes).catch(() => null);
+    const view = await d.board.view(market, minutes, { settings: settingsIn(query.get("ajuste") ?? ""), ...(query.has("linhas") && { lines: idsIn(query.get("linhas")!) }) }).catch(() => null);
     send(res, view ? 200 : 503, view ?? { error: "Os preços não chegaram. O programa tenta de novo sozinho." });
   }
 

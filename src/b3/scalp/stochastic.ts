@@ -23,7 +23,7 @@ export const stochasticTop: Method = {
     return {
       next(c) {
         seen = [...seen, c].slice(-SEEN);
-        const { side, lines } = read(seen).estocastico;
+        const { side, lines } = read(seen, "estocastico");
         // Without a value before, nobody saw it enter.
         if (seen.length < SEEN || side.at(-1) !== -1 || side.at(-2) === -1 || Number.isNaN(lines[0]!.at(-2)!)) return null;
         return { side: -1, level: null, stop: c.c + away, target: { short: Infinity, long: Infinity }, breakeven: Infinity, candles: 1 };
