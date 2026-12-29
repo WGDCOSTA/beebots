@@ -5,6 +5,8 @@ import { BeeFace, beeName } from "./B3Bee";
 import { DirectionBrief } from "./B3Direction";
 import { ForexBrief, forexStatus, forexTerms } from "./B3Forex";
 import { GoldBrief, goldStatus } from "./B3Gold";
+import { indexOf } from "../../src/b3/indices/markets.js";
+import { move } from "./B3Markets";
 import { Card, POINT } from "./B3Live";
 import { NewsBrief, NewsStop } from "./B3Newsroom";
 import { AbroadBrief, Owl, OWL, owlStatus } from "./B3Night";
@@ -60,7 +62,7 @@ export function B3Home() {
 }
 
 function Front({ live, records }: { live: B3Snapshot; records: Past["rules"] }) {
-  const { team: t, signals: s, news, night, gold, forex } = live;
+  const { team: t, signals: s, news, night, gold, forex, indices } = live;
   const care = [news.warning, ...s.assets.map((a) => a.note && `${a.asset}: ${a.note}`)].filter((x): x is string => !!x);
   const old = (b: BeeView) => records.find((x) => x.method === b.method)?.old ?? null;
   return (
@@ -142,6 +144,18 @@ function Front({ live, records }: { live: B3Snapshot; records: Past["rules"] }) 
           <ForexBrief f={forex} />
           <a href="#/b3/forex">Ver a equipe, os pares e a calculadora</a>
         </article>
+        <article className="b3-panel">
+          <h2>EUA e índices</h2>
+          <ul className="b3-feed">
+            {indices.markets.map((m) => (
+              <li key={m.id}>
+                <strong>{m.name}</strong> {m.price === null ? "sem preço agora" : `${number(m.price, m.digits)} · ${move(m.change)}`}
+              </li>
+            ))}
+          </ul>
+          <p className="b3-muted">{indices.error ?? indices.gray ?? "Trampolim compra quedas fortes de poucos dias, com dinheiro fictício."}</p>
+          <a href="#/admin/indices">Abrir o painel dos EUA e dos índices</a>
+        </article>
       </div>
       <Limits t={t} />
     </>
@@ -222,7 +236,7 @@ interface Held {
   terms: string;
   aside?: string;
 }
-function doingOf({ team, signals: s, night, gold, forex }: B3Snapshot): Held[] {
+function doingOf({ team, signals: s, night, gold, forex, indices }: B3Snapshot): Held[] {
   const ends = (a: Asset, p: NonNullable<BeeView["position"]>, at: number) => {
     const n = (at - p.entry) * p.side;
     return `${price(a, at)} (${points(a, n)}, ${money(n * POINT[a] * p.contracts)} bruto)`;
@@ -245,6 +259,7 @@ function doingOf({ team, signals: s, night, gold, forex }: B3Snapshot): Held[] {
   if (o) rows.push({ method: OWL.method, what: owlStatus(night.bee).split(" · ").slice(0, 2).join(" · "), now: o.now, terms: `Entrada ${price("WDO", o.entry!)} · stop ${price("WDO", o.stop!)} · ${money(o.atStop)} se bater no stop`, aside: "em treino" });
   for (const b of gold.bees) if (b.position) rows.push({ method: b.rule, what: goldStatus(b).split(" · ").slice(0, 2).join(" · "), now: b.position.now, terms: `Ouro a US$ ${number(b.position.entry, 2)} · stop US$ ${number(b.position.stop, 2)} · ${money(b.position.atStop)} se bater no stop`, aside: "conta do ouro" });
   for (const b of forex.bees) for (const p of b.positions) rows.push({ method: b.rule, key: `${b.rule}${p.pair}`, what: forexStatus(p).split(" · ").slice(0, 2).join(" · "), now: p.now, terms: forexTerms(p), aside: "conta do forex" });
+  for (const b of indices.bees) for (const p of b.positions) rows.push({ method: b.rule, key: `${b.rule}${p.market}`, what: `${p.side > 0 ? "▲ Comprada" : "▼ Vendida"} em ${indexOf(p.market).name} desde ${clock.format(p.signalAt)}`, now: p.now, terms: `Entrada ${number(p.entry, indexOf(p.market).digits)} · stop ${number(p.stop, indexOf(p.market).digits)} · ${money(p.atStop)} se bater no stop`, aside: "conta dos índices" });
   return rows;
 }
 

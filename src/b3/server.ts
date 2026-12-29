@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
-import { adminView, fxView, agentsOf } from "./admin.js";
+import { adminView, fxView, indicesView, agentsOf } from "./admin.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
@@ -24,6 +24,7 @@ import type { LiveStore } from "./scalp/live-store.js";
 import type { ForexAgent } from "./forex/agent.js";
 import { isPeriod } from "./fx-metrics.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { IndexAgent } from "./indices/agent.js";
 import type { Critic } from "./news/critic.js";
 import type { NewsKey } from "./news/finnhub.js";
 import type { Newsroom } from "./news/room.js";
@@ -77,7 +78,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -103,7 +104,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), forex: d.forex.view(), night, stats, suggested: d.panel.followed() };
+    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), forex: d.forex.view(), indices: d.indices.view(), night, stats, suggested: d.panel.followed() };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
@@ -179,6 +180,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/zai":
       case "GET /b3/admin":
       case "GET /b3/admin/ouro-forex":
+      case "GET /b3/admin/indices":
       case "POST /b3/admin/limites":
       case "POST /b3/admin/pausa":
       case "GET /b3/parecer":
@@ -195,9 +197,9 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/events") return stream(id, res);
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
-    if (path === "/b3/admin/ouro-forex") {
+    if (path === "/b3/admin/ouro-forex" || path === "/b3/admin/indices") {
       const period = new URLSearchParams((req.url ?? "").split("?")[1]).get("periodo") ?? "7d";
-      return isPeriod(period) ? send(res, 200, fxView(d, period, now())) : send(res, 400, { error: "invalid period" });
+      return isPeriod(period) ? send(res, 200, path.endsWith("indices") ? indicesView(d, period, now()) : fxView(d, period, now())) : send(res, 400, { error: "invalid period" });
     }
     if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
@@ -445,6 +447,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   const tick = setInterval(() => {
     d.gold.tick();
     d.forex.tick();
+    d.indices.tick();
     d.newsroom.tick();
     d.critic.tick();
     d.panel.tick();

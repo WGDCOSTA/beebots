@@ -1,5 +1,5 @@
 // #/b3/mercados: the stock indexes of the world, how much each moved, and when it opens, in the time of who looks. To look at
-// only: no bee follows these prices, which come up to 20 minutes late.
+// only: no bee goes by the prices of this page, which come up to 20 minutes late.
 import { useEffect, useState } from "react";
 import { Choice, Head, Login, number, useAnswer } from "./B3Shell";
 import { Waiting } from "./B3Tape";
@@ -85,7 +85,7 @@ export function B3Markets() {
       )}
       <h2>Mercados do mundo</h2>
       {kept ? <Body w={kept} again={again} /> : answer.kind === "loading" && <Waiting>Buscando os preços</Waiting>}
-      <footer className="b3-muted">Preços públicos do Yahoo, com até 20 minutos de atraso. Só para consulta: nenhuma abelha opera por eles.</footer>
+      <footer className="b3-muted">Preços públicos do Yahoo, com até 20 minutos de atraso. Só para consulta. A abelha que segue o S&amp;P 500, o Nasdaq e o Nikkei está em <a href="#/admin/indices">EUA e índices</a>.</footer>
     </main>
   );
 }

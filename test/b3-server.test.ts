@@ -15,6 +15,7 @@ import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { ForexAgent } from "../src/b3/forex/agent.js";
 import { GoldAgent } from "../src/b3/gold/agent.js";
+import { IndexAgent } from "../src/b3/indices/agent.js";
 import { Controls } from "../src/b3/controls.js";
 import { CryptoBridge } from "../src/b3/crypto-bridge.js";
 import { Journal } from "../src/b3/journal.js";
@@ -111,7 +112,7 @@ describe("B3 server", () => {
     } });
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
     controls = new Controls(dir, clock);
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -458,7 +459,7 @@ describe("B3 server", () => {
       const v = JSON.parse(r.body);
       expect(v).toMatchObject({ controls: { limits: { risk: 500, day: 2000, contracts: 5 } }, crypto: { reachable: false }, analyses: { left: 12, daily: 12 }, signals: { written: 0, accepted: 0 }, note: { on: false, spent: { today: { n: 0, usd: 0 } } } });
       expect(new Set(v.agents.map((a: { id: string }) => a.id)).size).toBe(v.agents.length);
-      expect([...new Set(v.agents.map((a: { team: string }) => a.team))]).toEqual(["minis", "fora", "ouro", "forex"]);
+      expect([...new Set(v.agents.map((a: { team: string }) => a.team))]).toEqual(["minis", "fora", "ouro", "forex", "indices"]);
       expect(v.brains.map((b: { id: string }) => b.id)).toEqual(["claude", "openai", "kimi", "zai"]);
       expect(v.health.warnings.length).toBeGreaterThan(0);
     });
@@ -478,6 +479,13 @@ describe("B3 server", () => {
       const r = await call("GET", "/b3/admin/ouro-forex?periodo=30d", s);
       expect(JSON.parse(r.body)).toMatchObject({ period: "30d", totals: { balance: 0, open: 0 }, bees: [{ team: "ouro" }, { team: "ouro" }, { team: "forex" }, { team: "forex" }], live: { gold: {}, forex: {} } });
       expect((await call("GET", "/b3/admin/ouro-forex?periodo=9d", s)).status).toBe(400);
+    });
+    it("gives the panel of the American market and the indices, only to the owner", async () => {
+      expect((await call("GET", "/b3/admin/indices")).status).toBe(401);
+      const s = await session();
+      const r = await call("GET", "/b3/admin/indices?periodo=90d", s);
+      expect(JSON.parse(r.body)).toMatchObject({ period: "90d", totals: { balance: 0, open: 0 }, bees: [{ team: "indices", id: "ifr2-diario" }], live: { indices: { markets: [{ id: "US500" }, { id: "US100" }, { id: "JP225" }] } } });
+      expect((await call("GET", "/b3/admin/indices?periodo=9d", s)).status).toBe(400);
     });
     it("changes the limits inside the owner's range", async () => {
       const s = await session();

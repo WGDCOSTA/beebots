@@ -1,5 +1,5 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
-// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent, a forex team and an agent of the night read public prices abroad, and one more reads the news. It cannot trade: there is no order code here or in the reader.
+// It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent, a forex team, one of the indices and one of the night read public prices abroad, and one more reads the news. It cannot trade: there is no order code here or in the reader.
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -17,6 +17,7 @@ import { CryptoBridge } from "./crypto-bridge.js";
 import { Journal } from "./journal.js";
 import { ForexAgent } from "./forex/agent.js";
 import { GoldAgent } from "./gold/agent.js";
+import { IndexAgent } from "./indices/agent.js";
 import { Board } from "./indicators/board.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
@@ -136,12 +137,14 @@ function main(): void {
   const gold = new GoldAgent({ limits, paused, path: join(cfg.dir, "ouro.sqlite"), fetch, pause: (at) => abroad(at) ?? newsroom.pause(at, "XAU"), log: (s) => log.warn(redactString(s)) });
   // The news that move gold are the dollar's, and so all the pairs'.
   const forex = new ForexAgent({ limits, paused, path: join(cfg.dir, "forex.sqlite"), fetch, pause: (at) => abroad(at) ?? newsroom.pause(at, "XAU"), tell: (n) => void phone.send(n), log: (s) => log.warn(redactString(s)) });
+  // What moves the dollar moves the American indices too.
+  const indices = new IndexAgent({ limits, paused, path: join(cfg.dir, "indices.sqlite"), fetch, pause: (at) => abroad(at) ?? newsroom.pause(at, "XAU"), tell: (n) => void phone.send(n), log: (s) => log.warn(redactString(s)) });
   const night = new NightAgent({
     limits, paused: () => paused(NIGHT),
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at) ?? newsroom.pause(at, "WDO"), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -171,6 +174,7 @@ function main(): void {
       live.stop();
       gold.stop();
       forex.stop();
+      indices.stop();
       night.stop();
       newsroom.stop();
       critic.stop();

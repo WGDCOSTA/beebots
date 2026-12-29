@@ -1,4 +1,4 @@
-// The numbers of the owner's gold and forex panel: every decision of the four bees, added up by period. Pure: what the
+// The numbers of the owner's panels of gold and forex, and of the indices: every decision of their bees, added up by period. Pure: what the
 // agents wrote down goes in, and nothing here asks a price or places an order. Everything is made-up money, in reais.
 export const PERIODS = { "24h": { hours: 24, bucketH: 1 }, "7d": { hours: 168, bucketH: 6 }, "30d": { hours: 720, bucketH: 24 }, "90d": { hours: 2160, bucketH: 24 } } as const;
 export type Period = keyof typeof PERIODS;
@@ -25,7 +25,7 @@ export interface Deal {
 }
 export interface Bee {
   id: string;
-  team: "ouro" | "forex";
+  team: "ouro" | "forex" | "indices";
   name: string;
   /** When its agent was first opened. */
   since: number | null;

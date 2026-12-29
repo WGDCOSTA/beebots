@@ -43,7 +43,7 @@ export function B3Admin({ v, late, onView }: { v: AdminView; late: boolean; onVi
       <Health v={v} />
       <Agents v={v} act={act} teams={HOME} />
       <p className="b3-muted">
-        As abelhas do ouro e do forex estão em <a href="#/admin/forex">Forex e ouro</a>.
+        As abelhas do ouro e do forex estão em <a href="#/admin/forex">Forex e ouro</a>, e a dos índices em <a href="#/admin/indices">EUA e índices</a>.
       </p>
       <Limits v={v} act={act} />
       <Brains v={v} />
@@ -203,7 +203,7 @@ export function Limits({ v, act }: { v: AdminView; act: Act }) {
     <section>
       <h2>Limites</h2>
       <p className="b3-lead">
-        Só você muda. Aceitam de {plain(range.reais[0])} a {plain(range.reais[1])}. O limite do dia vale separado para os minis, para o ouro e para o forex. A abelha do mercado de fora faz uma operação por dia.
+        Só você muda. Aceitam de {plain(range.reais[0])} a {plain(range.reais[1])}. O limite do dia vale separado para os minis, para o ouro, para o forex e para os índices. A abelha do mercado de fora faz uma operação por dia.
       </p>
       <form className="adm-form b3-login" onSubmit={submit}>
         {field("risk", "Perda máxima por operação (R$)", range.reais, 1)}

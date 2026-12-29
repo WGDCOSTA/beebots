@@ -1,5 +1,5 @@
 // The stock indexes of the world and what else moves Brazil's: price, changes, and when each exchange opens. The prices are
-// the public ones of Yahoo's site, up to 20 minutes late, asked for only while someone looks at the page. No bee uses them.
+// the public ones of Yahoo's site, up to 20 minutes late, asked for only while someone looks at the page. The bee of the indices asks for its own (../indices).
 import { hhmm, localParts, tzOffsetMs } from "../../lab/gold/time.js";
 import { sessionOn } from "../calendar.js";
 import { HOLIDAYS } from "./holidays.js";

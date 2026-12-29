@@ -1,6 +1,6 @@
 // #/admin: one panel for the two engines, Brazil (B3) and crypto. Each keeps its own program, password and settings; here
 // they are seen together. Neither password is kept: Brazil's becomes a session, crypto's lives only in this page's memory.
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { AdminView } from "../../src/b3/admin.js";
 import { useMetrics, usd } from "./AdminConsole";
 import { notesOf } from "./adminNotes";
@@ -9,6 +9,7 @@ import { B3Admin } from "./B3Admin";
 import { money, number } from "./B3Shell";
 import "./b3.css";
 import { FxAdmin, FxCard } from "./FxAdmin";
+import { IndexAdmin, IndexCard } from "./IndexAdmin";
 import { healthOf } from "./engineHealth";
 import { adminCall, ApiError, type AdminState } from "./panelTypes";
 
@@ -56,7 +57,7 @@ function useDirect(): Health | null {
   return got;
 }
 
-const readSection = () => /^#\/?admin\/(brasil|forex|cripto)/.exec(location.hash)?.[1] ?? "geral";
+const readSection = () => /^#\/?admin\/(brasil|forex|indices|cripto)/.exec(location.hash)?.[1] ?? "geral";
 
 export function Admin() {
   const [brazil, reload, setBrazil] = useBrazil();
@@ -117,7 +118,7 @@ export function Admin() {
           <h1>Painel geral</h1>
           {inside && (
             <nav className="b3-tabs" aria-label="Partes do painel">
-              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["forex", "#/admin/forex", "Forex e ouro"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
+              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["forex", "#/admin/forex", "Forex e ouro"], ["indices", "#/admin/indices", "EUA e índices"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
                 <a key={id} href={href} aria-current={section === id ? "page" : undefined}>
                   {label}
                 </a>
@@ -144,26 +145,17 @@ export function Admin() {
         {inside && section === "geral" && (
           <div className="adm-two">
             <BrazilCard b={brazil} />
-            <article className="b3-panel">
-              <h2>Forex e ouro</h2>
-              {brazil.kind === "ok" ? (
-                <FxCard />
-              ) : brazil.kind === "login" ? (
-                <p>
-                  ○ Falta entrar. <a href="#/admin/forex">Digitar a senha</a>
-                </p>
-              ) : (
-                <NoBrazil />
-              )}
-            </article>
+            <TradesCard b={brazil} title="Forex e ouro" at="forex" card={FxCard} />
+            <TradesCard b={brazil} title="EUA e índices" at="indices" card={IndexCard} />
             <CryptoCard c={crypto} h={other} />
           </div>
         )}
         {inside && section === "brasil" && brazil.kind === "ok" && <B3Admin v={brazil.data} late={brazil.late} onView={setBrazil} />}
-        {inside && (section === "brasil" || section === "forex") && brazil.kind !== "ok" && (brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
+        {inside && (section === "brasil" || section === "forex" || section === "indices") && brazil.kind !== "ok" && (brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
         {inside && section === "cripto" && !crypto && (other?.reachable && !other.setup ? <Enter title="Entrar no motor de cripto" note="É a senha do dono que você escolheu na instalação do motor de cripto." onEnter={enter} /> : <NoCrypto h={other} />)}
       </div>
       {section === "forex" && brazil.kind === "ok" && <FxAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
+      {section === "indices" && brazil.kind === "ok" && <IndexAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
       {crypto && section === "cripto" && <CryptoAdmin pw={crypto.pw} s={crypto.s} setS={setS} onOut={cryptoOut} />}
     </>
   );
@@ -200,6 +192,22 @@ function Enter({ title, note, onEnter }: { title: string; note?: string; onEnter
 const NoBrazil = () => <p>○ O Beebots B3 não está neste endereço. Ele só abre no computador onde foi instalado: lá, use o atalho do Beebots e entre em Painel geral.</p>;
 const NoCrypto = ({ h }: { h: Health | null }) => (h?.setup ? <p>○ O motor de cripto está aberto, mas ainda não foi configurado. Abra a página dele para terminar a instalação.</p> : <p>○ O motor de cripto não está aberto, ou não está no endereço esperado. Ligue-o e volte aqui: esta página tenta de novo sozinha.</p>);
 
+/** Of a panel that lives in the B3 engine. */
+const TradesCard = ({ b, title, at, card: Inside }: { b: Brazil; title: string; at: string; card: () => ReactNode }) => (
+  <article className="b3-panel">
+    <h2>{title}</h2>
+    {b.kind === "ok" ? (
+      <Inside />
+    ) : b.kind === "login" ? (
+      <p>
+        ○ Falta entrar. <a href={`#/admin/${at}`}>Digitar a senha</a>
+      </p>
+    ) : (
+      <NoBrazil />
+    )}
+  </article>
+);
+
 function BrazilCard({ b }: { b: Brazil }) {
   if (b.kind !== "ok")
     return (
@@ -217,7 +225,7 @@ function BrazilCard({ b }: { b: Brazil }) {
   const { data: v, late } = b;
   const notes = notesOf(v);
   const bad = late || notes.some((n) => n.tone === "bad");
-  // Gold and forex have their own card.
+  // Gold, forex and the indices have their own cards.
   const mine = v.agents.filter((a) => a.team === "minis" || a.team === "fora");
   const working = mine.filter((a) => !a.paused && a.state !== "aposentada").length;
   const paused = mine.filter((a) => a.paused).length;

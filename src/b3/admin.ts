@@ -5,6 +5,7 @@ import type { CryptoBridge } from "./crypto-bridge.js";
 import type { ForexAgent } from "./forex/agent.js";
 import { fxMetrics, type Period } from "./fx-metrics.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { IndexAgent } from "./indices/agent.js";
 import type { Journal } from "./journal.js";
 import type { B3Market } from "./market.js";
 import type { Critic } from "./news/critic.js";
@@ -15,7 +16,7 @@ import type { Phone } from "./phone.js";
 import type { Team } from "./scalp/team.js";
 
 export const NIGHT = "noite-sp500";
-export const TEAMS = { minis: "Mini índice e mini dólar", ouro: "Ouro", forex: "Forex", fora: "Mercado de fora" } as const;
+export const TEAMS = { minis: "Mini índice e mini dólar", ouro: "Ouro", forex: "Forex", indices: "EUA e índices", fora: "Mercado de fora" } as const;
 export interface AgentRow {
   id: string;
   team: keyof typeof TEAMS;
@@ -37,6 +38,7 @@ export interface AdminDeps {
   team: Team;
   gold: GoldAgent;
   forex: ForexAgent;
+  indices: IndexAgent;
   night: NightAgent;
   critic: Critic;
   panel: Panel;
@@ -46,7 +48,7 @@ export interface AdminDeps {
 }
 const accountOf = ({ balance, trades, wins }: AgentRow["account"]) => ({ balance, trades, wins });
 
-export function agentsOf(d: Pick<AdminDeps, "controls" | "team" | "gold" | "forex" | "night">): AgentRow[] {
+export function agentsOf(d: Pick<AdminDeps, "controls" | "team" | "gold" | "forex" | "indices" | "night">): AgentRow[] {
   const row = (team: AgentRow["team"], id: string, name: string, retired: boolean, open: number, account: AgentRow["account"], training = true): AgentRow => ({ id, team, name, state: retired ? "aposentada" : training ? "treino" : "equipe", paused: !retired && d.controls.paused(id), open, account: accountOf(account) });
   const { bee } = d.night.view();
   return [
@@ -54,6 +56,7 @@ export function agentsOf(d: Pick<AdminDeps, "controls" | "team" | "gold" | "fore
     row("fora", NIGHT, "Segue a noite do S&P 500", bee.retired, bee.position ? 1 : 0, bee.account),
     ...d.gold.view().bees.map((b) => row("ouro", b.rule, b.name, b.retired, b.position ? 1 : 0, b.account)),
     ...d.forex.view().bees.map((b) => row("forex", b.rule, b.name, b.retired, b.positions.length, b.account)),
+    ...d.indices.view().bees.map((b) => row("indices", b.rule, b.name, b.retired, b.positions.length, b.account)),
   ];
 }
 
@@ -82,4 +85,10 @@ export function fxView(d: Pick<AdminDeps, "gold" | "forex" | "night">, period: P
   return { ...fxMetrics([...d.gold.deals(), ...d.forex.deals()], bees, period, now), live: { gold, forex, night: d.night.view() }, feeds: { gold: d.gold.feeds(), forex: d.forex.feeds() } };
 }
 export type FxView = ReturnType<typeof fxView>;
+/** The panel of the American market and the indices, over a period. */
+export function indicesView(d: Pick<AdminDeps, "indices">, period: Period, now: number) {
+  const live = d.indices.view();
+  return { ...fxMetrics(d.indices.deals(), live.bees.map((b) => ({ id: b.rule, team: "indices" as const, name: b.name, since: live.since })), period, now), live: { indices: live }, feeds: { indices: d.indices.feeds() } };
+}
+export type IndicesView = ReturnType<typeof indicesView>;
 export type AdminView = Awaited<ReturnType<typeof adminView>>;

@@ -346,7 +346,7 @@ O contorno dos continentes é do Natural Earth, de domínio público, e vem junt
 
 ## O Painel geral
 
-`#/admin`, no link **Painel geral** do alto das telas. É um painel só para os dois programas: o do Brasil, que também cuida do forex e do ouro, e o de cripto. Eles continuam separados, cada um com a sua senha e os seus
+`#/admin`, no link **Painel geral** do alto das telas. É um painel só para os dois programas: o do Brasil, que também cuida do forex, do ouro e dos índices, e o de cripto. Eles continuam separados, cada um com a sua senha e os seus
 dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um e depois no outro. A de cripto é pedida de novo quando a página é recarregada.
 
 - **Visão geral:** se cada programa está funcionando, o que precisa de você e os números principais.
@@ -354,7 +354,7 @@ dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um
   - **Saúde:** leitor, atraso dos preços, cópia de segurança, celular e problemas do dia.
   - **Agentes:** quem está em treino, com o botão de pausar. Uma abelha pausada não entra em operação nova; a que estiver aberta segue até o fim.
   - **Limites:** perda por operação e por dia, de R$ 500 a R$ 2.000, e de 1 a 5 contratos. Valem para as abelhas e para o tamanho sugerido nos sinais. O limite do dia vale separado para
-    os minis, para o ouro e para o forex. Nos minis entra sempre pelo menos 1 contrato, que sozinho pode passar do limite por operação.
+    os minis, para o ouro, para o forex e para os índices. Nos minis entra sempre pelo menos 1 contrato, que sozinho pode passar do limite por operação.
   - **IAs:** chaves, respostas e custo estimado de hoje e de 30 dias.
   - **Sinais das IAs:** quantos foram gravados e o acerto de cada IA.
 - **Forex e ouro:** as quatro abelhas desses mercados, no mesmo formato do painel de cripto e em português.
@@ -364,6 +364,8 @@ dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um
   - **Mercado agora** e **Sistema:** preços, spreads, esticão de cada par, de onde vem cada preço e há quanto tempo.
   - **Abelhas, Limites e Calculadora:** pausar, mudar os limites (os mesmos do Brasil) e calcular o tamanho de uma operação sua.
   - O saldo começa em zero e só soma o que já fechou, com custos. É dinheiro fictício: ele não mostra a sua conta da corretora.
+- **EUA e índices:** as mesmas partes, para a abelha do S&P 500, do Nasdaq e do Nikkei ([guia](B3_INDICES.md)). Em **Mercado agora** estão também as bolsas dos Estados
+  Unidos, da Europa, da Ásia e as outras, com a variação do dia, da semana, do mês e do ano, e a que horas cada uma abre ou fecha.
 - **Cripto:** o painel que já existia, ainda em inglês.
 
 Os testes do passado foram feitos com R$ 500, R$ 2.000 e 5 contratos: com outros limites, o resultado será outro. As pausas e os limites ficam em `controles.json`, junto dos dados. Se

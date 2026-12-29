@@ -387,7 +387,7 @@ export class ForexAgent {
         `Entrada a mercado, perto de ${priceText(pair, v.entry)}`,
         `Stop ${priceText(pair, v.stop)}: ${one.format(v.risk)} pips, ${reaisText(v.atStop)} com ${two.format(v.lots)} lote`,
         `Sem alvo: sai às ${hourAt(leaveAt(trade.signalAt))}`,
-        `Sinal das ${clockHere(v.signalAt)}. A abelha entrou com dinheiro fictício. Regra promissora, ainda sem prova.`,
+        `Sinal das ${clockHere(v.signalAt)}. A abelha entrou com dinheiro fictício. Nos testes de 2019 a 2026 esta regra não ganhou: só acompanhe.`,
       ].join("\n"),
     });
   }

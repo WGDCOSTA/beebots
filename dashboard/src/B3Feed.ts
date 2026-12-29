@@ -5,6 +5,7 @@ import { useAlarm } from "./B3Alarm";
 import type { Asset } from "./B3Shell";
 import type { Turns } from "./b3Front";
 import type { Suggestion } from "../../src/b3/opinion/signals.js";
+import type { IndexView } from "../../src/b3/indices/agent.js";
 import type { PairId } from "../../src/b3/forex/pairs.js";
 
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
@@ -39,6 +40,7 @@ export interface B3Snapshot {
   critic: CriticView;
   gold: GoldView;
   forex: ForexView;
+  indices: IndexView;
   night: NightView;
   stats: StatsView[];
   /** Signals of the AIs that the owner accepted. */

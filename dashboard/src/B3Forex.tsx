@@ -63,14 +63,13 @@ export function Forex({ live }: { live: B3Snapshot }) {
         <summary>Como a equipe opera, e o que esperar</summary>
         <p className="b3-lead">
           A ideia das duas é a mesma: na noite calma de Nova York, um par que esticou demais costuma devolver parte do caminho. A {beeName("elastico-20h")} mede o esticão contra as últimas 20 horas e só trabalha depois de um dia agitado. A {beeName("elastico-4h")} mede as últimas 4 horas. As duas entram contra o movimento, com stop, e saem
-          no stop ou às 16h45 de Nova York. Não há alvo: foi assim que renderam mais.
+          no stop ou às 16h45 de Nova York. Não há alvo.
         </p>
         <p className="b3-lead">
           Cada entrada arrisca até {plain(f.limits.risk)}. Somados, perda do dia e risco aberto não passam de {plain(f.limits.day)}, o que dá no máximo {Math.floor(f.limits.day / f.limits.risk)} {Math.floor(f.limits.day / f.limits.risk) === 1 ? "operação" : "operações"} de cada vez. Não entram com spread acima do dobro do comum, nem perto de notícia forte.
         </p>
         <p className="b3-lead">
-          Nos testes com 10 pares, as duas ganharam em 2008-2018, onde foram escolhidas, e também em 2019-2021, 2022-2024 e 2025-2026, que a busca não viu. Com até R$ 500 por entrada e R$ 2.000 por dia, a conta faria cerca de 7 operações por mês e renderia em média R$ 33 por dia útil, já com custos, mas chegaria a cair R$ 13.000 antes de se recuperar. Só metade dos meses fecharia no
-          lucro. É promissor, mas não está provado.
+          <strong>■ As duas perderam a vantagem na revisão de 29/12/2026.</strong> Os testes antigos liam os preços do verão com uma hora de erro. Com o horário certo, elas ganharam em 2008-2018, onde foram escolhidas, e ficaram no zero a zero de 2019 a 2026, já com custos. Seguem em treino, com dinheiro fictício, só para acompanhar: não copie os sinais delas.
         </p>
       </details>
       <Pairs f={f} />

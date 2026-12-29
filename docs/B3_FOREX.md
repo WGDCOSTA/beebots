@@ -4,6 +4,10 @@ Duas abelhas, **Elástica** e **Bumerangue**, acompanham dez pares de moedas ao 
 do time do mini índice, do mini dólar e do ouro. A página delas é `#/b3/forex`; o resumo fica no fim da aba **Início**.
 **Nada aqui envia ordens.**
 
+> **Correção de 29/12/2026:** as duas regras **perderam a vantagem**. Os preços antigos seguem o relógio de Nova York com horário de verão, e os testes
+> os liam sem ele: o verão ficava uma hora fora do lugar. Com o relógio certo, elas ficam no zero a zero de 2019 a 2026. Continuam em treino, com
+> dinheiro fictício, só para acompanhar. Não copie os sinais delas.
+
 Não é preciso instalar nem contratar nada: com o Beebots B3 aberto e internet, o programa lê os preços públicos do Yahoo e o spread público
 da Swissquote. Ele não usa conta nem senha de corretora. O programa só vê sinais enquanto está aberto; o que perdeu aparece como
 "atrasado" e não entra na conta.
@@ -12,7 +16,7 @@ Pares: EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/CAD, USD/CHF, NZD/USD, EUR/JPY, G
 
 ## O que elas fazem
 
-A ideia das duas é a mesma: **na noite calma de Nova York, um par que esticou demais costuma devolver parte do caminho**. Elas entram contra
+A ideia das duas é a mesma: na noite calma de Nova York, um par que esticou demais devolveria parte do caminho. Elas entram contra
 o movimento.
 
 | | Elástica | Bumerangue |
@@ -23,7 +27,7 @@ o movimento.
 | Stop | 35% do que o par anda num dia comum | 60% |
 | Saída | stop, ou 16h45 de Nova York | stop, ou 16h45 de Nova York |
 
-As telas e os avisos no celular mostram esses horários no fuso do computador. Não há alvo: nos testes, esperar rendeu mais. Como tudo fecha
+As telas e os avisos no celular mostram esses horários no fuso do computador. Não há alvo. Como tudo fecha
 antes da virada do dia (17h de Nova York), não há juros de um dia para o outro.
 
 **Limites, que as abelhas nunca mudam:**
@@ -33,7 +37,7 @@ antes da virada do dia (17h de Nova York), não há juros de um dia para o outro
   passar disso;
 - ninguém entra com spread acima do dobro do comum, nem perto de notícia forte dos EUA;
 - a abelha se aposenta se cair mais de 57 vezes o risco de uma entrada (Elástica) ou 45 vezes (Bumerangue). Numa sequência sorteada de 250
-  operações do passado, isso acontece 1 vez em 100.
+  operações do passado, isso acontece 1 ou 2 vezes em 100.
 
 Para mudar os valores em reais, altere `LIMITS` em `src/b3/forex/agent.ts`.
 
@@ -43,44 +47,25 @@ Candles de 5 minutos dos dez pares, de 2008 a novembro de 2026: cerca de 14 milh
 os resultados.
 
 1. **Operações de dias a semanas:** 1.512 versões. Nenhuma passou: o ganho some com spread e juros.
-2. **Operações dentro do dia, 2008 a 2018:** cerca de 8 milhões de testes por tipo de conta, para os dez pares juntos e para cada um.
-3. **Prova em 2019-2021 e 2022-2024**, com custo normal e 1,5 vez maior. Regras feitas para um par só: **0 de 24 passaram**. Regras para os dez
-   pares juntos: 2 de 7. Grupos de controle, com a direção sorteada: 0 de 79.
-4. **Prova final, 2025 a novembro de 2026**, olhada uma única vez: as duas lucraram, também com custo em dobro.
+2. **Operações dentro do dia, 2008 a 2018:** cerca de 8 milhões de testes, para os dez pares juntos e para cada um. Com o relógio errado, saíram daqui
+   as duas regras.
+3. **A mesma busca, refeita com o relógio certo:** as 20 melhores de 2008-2018 foram conferidas em 2019-2021 e 2022-2024, com custo normal e 1,5 vez maior.
+   **Nenhuma passou.** Por isso não há regra nova para pôr no lugar.
 
-Resultado médio por operação, em múltiplos do risco (0,10 é ganhar R$ 10 a cada R$ 100 arriscados), já com os custos da tabela do fim:
+Resultado médio por operação das duas, com o relógio certo, em múltiplos do risco (0,10 é ganhar R$ 10 a cada R$ 100 arriscados), já com os custos da
+tabela do fim:
 
-| | 2008-18 | 2019-21 | 2022-24 | 2025-26 |
-|---|---|---|---|---|
-| Elástica | +0,14 (709) | +0,16 (152) | +0,09 (169) | +0,22 (126) |
-| Bumerangue | +0,13 (479) | +0,09 (115) | +0,18 (168) | +0,14 (111) |
+| | 2008-13 | 2014-18 | 2019-21 | 2022-24 | 2025-26 |
+|---|---|---|---|---|---|
+| Elástica | +0,07 (392) | +0,11 (349) | +0,02 (159) | −0,04 (183) | +0,06 (132) |
+| Bumerangue | +0,08 (247) | +0,01 (208) | −0,08 (118) | +0,03 (160) | +0,03 (105) |
 
-Entre parênteses, o número de operações. O primeiro período foi usado na escolha, então conta menos.
+Entre parênteses, o número de operações. Os dois primeiros períodos foram usados na escolha, então contam menos.
 
 ## O que esperar
 
-Com os limites acima, em R$ 500 de risco por entrada:
-
-| | 2008-18 | 2019-26 |
-|---|---|---|
-| Operações por mês | 7 | 6,5 |
-| Média por dia útil | R$ 27 | R$ 42 |
-| Maior queda da conta | R$ 8.800 | R$ 9.600 |
-| Pior dia | −R$ 1.760 | −R$ 1.780 |
-| Meses com lucro | 48% | 52% |
-
-Olhando os 19 anos seguidos, a maior queda foi de R$ 13.000. Na conta de spread baixo (Ultra Low), a média subiria de R$ 33 para
-cerca de R$ 40 por dia, e com o dobro do custo cairia para R$ 17. Dois anos fecharam um pouco no prejuízo: 2018 e 2023.
-
-**Por que ainda não está provado:**
-
-- as duas acertam menos da metade das vezes, e poucos dias fazem boa parte do ganho. Sem os 10 melhores dias dos 19 anos, a Elástica fica com
-  um terço do ganho e a Bumerangue com um quinto;
-- a maior parte do ganho está na primeira hora, das 19h às 20h de Nova York. Fora dela, a Bumerangue ficou no zero a zero em 2025-26;
-- a busca foi grande. Escolher entre milhões de versões sempre encontra algumas que só tiveram sorte;
-- os preços antigos trazem só a compra; o spread usado é o comum de hoje, e o de cada noite antiga não é conhecido;
-- o Yahoo às vezes difere do preço da corretora em alguns pips. Comparado ao preço de mercado, ele encontrou 96% dos sinais da Elástica e 84%
-  dos da Bumerangue.
+**Nenhum ganho.** De 2019 a 2026, as 857 operações somadas deram praticamente zero. Com R$ 500 por entrada e no máximo 4 por dia, a conta teria caído até
+R$ 17.000 no caminho, e só 45% dos meses fechariam com lucro. Com spread 1,5 vez maior, as duas perdem.
 
 ## O que reduz as perdas
 
@@ -91,7 +76,7 @@ Isto vale para qualquer operação sua em forex, não só para as abelhas:
 - **Não entre na virada do dia de Nova York**, às 17h. O spread do USD/CAD foi a 44 pips minutos depois, contra 3,4 no comum.
 - **Conte os pares parecidos como uma aposta só.** AUD/USD e NZD/USD andam quase juntos (correlação 0,88); EUR/JPY e GBP/JPY também (0,76);
   EUR/USD e USD/CHF andam ao contrário (−0,75).
-- **Limite as operações abertas.** Com no máximo 4, a maior queda de 2019-26 caiu de 41 para 19 vezes o risco, e o pior dia, de 21 para 3,5.
+- **Limite as operações abertas.** Quando o dólar anda, vários pares perdem juntos: sem limite, um dia ruim custa muitas vezes o risco de uma entrada.
 
 - **Alavancagem alta não é tamanho.** Com 1:888, a corretora prende só cerca de R$ 200 a 250 para uma operação que arrisca R$ 500 no stop. Isso não
   muda o custo nem o ganho. O perigo é abrir tudo o que a margem deixa: com a conta inteira presa em EUR/USD, 12 pips contra você levam todo o

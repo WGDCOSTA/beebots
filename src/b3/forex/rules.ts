@@ -1,7 +1,7 @@
 // The two rules of the forex team, over five-minute candles. One idea in two sizes: in the quiet of the New York night, a
 // price that has stretched too far gives part of it back. They came out of some 8 million tests chosen on 2008 to
-// 2018, and gained in 2019-21, in 2022-24, and from January 2025 to November 2026, the last one looked at only once.
-// docs/B3_FOREX.md has the numbers. Pure: the same candles always give the same trades.
+// 2018, read with the clock of the summers an hour wrong. Read right, they gain in 2008-18 and make nothing from 2019 to 2026,
+// so they stay only to be watched. docs/B3_FOREX.md has the numbers. Pure: the same candles always give the same trades.
 import { BAR_MS, sessionOf, type Bar } from "../gold/rules.js";
 
 export type ForexRuleId = "elastico-20h" | "elastico-4h";
@@ -16,7 +16,7 @@ interface ForexRule {
   stop: number;
   /** Only after a day that moved more than the median of the last twenty. */
   agitated: boolean;
-  /** In risks. A fall of the balance that 250 trades drawn from 2008 to 2026 pass once in a hundred. */
+  /** In risks. A fall of the balance that 250 trades drawn from 2008 to 2026 pass once or twice in a hundred. */
   fall: number;
 }
 export const RULES: readonly ForexRule[] = [
