@@ -98,7 +98,7 @@ Isto vale para qualquer operação sua em forex, não só para as abelhas:
   dinheiro, e o par anda uns 60 por dia. As abelhas escolhem o tamanho pelo risco, nunca pela margem.
 
 A **calculadora** no fim da página mostra o tamanho em lotes, a perda no stop em reais, quanto do stop o custo leva e a margem presa com 1:888.
-Se a sua alavancagem for outra, mude `LEVERAGE` em `dashboard/src/B3Forex.tsx`.
+Serve também para o ouro, e aparece na página do ouro. Se a sua alavancagem for outra, mude `LEVERAGE` em `dashboard/src/B3Sizer.tsx`.
 
 ## Os custos usados
 

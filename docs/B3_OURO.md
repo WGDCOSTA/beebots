@@ -88,6 +88,12 @@ Com esses limites e o dólar a R$ 5,50, de 2020 a dezembro de 2026:
 - **Seguir a manhã às 8h de Nova York**, a terceira das 12: lucrou de 2020 a abril de 2026, mas perdeu na prova final (17 operações).
 - **O motor de rompimento de ouro que já existia no projeto** (`pnpm gold`): perdeu nos quatro períodos em que foi testado, sem ajuste.
 
+## Calcular a sua operação
+
+A página do ouro (`#/b3/ouro`) tem uma calculadora: escolha a conta, o stop em dólares por onça e o risco em reais. Ela mostra o tamanho em lotes,
+a perda no stop já com custo, quanto do stop o custo leva e a margem presa com 1:888. Os custos são os mesmos deste guia: US$ 0,65 por onça na
+conta Standard e US$ 0,36 na Ultra Low. No ouro a corretora pode usar uma alavancagem menor do que a da conta; nesse caso, a margem é maior.
+
 ## Diferenças para a sua corretora
 
 O preço da OKX fica em média a US$ 4 do ouro à vista, e os dois se movem quase juntos (correlação de 0,98). Perto de um número redondo, um

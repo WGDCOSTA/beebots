@@ -33,8 +33,8 @@ export function B3More({ name }: { name: keyof typeof TITLE }) {
       )}
       {live && name === "noticias" && <Newsroom r={live.room} c={live.critic} />}
       {live && name === "exterior" && <Abroad n={live.night} />}
-      {live && name === "forex" && <Forex f={live.forex} />}
-      {live && name === "ouro" && <Gold g={live.gold} />}
+      {live && name === "forex" && <Forex live={live} />}
+      {live && name === "ouro" && <Gold live={live} />}
       <footer className="b3-muted">Dinheiro fictício. Este programa não envia ordens.</footer>
     </main>
   );

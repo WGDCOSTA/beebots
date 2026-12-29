@@ -1,9 +1,9 @@
-// The forex team's part of #/b3: its two bees, how stretched each pair is, and the size and cost of a trade of the owner's.
-import { useState } from "react";
-import { costOf, marginOf, PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
+// The forex team's part of #/b3: its two bees, and how stretched each pair is.
+import { costOf } from "../../src/b3/forex/pairs.js";
 import { BeeFace, beeName } from "./B3Bee";
-import type { ForexBeeView, ForexPairView, ForexTradeView, ForexView } from "./B3Feed";
+import type { ForexBeeView, ForexPairView, ForexTradeView, ForexView, B3Snapshot } from "./B3Feed";
 import { money, number } from "./B3Shell";
+import { Sizer } from "./B3Sizer";
 import { HERE } from "./b3Time";
 
 const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -21,7 +21,8 @@ const named = (id: string) => `${id.slice(0, 3)}/${id.slice(3)}`;
 const windowText = ({ window: w }: ForexView): [string, string] =>
   w.on ? [`Até ${clock.format(w.at)}`, "podem entrar agora"] : [`${day.format(w.at)} ${clock.format(w.at)}`, "fora do horário de entrada"];
 
-export function Forex({ f }: { f: ForexView }) {
+export function Forex({ live }: { live: B3Snapshot }) {
+  const f = live.forex;
   const [turn, under] = windowText(f);
   const facts: Array<[string, string, string]> = [
     ["Entradas", turn, under],
@@ -73,7 +74,7 @@ export function Forex({ f }: { f: ForexView }) {
         </p>
       </details>
       <Pairs f={f} />
-      <Sizer f={f} />
+      <Sizer start="EURUSD" live={live} />
     </section>
   );
 }
@@ -145,95 +146,6 @@ function Stretch({ x }: { x: number | undefined }) {
       </i>
       {x > 0 ? "▲" : "▼"} {number(100 * Math.abs(x))}%
     </span>
-  );
-}
-
-const ACCOUNTS: Array<[AccountKind, string]> = [["comum", "Standard ou Micro"], ["baixa", "Ultra Low"]];
-const VERDICT = {
-  bom: ["b3-good", "● Custo aceitável"],
-  "atenção": ["", "▲ Custo alto: só vale com alvo bem maior que o stop"],
-  caro: ["b3-bad", "■ Caro demais: o spread leva mais de um quinto do stop"],
-} as const;
-
-/** The owner's, for the margin. */
-const LEVERAGE = 888;
-
-/** For the owner's own trades: what fits the risk, and what the spread takes. */
-function Sizer({ f }: { f: ForexView }) {
-  const [pair, setPair] = useState<PairId>("EURUSD");
-  const [account, setAccount] = useState<AccountKind>("comum");
-  const [stop, setStop] = useState("25");
-  const [risk, setRisk] = useState(String(f.limits.risk));
-  const read = (x: string) => Number(x.replace(/\./g, "").replace(",", "."));
-  const plan = planOf({ pair, account, stop: Number(stop.replace(",", ".")), risk: read(risk), rates: f.rates });
-  const margin = plan && marginOf(pair, plan.lots, LEVERAGE, f.rates);
-  return (
-    <article className="b3-panel b3-sizer">
-      <h3>Calcule a sua operação</h3>
-      <form onSubmit={(e) => e.preventDefault()}>
-        <label>
-          Par
-          <select value={pair} onChange={(e) => setPair(e.target.value as PairId)}>
-            {PAIRS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {named(p.id)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Conta na XM
-          <select value={account} onChange={(e) => setAccount(e.target.value as AccountKind)}>
-            {ACCOUNTS.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Stop, em pips
-          <input inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />
-        </label>
-        <label>
-          Risco, em reais
-          <input inputMode="decimal" value={risk} onChange={(e) => setRisk(e.target.value)} />
-        </label>
-      </form>
-      <div aria-live="polite">
-        {plan ? (
-          <>
-            <dl className="b3-pairs">
-              <div>
-                <dt>Tamanho</dt>
-                <dd>{lots(plan.lots)}</dd>
-              </div>
-              <div>
-                <dt>Perda no stop, com custo</dt>
-                <dd>{plain(plan.loss)}</dd>
-              </div>
-              <div>
-                <dt>Custo da operação</dt>
-                <dd>
-                  {plain(plan.cost)}, {number(100 * plan.eaten)}% do stop
-                </dd>
-              </div>
-              {margin !== null && (
-                <div>
-                  <dt>Margem presa, com 1:{LEVERAGE}</dt>
-                  <dd>{plain(margin)}</dd>
-                </div>
-              )}
-            </dl>
-            <p className={VERDICT[plan.verdict][0]}>{VERDICT[plan.verdict][1]}</p>
-          </>
-        ) : (
-          <p className="b3-muted">{f.rates.USD ? "Digite um stop e um risco que caibam no menor lote, de 0,01." : "Sem a cotação do real agora."}</p>
-        )}
-      </div>
-      <p className="b3-muted">A margem fica presa enquanto a operação está aberta e volta no fim. Ela não diz quanto você pode perder: escolha o tamanho pelo risco, nunca pela margem.</p>
-      <p className="b3-muted">Usa o spread médio da XM, medido entre setembro e dezembro de 2026. Os da conta Ultra Low são em parte estimativas. O da sua conta aparece no MetaTrader e pode ser outro. Um lote aqui são 100 mil unidades; na conta Micro da XM são mil, então multiplique por 100.</p>
-    </article>
   );
 }
 

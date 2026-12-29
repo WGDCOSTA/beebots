@@ -1,7 +1,8 @@
 // The gold specialist's part of #/b3: its two bees, with their own account. Prices in dollars an ounce, results in reais.
 import { BeeFace, beeName } from "./B3Bee";
-import type { GoldBeeView, GoldTradeView, GoldView } from "./B3Feed";
+import type { GoldBeeView, GoldTradeView, GoldView, B3Snapshot } from "./B3Feed";
 import { money, number } from "./B3Shell";
+import { Sizer } from "./B3Sizer";
 import { HERE } from "./b3Time";
 
 const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -13,7 +14,8 @@ const size = (ounces: number) => `${number(ounces)} oz (${number(ounces / 100, 2
 const tone = (x: number) => (x > 0 ? "b3-good" : x < 0 ? "b3-bad" : undefined);
 const rate = (a: { wins: number; trades: number }) => (a.trades ? `${number((100 * a.wins) / a.trades)}%` : "—");
 
-export function Gold({ g }: { g: GoldView }) {
+export function Gold({ live }: { live: B3Snapshot }) {
+  const g = live.gold;
   const facts: Array<[string, string, string]> = [
     ["Ouro agora", g.price === null ? "—" : dollars(g.price), g.rate === null ? "sem cotação do dólar" : `dólar a R$ ${number(g.rate, 2)}`],
     ["Ontem", g.day ? (g.day.calm ? "Dia calmo" : "Dia agitado") : "—", g.day ? (g.day.calm ? "as regras podem entrar hoje" : "as regras não entram hoje") : "sem dados do dia"],
@@ -59,6 +61,7 @@ export function Gold({ g }: { g: GoldView }) {
           Nos testes, ganharam em todos os cinco períodos de 2006 a dezembro de 2026, com custos. Com até {plain(g.limits.risk)} por entrada, a conta de 2020 a 2026 rendeu em média R$ 32 por dia, e chegou a cair R$ 35 mil antes de se recuperar. É promissor, mas não está provado. O preço da sua corretora pode diferir alguns dólares deste.
         </p>
       </details>
+      <Sizer start="XAUUSD" live={live} />
     </section>
   );
 }
