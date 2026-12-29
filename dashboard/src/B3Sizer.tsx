@@ -27,7 +27,7 @@ const VERDICT = {
 const LEVERAGE = 888;
 
 /** For the owner's own trades: what fits the risk, and what the spread takes. */
-export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
+export function Sizer({ start, live }: { start: Asset; live: Pick<B3Snapshot, "gold" | "forex" | "night"> }) {
   const { gold, night, forex: f } = live;
   const [asset, setAsset] = useState<Asset>(start);
   const [account, setAccount] = useState<AccountKind>("comum");

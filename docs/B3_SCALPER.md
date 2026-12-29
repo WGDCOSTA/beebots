@@ -346,7 +346,7 @@ O contorno dos continentes é do Natural Earth, de domínio público, e vem junt
 
 ## O Painel geral
 
-`#/admin`, no link **Painel geral** do alto das telas. É um painel só para os dois programas: o do Brasil e o de cripto. Eles continuam separados, cada um com a sua senha e os seus
+`#/admin`, no link **Painel geral** do alto das telas. É um painel só para os dois programas: o do Brasil, que também cuida do forex e do ouro, e o de cripto. Eles continuam separados, cada um com a sua senha e os seus
 dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um e depois no outro. A de cripto é pedida de novo quando a página é recarregada.
 
 - **Visão geral:** se cada programa está funcionando, o que precisa de você e os números principais.
@@ -357,6 +357,13 @@ dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um
     os minis, para o ouro e para o forex. Nos minis entra sempre pelo menos 1 contrato, que sozinho pode passar do limite por operação.
   - **IAs:** chaves, respostas e custo estimado de hoje e de 30 dias.
   - **Sinais das IAs:** quantos foram gravados e o acerto de cada IA.
+- **Forex e ouro:** as quatro abelhas desses mercados, no mesmo formato do painel de cripto e em português.
+  - **Painel:** saldo, resultado, operações abertas, sinais e quanto do limite do dia já foi usado, com os gráficos de 24 horas, 7, 30 ou 90 dias.
+  - **Operações:** acerto, ganho e perda médios, fator de lucro, custos, maior queda, resultado por ativo e por tipo de saída, e a lista para baixar em CSV.
+  - **Sinais:** o que cada abelha fez com cada sinal, e por que ficou de fora.
+  - **Mercado agora** e **Sistema:** preços, spreads, esticão de cada par, de onde vem cada preço e há quanto tempo.
+  - **Abelhas, Limites e Calculadora:** pausar, mudar os limites (os mesmos do Brasil) e calcular o tamanho de uma operação sua.
+  - O saldo começa em zero e só soma o que já fechou, com custos. É dinheiro fictício: ele não mostra a sua conta da corretora.
 - **Cripto:** o painel que já existia, ainda em inglês.
 
 Os testes do passado foram feitos com R$ 500, R$ 2.000 e 5 contratos: com outros limites, o resultado será outro. As pausas e os limites ficam em `controles.json`, junto dos dados. Se

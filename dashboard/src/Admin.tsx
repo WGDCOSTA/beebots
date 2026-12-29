@@ -8,6 +8,7 @@ import { CryptoAdmin } from "./AdminPage";
 import { B3Admin } from "./B3Admin";
 import { money, number } from "./B3Shell";
 import "./b3.css";
+import { FxAdmin, FxCard } from "./FxAdmin";
 import { healthOf } from "./engineHealth";
 import { adminCall, ApiError, type AdminState } from "./panelTypes";
 
@@ -55,7 +56,7 @@ function useDirect(): Health | null {
   return got;
 }
 
-const readSection = () => /^#\/?admin\/(brasil|cripto)/.exec(location.hash)?.[1] ?? "geral";
+const readSection = () => /^#\/?admin\/(brasil|forex|cripto)/.exec(location.hash)?.[1] ?? "geral";
 
 export function Admin() {
   const [brazil, reload, setBrazil] = useBrazil();
@@ -116,7 +117,7 @@ export function Admin() {
           <h1>Painel geral</h1>
           {inside && (
             <nav className="b3-tabs" aria-label="Partes do painel">
-              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
+              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["forex", "#/admin/forex", "Forex e ouro"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
                 <a key={id} href={href} aria-current={section === id ? "page" : undefined}>
                   {label}
                 </a>
@@ -143,12 +144,26 @@ export function Admin() {
         {inside && section === "geral" && (
           <div className="adm-two">
             <BrazilCard b={brazil} />
+            <article className="b3-panel">
+              <h2>Forex e ouro</h2>
+              {brazil.kind === "ok" ? (
+                <FxCard />
+              ) : brazil.kind === "login" ? (
+                <p>
+                  ○ Falta entrar. <a href="#/admin/forex">Digitar a senha</a>
+                </p>
+              ) : (
+                <NoBrazil />
+              )}
+            </article>
             <CryptoCard c={crypto} h={other} />
           </div>
         )}
-        {inside && section === "brasil" && (brazil.kind === "ok" ? <B3Admin v={brazil.data} late={brazil.late} onView={setBrazil} /> : brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
+        {inside && section === "brasil" && brazil.kind === "ok" && <B3Admin v={brazil.data} late={brazil.late} onView={setBrazil} />}
+        {inside && (section === "brasil" || section === "forex") && brazil.kind !== "ok" && (brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
         {inside && section === "cripto" && !crypto && (other?.reachable && !other.setup ? <Enter title="Entrar no motor de cripto" note="É a senha do dono que você escolheu na instalação do motor de cripto." onEnter={enter} /> : <NoCrypto h={other} />)}
       </div>
+      {section === "forex" && brazil.kind === "ok" && <FxAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
       {crypto && section === "cripto" && <CryptoAdmin pw={crypto.pw} s={crypto.s} setS={setS} onOut={cryptoOut} />}
     </>
   );
@@ -202,8 +217,10 @@ function BrazilCard({ b }: { b: Brazil }) {
   const { data: v, late } = b;
   const notes = notesOf(v);
   const bad = late || notes.some((n) => n.tone === "bad");
-  const working = v.agents.filter((a) => !a.paused && a.state !== "aposentada").length;
-  const paused = v.agents.filter((a) => a.paused).length;
+  // Gold and forex have their own card.
+  const mine = v.agents.filter((a) => a.team === "minis" || a.team === "fora");
+  const working = mine.filter((a) => !a.paused && a.state !== "aposentada").length;
+  const paused = mine.filter((a) => a.paused).length;
   const cost = [...v.brains, v.note].reduce((t, x) => t + x.spent.today.usd, 0);
   return (
     <article className="b3-panel">
@@ -221,7 +238,7 @@ function BrazilCard({ b }: { b: Brazil }) {
         </div>
         <div>
           <dt>Operações abertas</dt>
-          <dd>{v.agents.reduce((t, a) => t + a.open, 0)}</dd>
+          <dd>{mine.reduce((t, a) => t + a.open, 0)}</dd>
         </div>
         <div>
           <dt>Limite do dia</dt>

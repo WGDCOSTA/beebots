@@ -9,7 +9,7 @@ import { ZodError } from "zod";
 import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
-import { adminView, agentsOf } from "./admin.js";
+import { adminView, fxView, agentsOf } from "./admin.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
@@ -22,6 +22,7 @@ import { LearnStore } from "./scalp/learn-store.js";
 import { learnReport } from "./scalp/learn.js";
 import type { LiveStore } from "./scalp/live-store.js";
 import type { ForexAgent } from "./forex/agent.js";
+import { isPeriod } from "./fx-metrics.js";
 import type { GoldAgent } from "./gold/agent.js";
 import type { Critic } from "./news/critic.js";
 import type { NewsKey } from "./news/finnhub.js";
@@ -177,6 +178,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/kimi":
       case "POST /b3/avisos/zai":
       case "GET /b3/admin":
+      case "GET /b3/admin/ouro-forex":
       case "POST /b3/admin/limites":
       case "POST /b3/admin/pausa":
       case "GET /b3/parecer":
@@ -193,6 +195,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/events") return stream(id, res);
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
+    if (path === "/b3/admin/ouro-forex") {
+      const period = new URLSearchParams((req.url ?? "").split("?")[1]).get("periodo") ?? "7d";
+      return isPeriod(period) ? send(res, 200, fxView(d, period, now())) : send(res, 400, { error: "invalid period" });
+    }
     if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);

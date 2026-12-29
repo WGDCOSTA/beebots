@@ -2,6 +2,7 @@
 // from Yahoo and the spread of the moment from Swissquote, both public and without an account. It cannot send an order anywhere.
 import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import { DatabaseSync } from "node:sqlite";
+import type { Deal } from "../fx-metrics.js";
 import { BAR_MS, sessionOf, type Bar } from "../gold/rules.js";
 import { clockHere, hourAt } from "../here.js";
 import type { Notice } from "../phone.js";
@@ -431,6 +432,25 @@ export class ForexAgent {
     return (this.turn = { on, at });
   }
 
+  /** What an open trade would give now, in reais with costs. */
+  private floating(r: Row): number | null {
+    const price = sessionOf(this.now()) ? this.price(r.pair) : null;
+    return price === null ? null : reaisOf(r, r.trade.side * (price - r.trade.entry));
+  }
+
+  /** Every decision so far, for the owner's panel. */
+  deals(): Deal[] {
+    return this.rows().map((r): Deal => {
+      const v = viewOf(r);
+      return { bee: r.rule, market: r.pair, signalAt: v.signalAt, side: v.side, entry: v.entry, stop: v.stop, lots: r.lots, cost: r.cost * r.pip * r.lots * 100, atStop: v.atStop, skipped: r.skipped, now: r.skipped || r.result ? null : this.floating(r), result: r.result && { at: r.result.at, price: r.result.price, why: r.result.why, reais: r.result.reais, counts: ended(r) } };
+    });
+  }
+  /** Where its prices come from, and how old they are. */
+  feeds() {
+    const bars = new Map((this.db.prepare("SELECT pair, max(ts) AS last, count(*) AS n FROM bars GROUP BY pair").all() as Array<{ pair: string; last: number; n: number }>).map((b) => [b.pair, b]));
+    return { rateAt: this.prices.get(BRL)?.at ?? null, news: this.d.pause(this.now())?.name ?? null, pairs: PAIRS.map(({ id }) => ({ id, priceAt: this.prices.get(id)?.at ?? null, spreadAt: this.spreads.get(id)?.at ?? null, barAt: bars.get(id)?.last ?? null, bars: bars.get(id)?.n ?? 0 })) };
+  }
+
   view(): ForexView {
     const now = this.now();
     const session = sessionOf(now);
@@ -446,10 +466,7 @@ export class ForexAgent {
           name,
           positions: mine
             .filter((r) => !r.skipped && !r.result)
-            .map((r) => {
-              const price = session ? this.price(r.pair) : null;
-              return { ...viewOf(r), now: price === null ? null : reaisOf(r, r.trade.side * (price - r.trade.entry)) };
-            }),
+            .map((r) => ({ ...viewOf(r), now: this.floating(r) })),
           retired: fallOf(mine) > fall,
           paused: this.d.paused?.(id) ?? false,
           account: accountOf(mine),

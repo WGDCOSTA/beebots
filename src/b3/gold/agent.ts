@@ -3,6 +3,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import type { Candle } from "../indicators/calc.js";
+import type { Deal } from "../fx-metrics.js";
 import { askOkx } from "../okx.js";
 import { BAR_MS, COST, play, RULES, sessionOf, type Bar, type Exit, type GoldDay, type GoldTrade, type RuleId } from "./rules.js";
 
@@ -371,10 +372,32 @@ export class GoldAgent {
     return this.minutes.got;
   }
 
+  private fresh(): number | null {
+    return this.price && this.now() - this.price.at < STALE_MS ? this.price.value : null;
+  }
+  /** What an open trade would give now, in reais with costs. */
+  private floating(r: Row): number | null {
+    const price = sessionOf(this.now()) ? this.fresh() : null;
+    return price === null ? null : (r.trade.side * (price - r.trade.entry) - COST) * r.ounces * r.rate;
+  }
+
+  /** Every decision so far, for the owner's panel. */
+  deals(): Deal[] {
+    return this.rows().map((r): Deal => {
+      const v = viewOf(r);
+      return { bee: r.rule, market: "XAUUSD", signalAt: v.signalAt, side: v.side, entry: v.entry, stop: v.stop, lots: r.ounces / 100, cost: COST * r.ounces * r.rate, atStop: v.atStop, skipped: r.skipped, now: r.skipped || r.result ? null : this.floating(r), result: r.result && { at: r.result.at, price: r.result.price, why: r.result.why, reais: r.result.reais, counts: ended(r) } };
+    });
+  }
+  /** Where its prices come from, and how old they are. */
+  feeds() {
+    const { last, n } = this.db.prepare("SELECT max(ts) AS last, count(*) AS n FROM bars").get() as { last: number | null; n: number };
+    return { priceAt: this.price?.at ?? null, rateAt: this.rate?.at ?? null, barAt: last, bars: n, news: this.d.pause(this.now())?.name ?? null };
+  }
+
   view(): GoldView {
     const now = this.now();
     const session = sessionOf(now);
-    const fresh = this.price && now - this.price.at < STALE_MS ? this.price.value : null;
+    const fresh = this.fresh();
     const gray = !session ? "Ouro fechado agora. Funciona de domingo à noite até sexta, com uma hora de pausa por dia." : fresh === null ? "Sem cotação do ouro agora." : null;
     const news = this.d.pause(now);
     const rows = this.rows();
@@ -387,7 +410,7 @@ export class GoldAgent {
       return {
         rule: r.id,
         name: r.name,
-        position: held ? { ...viewOf(held), now: gray ? null : (held.trade.side * (fresh! - held.trade.entry) - COST) * held.ounces * held.rate } : null,
+        position: held ? { ...viewOf(held), now: this.floating(held) } : null,
         waiting,
         retired,
         account: accountOf(mine),

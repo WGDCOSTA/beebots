@@ -3,6 +3,7 @@ import type { Copier } from "./backup.js";
 import type { Controls } from "./controls.js";
 import type { CryptoBridge } from "./crypto-bridge.js";
 import type { ForexAgent } from "./forex/agent.js";
+import { fxMetrics, type Period } from "./fx-metrics.js";
 import type { GoldAgent } from "./gold/agent.js";
 import type { Journal } from "./journal.js";
 import type { B3Market } from "./market.js";
@@ -74,4 +75,11 @@ export async function adminView(d: AdminDeps, now: number) {
     crypto: await d.crypto.health(),
   };
 }
+/** The panel of gold and forex, over a period. */
+export function fxView(d: Pick<AdminDeps, "gold" | "forex" | "night">, period: Period, now: number) {
+  const [gold, forex] = [d.gold.view(), d.forex.view()];
+  const bees = [...gold.bees.map((b) => ({ id: b.rule, team: "ouro" as const, name: b.name, since: gold.since })), ...forex.bees.map((b) => ({ id: b.rule, team: "forex" as const, name: b.name, since: forex.since }))];
+  return { ...fxMetrics([...d.gold.deals(), ...d.forex.deals()], bees, period, now), live: { gold, forex, night: d.night.view() }, feeds: { gold: d.gold.feeds(), forex: d.forex.feeds() } };
+}
+export type FxView = ReturnType<typeof fxView>;
 export type AdminView = Awaited<ReturnType<typeof adminView>>;

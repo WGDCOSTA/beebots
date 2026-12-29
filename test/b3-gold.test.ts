@@ -172,6 +172,17 @@ describe("the gold agent", () => {
     expect(bee()).toMatchObject({ position: null, last: [{ skipped: "notícia: Emprego dos EUA" }] });
     expect(agent.view().trades).toBe(0);
   });
+  it("gives the panel each decision with its cost, its open result and its end", async () => {
+    await see(OPEN + 2 * BAR_MS + 2000);
+    const [d] = agent.deals();
+    expect(d).toMatchObject({ bee: "redondo-10", market: "XAUUSD", lots: 0.21, skipped: null, result: null });
+    expect(d!.now).toBeCloseTo((3663 - 3661 - COST) * 21 * 5);
+    expect(d!.now).toBe(bee().position!.now);
+    expect(d!.cost).toBeCloseTo(COST * 21 * 5);
+    expect(agent.feeds()).toMatchObject({ barAt: OPEN + BAR_MS, news: null });
+    await see(OPEN + 5 * BAR_MS + 2000);
+    expect(agent.deals()[0]).toMatchObject({ now: null, result: { why: "stop", counts: true, reais: bee().last[0]!.result!.reais } });
+  });
   it("does not count what came before it was first opened", async () => {
     agent.stop();
     agent = make();

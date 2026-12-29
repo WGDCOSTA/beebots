@@ -2547,6 +2547,24 @@ body:has(.b3),
 .adm-crypto {
   height: auto;
 }
+/* A piece of the B3 pages inside the panel that looks like the crypto one. */
+.b3.adm-in {
+  max-width: none;
+  min-height: 0;
+  padding: 0;
+}
+.adm-in .b3-table {
+  margin-bottom: 0;
+}
+.cx-fall {
+  margin: 4px 0;
+  color: var(--text-2);
+}
+.cx-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .adm .b3-panel h2,
 .adm-login h2 {
   margin: 0 0 8px;

@@ -13,9 +13,13 @@ const at = (ts: number) => when.format(ts).replace(",", " às");
 const plain = (x: number) => `R$\u00a0${number(x)}`;
 const dollars = (x: number) => `US$\u00a0${number(x, 2)}`;
 type Act = (what: "limites" | "pausa", body: object) => Promise<string | null>;
+type Team = AgentRow["team"];
+const HOME: Team[] = ["minis", "fora"];
 
-export function B3Admin({ v, late, onView }: { v: AdminView; late: boolean; onView: (v: AdminView) => void }) {
-  const act: Act = async (what, body) => {
+/** Asks for a change. What went wrong, or null. */
+export const actOf =
+  (onView: (v: AdminView) => void): Act =>
+  async (what, body) => {
     try {
       const r = await fetch(`/b3/admin/${what}`, { method: "POST", body: JSON.stringify(body) });
       const got = (await r.json()) as AdminView & { error?: string };
@@ -26,6 +30,9 @@ export function B3Admin({ v, late, onView }: { v: AdminView; late: boolean; onVi
       return "O Beebots B3 não respondeu. Tente de novo.";
     }
   };
+
+export function B3Admin({ v, late, onView }: { v: AdminView; late: boolean; onView: (v: AdminView) => void }) {
+  const act = actOf(onView);
   return (
     <>
       {late && (
@@ -34,7 +41,10 @@ export function B3Admin({ v, late, onView }: { v: AdminView; late: boolean; onVi
         </p>
       )}
       <Health v={v} />
-      <Agents v={v} act={act} />
+      <Agents v={v} act={act} teams={HOME} />
+      <p className="b3-muted">
+        As abelhas do ouro e do forex estão em <a href="#/admin/forex">Forex e ouro</a>.
+      </p>
       <Limits v={v} act={act} />
       <Brains v={v} />
       <Signals v={v} />
@@ -102,7 +112,7 @@ function Health({ v }: { v: AdminView }) {
 }
 
 const STATE: Record<AgentRow["state"], string> = { equipe: "● No time", treino: "○ Em treino", aposentada: "■ Aposentada" };
-function Agents({ v, act }: { v: AdminView; act: Act }) {
+export function Agents({ v, act, teams: shown }: { v: AdminView; act: Act; teams: Team[] }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const press = async (a: AgentRow) => {
@@ -110,7 +120,7 @@ function Agents({ v, act }: { v: AdminView; act: Act }) {
     setError(await act("pausa", { id: a.id, pausada: !a.paused }));
     setBusy(null);
   };
-  const teams = Object.entries(v.teams) as Array<[AgentRow["team"], string]>;
+  const teams = shown.map((t) => [t, v.teams[t]] as const);
   return (
     <section>
       <h2>Agentes</h2>
@@ -165,7 +175,7 @@ function Agents({ v, act }: { v: AdminView; act: Act }) {
   );
 }
 
-function Limits({ v, act }: { v: AdminView; act: Act }) {
+export function Limits({ v, act }: { v: AdminView; act: Act }) {
   const { limits, defaults, range, changes } = v.controls;
   const written = (x: typeof limits) => ({ risk: String(x.risk), day: String(x.day), contracts: String(x.contracts) });
   const [form, setForm] = useState(() => written(limits));

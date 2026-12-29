@@ -79,7 +79,7 @@ export function Forex({ live }: { live: B3Snapshot }) {
   );
 }
 
-function Pairs({ f }: { f: ForexView }) {
+export function Pairs({ f }: { f: ForexView }) {
   return (
     <>
       <h3>Os pares agora</h3>

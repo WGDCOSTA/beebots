@@ -93,6 +93,16 @@ describe("the forex agent", () => {
     expect(agent.view().today).toBeGreaterThan(0);
     expect(told.at(-1)!.title).toMatch(/fechou/);
   });
+  it("gives the panel each decision with its cost, its open result and its end", async () => {
+    await see(at(95));
+    const [d] = agent.deals().filter((x) => x.bee === "elastico-4h" && !x.skipped);
+    const p = bee().positions[0]!;
+    expect(d).toMatchObject({ bee: "elastico-4h", market: "EURUSD", side: -1, lots: p.lots, now: p.now, atStop: p.atStop, result: null });
+    expect(d!.cost).toBeCloseTo(p.cost * 0.5 * p.lots * 100);
+    expect(agent.feeds().pairs[0]).toMatchObject({ id: "EURUSD", spreadAt: at(95) });
+    await see(at(1366));
+    expect(agent.deals().find((x) => x.signalAt === d!.signalAt && x.bee === d!.bee)).toMatchObject({ now: null, result: { why: "fim do dia", counts: true } });
+  });
   it("charges the spread of the moment when it is wider than usual, and stays out when it is twice that", async () => {
     spread = 3;
     await see(at(95));

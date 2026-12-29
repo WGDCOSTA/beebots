@@ -472,6 +472,13 @@ describe("B3 server", () => {
       expect(await seen()).toBeNull();
       for (const bad of [{ id: "ninguem", pausada: true }, { id: "engolfo-manha" }, null]) expect((await call("POST", "/b3/admin/pausa", s, JSON.stringify(bad))).status).toBe(400);
     });
+    it("gives the gold and forex panel by period, only to the owner", async () => {
+      expect((await call("GET", "/b3/admin/ouro-forex")).status).toBe(401);
+      const s = await session();
+      const r = await call("GET", "/b3/admin/ouro-forex?periodo=30d", s);
+      expect(JSON.parse(r.body)).toMatchObject({ period: "30d", totals: { balance: 0, open: 0 }, bees: [{ team: "ouro" }, { team: "ouro" }, { team: "forex" }, { team: "forex" }], live: { gold: {}, forex: {} } });
+      expect((await call("GET", "/b3/admin/ouro-forex?periodo=9d", s)).status).toBe(400);
+    });
     it("changes the limits inside the owner's range", async () => {
       const s = await session();
       const r = await call("POST", "/b3/admin/limites", s, JSON.stringify({ risk: 700, day: 1400, contracts: 2 }));
