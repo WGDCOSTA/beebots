@@ -9,7 +9,7 @@ import { exitOf, inHours, play, readingOf, ruleOf, RULES, type ForexExit, type F
 
 /** In reais. Agents never change them. In the old years four trades together lost less, and gained as much, as any number. */
 export const LIMITS = { risk: 500, day: 2000 };
-/** The dearer of the owner's two possible accounts, until the owner says which it is. */
+/** The kind of account the owner has. */
 const ACCOUNT: AccountKind = "comum";
 /** Nobody should act on a signal older than this. */
 const LATE_MS = 3 * 60_000;
