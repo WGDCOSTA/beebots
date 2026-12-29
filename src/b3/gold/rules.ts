@@ -6,8 +6,8 @@ import { tzOffsetMs } from "../../lab/gold/time.js";
 
 export const BAR_MS = 5 * 60_000;
 const DAY_MS = 86_400_000;
-/** Dollars an ounce, in and out: 0.25 of spread and 0.05 of slippage each way. */
-export const COST = 0.35;
+/** Dollars an ounce, in and out: 0.55 of spread, measured on the owner's kind of account, and 0.05 of slippage each way. */
+export const COST = 0.65;
 
 export interface Bar {
   ts: number;

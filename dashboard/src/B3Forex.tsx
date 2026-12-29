@@ -1,6 +1,6 @@
 // The forex team's part of #/b3: its two bees, how stretched each pair is, and the size and cost of a trade of the owner's.
 import { useState } from "react";
-import { PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
+import { costOf, PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
 import { BeeFace, beeName } from "./B3Bee";
 import type { ForexBeeView, ForexPairView, ForexTradeView, ForexView } from "./B3Feed";
 import { money, number } from "./B3Shell";
@@ -68,7 +68,7 @@ export function Forex({ f }: { f: ForexView }) {
           Cada entrada arrisca até {plain(f.limits.risk)}. Somados, perda do dia e risco aberto não passam de {plain(f.limits.day)}, o que dá no máximo 4 operações juntas. Não entram com spread acima do dobro do comum, nem perto de notícia forte.
         </p>
         <p className="b3-lead">
-          Nos testes com 10 pares, as duas ganharam em 2008-2018, onde foram escolhidas, e também em 2019-2021, 2022-2024 e 2025-2026, que a busca não viu. Com estes limites, a conta faria cerca de 7 operações por mês e renderia em média R$ 35 por dia útil, já com custos, mas chegaria a cair R$ 12.500 antes de se recuperar. Só metade dos meses fecharia no
+          Nos testes com 10 pares, as duas ganharam em 2008-2018, onde foram escolhidas, e também em 2019-2021, 2022-2024 e 2025-2026, que a busca não viu. Com estes limites, a conta faria cerca de 7 operações por mês e renderia em média R$ 33 por dia útil, já com custos, mas chegaria a cair R$ 13.000 antes de se recuperar. Só metade dos meses fecharia no
           lucro. É promissor, mas não está provado.
         </p>
       </details>
@@ -82,7 +82,7 @@ function Pairs({ f }: { f: ForexView }) {
   return (
     <>
       <h3>Os pares agora</h3>
-      <p className="b3-lead">O esticão mostra o quanto falta para o sinal: em 100%, a abelha entra contra o movimento, se estiver no horário.</p>
+      <p className="b3-lead">O esticão mostra o quanto falta para o sinal: em 100%, a abelha entra contra o movimento, se estiver no horário. O custo compara o spread da conta Standard com o que o par anda num dia: quanto menor, melhor.</p>
       <table className="b3-table">
         <thead>
           <tr>
@@ -90,6 +90,7 @@ function Pairs({ f }: { f: ForexView }) {
             <th scope="col" className="b3-num">Preço</th>
             <th scope="col" className="b3-num">Spread agora</th>
             <th scope="col" className="b3-num">Dia comum</th>
+            <th scope="col" className="b3-num">Custo</th>
             {f.bees.map((b) => (
               <th key={b.rule} scope="col">
                 Esticão da {beeName(b.rule)}
@@ -106,6 +107,9 @@ function Pairs({ f }: { f: ForexView }) {
                 <SpreadNow p={p} />
               </td>
               <td className="b3-num" data-label="Dia comum">{p.usual === null ? "—" : `${number(p.usual)} pips`}</td>
+              <td className="b3-num" data-label="Custo">
+                {p.usual === null ? "—" : `${number((100 * costOf(p.id, "comum")) / p.usual)}% do dia`}
+              </td>
               {f.bees.map((b) => (
                 <td key={b.rule} data-label={`Esticão da ${beeName(b.rule)}`}>
                   <Stretch x={p.stretch[b.rule]} />
@@ -120,13 +124,13 @@ function Pairs({ f }: { f: ForexView }) {
 }
 
 function SpreadNow({ p }: { p: ForexPairView }) {
-  if (p.spread === null) return <span className="b3-muted">comum: {number(p.usualSpread, 1)}</span>;
+  if (p.spread === null) return <span className="b3-muted">XM comum: {number(p.usualSpread, 1)}</span>;
   const wide = p.spread > 2 * p.usualSpread;
   return (
     <span className={wide ? "b3-bad" : undefined}>
       {wide && "■ "}
       {pips(p.spread)}
-      <span className="b3-muted b3-sub">{wide ? "largo demais" : `comum: ${number(p.usualSpread, 1)}`}</span>
+      <span className="b3-muted b3-sub">{wide ? "largo demais" : `XM comum: ${number(p.usualSpread, 1)}`}</span>
     </span>
   );
 }
@@ -217,7 +221,7 @@ function Sizer({ f }: { f: ForexView }) {
           <p className="b3-muted">{f.rates.USD ? "Digite um stop e um risco que caibam no menor lote, de 0,01." : "Sem a cotação do real agora."}</p>
         )}
       </div>
-      <p className="b3-muted">Usa spreads médios publicados por terceiros em outubro e novembro de 2026. O da sua conta aparece no MetaTrader e pode ser outro. Um lote aqui são 100 mil unidades; na conta Micro da XM são mil, então multiplique por 100.</p>
+      <p className="b3-muted">Usa o spread médio da XM, medido entre setembro e dezembro de 2026. Os da conta Ultra Low são em parte estimativas. O da sua conta aparece no MetaTrader e pode ser outro. Um lote aqui são 100 mil unidades; na conta Micro da XM são mil, então multiplique por 100.</p>
     </article>
   );
 }

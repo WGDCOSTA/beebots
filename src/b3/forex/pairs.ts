@@ -7,13 +7,14 @@ export type PairId = "EURUSD" | "GBPUSD" | "USDJPY" | "AUDUSD" | "USDCAD" | "USD
 interface Pair {
   id: PairId;
   pip: number;
-  /** In pips: the usual spread, by what others published and measured in October and November 2026 (docs/B3_FOREX.md). */
+  /** In pips. The ordinary account: what the broker measured in September and October 2026, away from the turn of the day in
+   * New York, or over the whole day, which is a little more, where it is all there is. docs/B3_FOREX.md has the sources. */
   spread: Record<AccountKind, number>;
 }
 const pair = (id: PairId, comum: number, baixa: number): Pair => ({ id, pip: id.endsWith("JPY") ? 0.01 : 0.0001, spread: { comum, baixa } });
 export const PAIRS: readonly Pair[] = [
-  pair("EURUSD", 2, 1.1), pair("GBPUSD", 2.4, 1.3), pair("USDJPY", 2.4, 1.3), pair("AUDUSD", 2.4, 1.3), pair("USDCAD", 2.7, 1.5),
-  pair("USDCHF", 2.6, 1.5), pair("NZDUSD", 2.8, 1.6), pair("EURJPY", 3, 1.7), pair("GBPJPY", 3.8, 2.3), pair("EURGBP", 2.2, 1.3),
+  pair("EURUSD", 2, 1.1), pair("GBPUSD", 2.4, 1.3), pair("USDJPY", 2.6, 1.3), pair("AUDUSD", 2.7, 1.3), pair("USDCAD", 3.4, 1.5),
+  pair("USDCHF", 3.3, 1.5), pair("NZDUSD", 3.1, 1.6), pair("EURJPY", 3.3, 1.7), pair("GBPJPY", 3.7, 2.3), pair("EURGBP", 2.7, 1.3),
 ];
 export const pairOf = (id: PairId): Pair => PAIRS.find((p) => p.id === id)!;
 

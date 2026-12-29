@@ -56,7 +56,7 @@ export function Gold({ g }: { g: GoldView }) {
           risco aberto, passaria de {plain(g.limits.day)}. Não entram perto dos números de emprego e inflação dos EUA nem da decisão do Fed.
         </p>
         <p className="b3-lead">
-          Nos testes, ganharam em todos os cinco períodos de 2006 a dezembro de 2026, com custos. Com até {plain(g.limits.risk)} por entrada, a conta de 2020 a 2026 rendeu em média R$ 52 por dia, e chegou a cair R$ 25 mil antes de se recuperar. É promissor, mas não está provado. O preço da sua corretora pode diferir alguns dólares deste.
+          Nos testes, ganharam em todos os cinco períodos de 2006 a dezembro de 2026, com custos. Com até {plain(g.limits.risk)} por entrada, a conta de 2020 a 2026 rendeu em média R$ 32 por dia, e chegou a cair R$ 35 mil antes de se recuperar. É promissor, mas não está provado. O preço da sua corretora pode diferir alguns dólares deste.
         </p>
       </details>
     </section>

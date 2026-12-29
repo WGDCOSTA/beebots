@@ -1,3 +1,4 @@
+import { COST } from "../src/b3/gold/rules.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { Board } from "../src/b3/indicators/board.js";
@@ -103,7 +104,7 @@ describe("indicators board", () => {
     gold = Array.from({ length: 200 }, (_, i) => ({ ts: OPEN - (200 - i) * 5 * M, o: 3600 + i, h: 3602 + i, l: 3599 + i, c: 3601 + i, vol: 0 }));
     now = OPEN + 1000;
     const v = await board.view("XAU", 15);
-    expect(v.cost).toBe(0.35);
+    expect(v.cost).toBe(COST);
     expect(v.price).toBe(3800);
     expect(v.items.map((x) => x.id)).not.toContain("mfi");
   });

@@ -133,15 +133,15 @@ describe("the gold agent", () => {
 
   it("goes in on time with the ounces that fit the risk, in reais at the day's dollar", async () => {
     await see(OPEN + 2 * BAR_MS + 2000);
-    // 3.90 dollars of stop and 0.35 of costs at R$ 5: R$ 21.25 an ounce.
-    expect(bee().position).toMatchObject({ side: 1, entry: 3661, ounces: Math.floor(LIMITS.risk / 21.25), rate: 5 });
+    // 3.90 dollars of stop and 0.65 of costs at R$ 5: R$ 22.75 an ounce.
+    expect(bee().position).toMatchObject({ side: 1, entry: 3661, ounces: Math.floor(LIMITS.risk / 22.75), rate: 5 });
     expect(bee().position!.stop).toBeCloseTo(3661 - 3.9);
     expect(agent.view()).toMatchObject({ price: 3663, rate: 5, gray: null, error: null });
     await see(OPEN + 5 * BAR_MS + 2000);
     expect(bee().position).toBeNull();
-    expect(bee().last[0]!.result!.reais).toBeCloseTo(23 * 5 * (-3.9 - COST));
+    expect(bee().last[0]!.result!.reais).toBeCloseTo(21 * 5 * (-3.9 - COST));
     expect(agent.view()).toMatchObject({ trades: 1, wins: 0 });
-    expect(agent.view().balance).toBeCloseTo(23 * 5 * (-3.9 - COST));
+    expect(agent.view().balance).toBeCloseTo(21 * 5 * (-3.9 - COST));
   });
   it("writes down, and does not follow, what it found late or at news", async () => {
     await see(OPEN + 3 * BAR_MS + 2000);

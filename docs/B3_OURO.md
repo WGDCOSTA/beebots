@@ -28,7 +28,7 @@ As duas só operam **depois de um dia calmo**: ontem o ouro andou menos do que a
 - até R$ 2.000 de perda no dia, somando o risco das posições abertas. Se o preço saltar o stop, a perda pode passar um pouco disso;
 - ninguém entra perto dos números de emprego e de inflação dos EUA nem da decisão do Fed;
 - a abelha se aposenta se cair mais de 62 vezes o risco de uma entrada (Garimpeira) ou 29 vezes (Pepita). Numa sequência sorteada de 250
-  operações do passado, isso acontece 1 vez em 100.
+  operações do passado, isso acontece de 2 a 3 vezes em 100 com o custo real.
 
 Esses valores vieram do limite de perda usado no mini índice e no mini dólar. Se o do ouro for outro, mude `LIMITS` em
 `src/b3/gold/agent.ts`.
@@ -43,16 +43,21 @@ Usamos candles de 5 minutos do ouro de 2006 a dezembro de 2026. Os critérios de
 3. **Prova** em 2020-22 e em 2023 até abril de 2026: 3 das 12 lucraram nos dois períodos, também com custo em dobro.
 4. **Prova final**, de maio a dezembro de 2026, olhada uma única vez: 2 das 3 lucraram. São estas duas.
 
-Resultado médio por operação, em múltiplos do risco (0,10 é ganhar R$ 10 a cada R$ 100 arriscados), já com US$ 0,35 por onça de custos:
+Resultado médio por operação, em múltiplos do risco (0,10 é ganhar R$ 10 a cada R$ 100 arriscados), já com US$ 0,65 por onça de custos:
 
 | | 2006-12 | 2013-19 | 2020-22 | 2023 a abr/26 | mai a dez/26 |
 |---|---|---|---|---|---|
-| Garimpeira | +0,21 (842) | +0,20 (675) | +0,07 (510) | +0,11 (620) | +0,14 (163) |
-| Pepita | +0,19 (333) | +0,19 (285) | +0,11 (212) | +0,13 (318) | +0,21 (114) |
+| Garimpeira | +0,12 (873) | +0,11 (675) | +0,01 (510) | +0,07 (620) | +0,12 (163) |
+| Pepita | +0,14 (335) | +0,13 (285) | +0,07 (212) | +0,11 (318) | +0,20 (114) |
 
 Entre parênteses, o número de operações. Os dois primeiros períodos foram usados na escolha, então contam menos.
 
-**A ideia se sustenta?** Com custo em dobro, as duas ainda lucram nos cinco períodos. Dez versões vizinhas (múltiplos de US$ 5 a US$ 100, stops
+A busca foi feita com um custo de US$ 0,35. Em 29/12/2026 ele subiu para US$ 0,65: US$ 0,55 é o spread médio do ouro na conta Standard da XM,
+medido por três fontes entre julho e dezembro de 2026, e o resto é a folga na entrada e na saída. As regras não mudaram; todas as contas deste
+guia já usam o custo novo.
+
+**A ideia se sustenta?** Com o custo real, as duas ainda lucram nos cinco períodos, mas a Garimpeira quase empatou em
+2020-22. Dez versões vizinhas (múltiplos de US$ 5 a US$ 100, stops
 maiores e menores) lucram no total. Depois de dias agitados, o ganho some. Já o número redondo em si importa menos do que parece: níveis
 deslocados também lucram no total, embora em geral menos.
 
@@ -60,19 +65,19 @@ deslocados também lucram no total, embora em geral menos.
 
 Com esses limites e o dólar a R$ 5,50, de 2020 a dezembro de 2026:
 
-| | Custo normal | Custo em dobro |
+| | Conta Standard | Conta Ultra Low |
 |---|---|---|
-| Média por pregão | R$ 52 | R$ 30 |
+| Média por pregão | R$ 32 | R$ 51 |
 | Dias com R$ 500 ou mais | 13% | 13% |
 | Dias com perda de R$ 500 ou mais | 16% | 16% |
 | Dias sem operação | 51% | 51% |
-| Pior dia | −R$ 1.990 | −R$ 1.988 |
-| Maior queda da conta | R$ 25 mil | R$ 38 mil |
+| Pior dia | −R$ 1.984 | −R$ 1.996 |
+| Maior queda da conta | R$ 35 mil | R$ 26 mil |
 
-- **Está longe da meta de R$ 500 por dia.** Dobrar o risco dobra a média (R$ 103) e leva a queda a R$ 44 mil.
-- 2023 fechou no prejuízo. Três quartos do ganho vieram de 2025 e 2026.
+- **Está longe da meta de R$ 500 por dia.**
+- Na conta Standard, 2021 e 2023 fecharam no prejuízo e 2024 ficou no zero a zero. Sem 2025 e 2026, a conta teria perdido um pouco.
 - A Garimpeira acerta 1 em cada 3 operações e já perdeu 18 seguidas. A Pepita acerta quase metade.
-- Entre 2020 e 2026 a Garimpeira caiu 67 vezes o risco, mais do que o limite de aposentadoria. Ela pode parar mesmo com a regra boa.
+- Entre 2020 e 2026 a Garimpeira caiu 96 vezes o risco, mais do que o limite de aposentadoria. Ela pode parar mesmo com a regra boa.
 - Os resultados de cada período novo, sozinhos, ainda podem ser sorte. **É promissor, não provado.**
 
 ## O que não funcionou
@@ -86,5 +91,5 @@ Com esses limites e o dólar a R$ 5,50, de 2020 a dezembro de 2026:
 ## Diferenças para a sua corretora
 
 O preço da OKX fica em média a US$ 4 do ouro à vista, e os dois se movem quase juntos (correlação de 0,98). Perto de um número redondo, um
-pode passar e o outro não. Custos também mudam: com spread de US$ 0,60 em vez de US$ 0,25, a conta fica perto da coluna "custo em dobro". A taxa
+pode passar e o outro não. O spread muda com a conta: na Ultra Low da XM ele fica perto de US$ 0,26, menos da metade da Standard. A taxa
 de virada do dia não entra, porque ninguém fica posicionado de um dia para o outro.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAlarm } from "./B3Alarm";
 import type { Asset } from "./B3Shell";
 import type { Turns } from "./b3Front";
+import type { PairId } from "../../src/b3/forex/pairs.js";
 
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
 
@@ -144,7 +145,7 @@ export interface ForexBeeView {
   last: ForexTradeView[];
 }
 export interface ForexPairView {
-  id: string;
+  id: PairId;
   price: number | null;
   spread: number | null;
   usualSpread: number;
