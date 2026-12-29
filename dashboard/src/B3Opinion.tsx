@@ -5,6 +5,7 @@ import type { Asked, Opinion, PanelView, Score } from "../../src/b3/opinion/pane
 import type { Side } from "./b3Board";
 import type { Market } from "./b3Prices";
 import { ARROW, clock, full, MARKET, sizeName } from "./B3IndicatorParts";
+import { Recorded, SignalCard } from "./B3Suggested";
 import { Num, number, signed, Table } from "./B3Shell";
 
 const HALF_HOUR = 30 * 60_000;
@@ -67,7 +68,7 @@ export function Opinions({ market, minutes, off, settings, stale }: Props) {
         <div>
           <h3>Parecer das IAs</h3>
           <p className="b3-lead">
-            {on.length > 1 ? `${LIST.format(on.map((b) => b.label))} olham` : on.length ? `${on[0]!.label} olha` : "Claude, ChatGPT, Kimi e GLM olham"} os mesmos dados de {MARKET[market].name} e {on.length === 1 ? "diz" : "cada uma diz"} para onde acha que o preço vai em 30 minutos.
+            {on.length > 1 ? `${LIST.format(on.map((b) => b.label))} olham` : on.length ? `${on[0]!.label} olha` : "Claude, ChatGPT, Kimi e GLM olham"} os mesmos dados de {MARKET[market].name} e {on.length === 1 ? "diz" : "cada uma diz"} para onde acha que o preço vai em 30 minutos. {on.length === 1 ? "Também sugere" : "Elas também sugerem"} sinais com região, stop e alvo: aceite um e o programa avisa quando o preço chegar lá.
           </p>
         </div>
         <div className="b3-op-go">
@@ -83,7 +84,7 @@ export function Opinions({ market, minutes, off, settings, stale }: Props) {
           ■ {said}
         </p>
       )}
-      {mine && <Latest a={mine} view={view} waiting={running ? view.waiting : []} />}
+      {mine && <Latest a={mine} view={view} waiting={running ? view.waiting : []} onView={setView} />}
       {old.length > 0 && (
         <details>
           <summary>Pareceres anteriores</summary>
@@ -108,6 +109,7 @@ export function Opinions({ market, minutes, off, settings, stale }: Props) {
           </Table>
         </details>
       )}
+      <Recorded view={view} />
       <Scores view={view} />
       <p className="b3-muted">
         Vão para as IAs só os dados do mercado desta página: candles, indicadores, agressores, book, notícias e agenda. Nada da sua conta. O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai daqui.
@@ -116,7 +118,7 @@ export function Opinions({ market, minutes, off, settings, stale }: Props) {
   );
 }
 
-function Latest({ a, view, waiting }: { a: Asked; view: PanelView; waiting: PanelView["waiting"] }) {
+function Latest({ a, view, waiting, onView }: { a: Asked; view: PanelView; waiting: PanelView["waiting"]; onView: (v: PanelView) => void }) {
   const answered = a.opinions.filter((o) => o.side !== null);
   const count = (s: Side) => answered.filter((o) => o.side === s).length;
   const words = `${count(1)} de alta, ${count(-1)} de queda, ${count(0)} sem vantagem`;
@@ -133,14 +135,14 @@ function Latest({ a, view, waiting }: { a: Asked; view: PanelView; waiting: Pane
       <ul className="b3-op-cards">
         {view.brains.map((b) => {
           const o = a.opinions.find((x) => x.brain === b.id);
-          return <Card key={b.id} {...{ a, b, o, waiting: waiting.includes(b.id) }} />;
+          return <Card key={b.id} {...{ a, b, o, waiting: waiting.includes(b.id), signals: view.signals.filter((s) => s.ask === a.id && s.brain === b.id), onView }} />;
         })}
       </ul>
     </>
   );
 }
 
-function Card({ a, b, o, waiting }: { a: Asked; b: PanelView["brains"][number]; o: Opinion | undefined; waiting: boolean }) {
+function Card({ a, b, o, waiting, signals, onView }: { a: Asked; b: PanelView["brains"][number]; o: Opinion | undefined; waiting: boolean; signals: PanelView["signals"]; onView: (v: PanelView) => void }) {
   const end = o && outcome(o, a);
   return (
     <li>
@@ -166,6 +168,11 @@ function Card({ a, b, o, waiting }: { a: Asked; b: PanelView["brains"][number]; 
             </p>
           )}
           <p className="b3-muted">{end ? end.long : `A conferir às ${clock.format(o.at + HALF_HOUR)}.`}</p>
+          <h5>{signals.length > 1 ? "Sinais sugeridos" : signals.length ? "Sinal sugerido" : "Não sugeriu sinal"}</h5>
+          {signals.map((s) => (
+            <SignalCard key={s.id} s={s} onView={onView} />
+          ))}
+          {o.dropped > 0 && <p className="b3-muted">{o.dropped === 1 ? "1 sinal foi descartado" : `${o.dropped} sinais foram descartados`}: preços que não fazem sentido ou perto demais do fechamento.</p>}
         </>
       )}
     </li>

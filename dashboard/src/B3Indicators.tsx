@@ -10,6 +10,7 @@ import { useFeed, type B3Snapshot } from "./B3Feed";
 import { Card, state } from "./B3Live";
 import { ARROW, clock, Detail, Everything, full, Hits, lineText, MARKET, Marks, saysOf, short, sizeName, valueOf, Why, type Kind } from "./B3IndicatorParts";
 import { Opinions } from "./B3Opinion";
+import { Followed } from "./B3Suggested";
 import type { Market } from "./b3Prices";
 import { Choice, Head, Login, Num, number, Table } from "./B3Shell";
 import { Waiting } from "./B3Tape";
@@ -98,6 +99,7 @@ function Body({ market, setMarket, size, setSize, picked, setPicked, live }: { m
       {b && now && b.candles.length > 0 && (
         <>
           <Votes b={b} mine={mine} live={live} />
+          {live && <Followed list={live.suggested.filter((s) => s.market === market)} />}
           <Opinions market={market} minutes={size} off={taste.off.join()} settings={settings.join()} stale={b.stale} />
           <div className="b3-i-desk">
             <div className="b3-stack">

@@ -12,20 +12,21 @@ import type { BoardView } from "../src/b3/indicators/board.js";
 
 const MIN = 60_000;
 const START = b3Time("2027-01-05", "10:00");
-const said = (side: Said["side"], more: Partial<Said> = {}): Said => ({ side, why: "Porque sim.", against: "Pode virar.", flip: null, model: "m-1", usd: 0.02, ...more });
-const Q: Question = { market: "WIN", minutes: 5, price: 170_000, cost: 17, picture: { preco: 170_000 } };
+const said = (side: Said["side"], more: Partial<Said> = {}): Said => ({ side, why: "Porque sim.", against: "Pode virar.", flip: null, signals: [], model: "m-1", usd: 0.02, ...more });
+const Q: Question = { market: "WIN", minutes: 5, price: 170_000, cost: 17, closesAt: null, picture: { preco: 170_000 } };
 
 function setup(answers: Partial<Record<Who, Said | Error | (() => Promise<Said>)>>, path = ":memory:") {
   const s = {
     now: START,
     price: 170_000 as number | null,
     asked: [] as Array<[Who, string, string]>,
+    told: [] as string[],
     keys: Object.fromEntries(Object.keys(answers).map((w) => [w, `chave-${w}`])) as Partial<Record<Who, string>>,
     answers,
     panel: null as unknown as Panel,
     open: () =>
       new Panel({
-        path, key: (w) => s.keys[w] ?? null, price: () => s.price, now: () => s.now, log: () => {}, check: async () => null,
+        path, key: (w) => s.keys[w] ?? null, price: () => s.price, now: () => s.now, log: () => {}, tell: (n) => s.told.push(n.title), check: async () => null,
         ask: async (w, key, prompt) => {
           s.asked.push([w, key, prompt]);
           const a = s.answers[w]!;
@@ -156,9 +157,27 @@ describe("the panel of brains", () => {
   });
 });
 
+describe("the signals of the panel", () => {
+  const buy = { side: "compra" as const, from: 169_800, to: 169_850, stop: 169_500, target: 170_600, why: "Apoio." };
+
+  it("come with the answer, also of who sees no edge now, and only the accepted ones warn", async () => {
+    const s = setup({ claude: said("sem_vantagem", { signals: [buy, { ...buy, stop: 169_900 }] }), kimi: said("alta", { signals: [buy] }) });
+    await s.round();
+    const v = s.panel.view();
+    expect(v.latest[0]!.opinions.map((o) => o.dropped)).toEqual([1, 0]);
+    expect(v.signals.map((x) => [x.ask, x.brain, x.accepted])).toEqual([[1, "claude", null], [1, "kimi", null]]);
+    expect(s.panel.accept(v.signals[0]!.id, true)).toBeNull();
+    s.now += 1000;
+    s.price = 169_820;
+    s.panel.tick();
+    expect(s.told).toEqual(["▲ COMPRA · WIN · sinal do Claude"]);
+    expect(s.panel.followed()).toHaveLength(1);
+  });
+});
+
 describe("each brain", () => {
   afterEach(() => vi.unstubAllGlobals());
-  const answer = JSON.stringify({ side: "queda", why: "a", against: "b", flip: 170_500 });
+  const answer = JSON.stringify({ side: "queda", why: "a", against: "b", flip: 170_500, signals: [{ side: "venda", from: 4, to: 5, stop: 6, target: 3, why: "c" }] });
 
   it("is asked in the way of its own house, thinking little, and its cost is told", async () => {
     const calls: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
@@ -166,7 +185,7 @@ describe("each brain", () => {
       calls.push({ url, auth: init.headers.authorization!, body: JSON.parse(init.body) as Record<string, unknown> });
       return Response.json(url.endsWith("/responses") ? { output: [{ content: [{ type: "output_text", text: answer }] }], usage: { input_tokens: 1e6, output_tokens: 0 } } : { choices: [{ message: { content: answer } }], usage: { prompt_tokens: 1e6, completion_tokens: 0 } });
     });
-    for (const w of ["openai", "kimi", "zai"] as const) expect(await askBrain(w, `k-${w}`, "{}")).toMatchObject({ side: "queda", flip: 170_500, usd: BRAIN[w].price[0] });
+    for (const w of ["openai", "kimi", "zai"] as const) expect(await askBrain(w, `k-${w}`, "{}")).toMatchObject({ side: "queda", flip: 170_500, signals: [{ side: "venda", stop: 6 }], usd: BRAIN[w].price[0] });
     expect(calls.map((c) => [new URL(c.url).hostname, c.auth])).toEqual([["api.openai.com", "Bearer k-openai"], ["api.moonshot.ai", "Bearer k-kimi"], ["api.z.ai", "Bearer k-zai"]]);
     expect(calls[0]!.body).toMatchObject({ reasoning: { effort: "low" } });
     for (const c of calls.slice(1)) expect(c.body).toMatchObject({ reasoning_effort: "low", response_format: { type: "json_object" } });
@@ -195,6 +214,10 @@ describe("each brain", () => {
   it("must answer with a side that exists", () => {
     expect(ANSWER.safeParse({ side: "comprar", why: "", against: "", flip: null }).success).toBe(false);
     expect(WHO).toHaveLength(4);
+    // One that forgets the signals, or writes a broken one, still has its opinion heard.
+    const ok = { side: "alta", why: "a", against: "", flip: null };
+    expect(ANSWER.parse(ok).signals).toEqual([]);
+    expect(ANSWER.parse({ ...ok, signals: [{ side: "compra" }, { side: "compra", from: 2, to: 3, stop: 1, target: 4, why: "x" }] }).signals).toHaveLength(1);
   });
 });
 

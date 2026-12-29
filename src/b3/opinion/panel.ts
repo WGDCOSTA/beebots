@@ -5,7 +5,9 @@ import { DatabaseSync } from "node:sqlite";
 import type { BrainError } from "../../brains/llm.js";
 import { b3Date } from "../calendar.js";
 import type { Frame, Market } from "../indicators/past.js";
-import { BRAIN, reasonOf, WHO, type Said, type Who } from "./brains.js";
+import type { Notice } from "../phone.js";
+import { BRAIN, reasonOf, VERSION, WHO, type Said, type Who } from "./brains.js";
+import { FAR, SignalBook, TICK, type SignalScore, type Suggestion } from "./signals.js";
 
 const MINUTE = 60_000;
 const AHEAD = 30 * MINUTE;
@@ -18,11 +20,6 @@ const LATEST = 10;
 const DEADLINE_MS = 120_000;
 /** Of the first fifty with a side: 34 right come by luck less than once in twenty, counting the four and their majority. */
 export const NEEDS = { opinions: 50, hits: 34 };
-/** Another model, other data or other words are another judge: whoever changes them adds one here, and the count starts over. */
-const VERSION = 1;
-const TICK: Record<Market, number> = { WIN: 5, WDO: 0.5, XAU: 0.01 };
-/** A price farther than this is a slip of the AI. */
-const FAR = 0.05;
 
 type Side = 1 | 0 | -1;
 export interface Question {
@@ -31,6 +28,8 @@ export interface Question {
   price: number;
   /** To go in and out, in points. */
   cost: number;
+  /** Of the session. Null for gold. */
+  closesAt: number | null;
   picture: object;
 }
 export interface Opinion {
@@ -47,6 +46,8 @@ export interface Opinion {
   /** What the price did in the thirty minutes after. Null: there was no price then. Missing: not yet. */
   after?: number | null;
   error?: string;
+  /** Signals it gave that made no sense, or came too near the close. */
+  dropped: number;
 }
 export interface Asked {
   id: number;
@@ -83,6 +84,9 @@ export interface PanelView {
   latest: Asked[];
   score: Score[];
   needs: typeof NEEDS;
+  /** Those of `latest`, and the older ones still running. */
+  signals: Suggestion[];
+  signalScore: SignalScore[];
 }
 
 export function tallyOf(sides: readonly Side[]): Side {
@@ -120,6 +124,8 @@ interface Deps {
   ask(w: Who, key: string, prompt: string): Promise<Said>;
   check(w: Who, key: string): Promise<BrainError | null>;
   now?: () => number;
+  /** To the phone. */
+  tell(n: Notice): void;
   log(s: string): void;
 }
 
@@ -131,11 +137,13 @@ export class Panel {
   private running: Promise<unknown> = Promise.resolve();
   private stopped = false;
   private asks: Asked[] = [];
+  private book: SignalBook;
 
   constructor(private d: Deps) {
     this.db = new DatabaseSync(d.path);
     this.db.exec(`PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL; ${TABLES}`);
     this.now = d.now ?? Date.now;
+    this.book = new SignalBook({ db: this.db, price: d.price, now: this.now, tell: d.tell });
     this.read();
   }
 
@@ -162,13 +170,13 @@ export class Panel {
       return key ? [[w, key] as const] : [];
     });
     for (const [w] of asked) this.waiting.add(w);
-    this.running = Promise.all(asked.map(([w, key]) => this.one(id, q.market, w, key, prompt)));
+    this.running = Promise.all(asked.map(([w, key]) => this.one(id, q, w, key, prompt)));
     return null;
   }
   /** When the answers under way have all come. */
   idle = (): Promise<unknown> => this.running;
 
-  private async one(ask: number, market: Market, w: Who, key: string, prompt: string): Promise<void> {
+  private async one(ask: number, { market, cost, closesAt }: Question, w: Who, key: string, prompt: string): Promise<void> {
     let said: Said | null = null;
     let error: string | undefined;
     let timer: NodeJS.Timeout | undefined;
@@ -186,7 +194,9 @@ export class Panel {
     try {
       const price = said && this.d.price(market);
       const side = said && ({ alta: 1, queda: -1, sem_vantagem: 0 } as const)[said.side];
-      const body = { why: said?.why ?? "", against: said?.against ?? "", flip: said && side && price ? flipOf(said.flip, side, price, TICK[market]) : null, model: said?.model ?? BRAIN[w].model, ...(error && { error }) };
+      // Without a price now nobody could follow them.
+      const dropped = !said ? 0 : price === null ? said.signals.length : this.book.propose({ ask, brain: w, market, price: price!, cost, closesAt }, said.signals);
+      const body = { dropped, why: said?.why ?? "", against: said?.against ?? "", flip: said && side && price ? flipOf(said.flip, side, price, TICK[market]) : null, model: said?.model ?? BRAIN[w].model, ...(error && { error }) };
       // Without a price now there is nothing to compare with later.
       this.db.prepare("INSERT INTO opinions (ask, brain, at, side, price, usd, body, measured) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(ask, w, this.now(), side, price, said?.usd ?? 0, JSON.stringify(body), price === null ? 1 : 0);
       this.read();
@@ -197,6 +207,17 @@ export class Panel {
 
   /** Called every second. */
   tick(): void {
+    try {
+      this.book.tick();
+    } catch (err) {
+      this.d.log(`O acompanhamento dos sinais das IAs falhou: ${String(err)}`);
+    }
+    this.measure();
+  }
+  accept = (id: number, yes: boolean): string | null => this.book.accept(id, yes);
+  followed = (): Suggestion[] => this.book.followed();
+
+  private measure(): void {
     const now = this.now();
     if (!this.asks.some((a) => a.opinions.some((o) => o.after === undefined && o.at <= now - AHEAD))) return;
     try {
@@ -218,7 +239,7 @@ export class Panel {
     for (const o of this.db.prepare("SELECT o.* FROM opinions o JOIN asks a ON a.id = o.ask WHERE a.version = ?").all(VERSION) as unknown as OpinionRow[]) by.set(o.ask, [...(by.get(o.ask) ?? []), o]);
     this.asks = asks.map(({ id, at, market, minutes, price, cost }) => {
       const rows = (by.get(id) ?? []).sort((a, b) => WHO.indexOf(a.brain) - WHO.indexOf(b.brain));
-      const opinions = rows.map((o): Opinion => ({ ...(JSON.parse(o.body) as Pick<Opinion, "why" | "against" | "flip" | "model" | "error">), brain: o.brain, at: o.at, side: o.side, price: o.price, ...(o.measured ? { after: o.after } : {}) }));
+      const opinions = rows.map((o): Opinion => ({ ...(JSON.parse(o.body) as Pick<Opinion, "why" | "against" | "flip" | "model" | "error" | "dropped">), brain: o.brain, at: o.at, side: o.side, price: o.price, ...(o.measured ? { after: o.after } : {}) }));
       return { id, at, market, minutes, price, cost, opinions, tally: tallyOf(opinions.flatMap((o) => (o.side === null ? [] : [o.side]))), usd: rows.reduce((a, o) => a + o.usd, 0) };
     });
   }
@@ -257,10 +278,12 @@ export class Panel {
   }
 
   view(): PanelView {
+    const latest = this.asks.slice(-LATEST).reverse();
     return {
       brains: WHO.map((id) => ({ id, label: BRAIN[id].label, vendor: BRAIN[id].vendor, model: BRAIN[id].model, on: this.d.key(id) !== null, error: this.errorOf(id) })),
-      waiting: [...this.waiting], left: this.left(), daily: DAILY, latest: this.asks.slice(-LATEST).reverse(),
+      waiting: [...this.waiting], left: this.left(), daily: DAILY, latest,
       score: [...WHO, "maioria" as const].map((id) => this.scoreOf(id)), needs: NEEDS,
+      signals: this.book.all().filter((x) => !x.end || latest.some((a) => a.id === x.ask)), signalScore: this.book.score(),
     };
   }
 

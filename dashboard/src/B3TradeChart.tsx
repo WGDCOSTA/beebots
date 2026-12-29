@@ -11,7 +11,7 @@ import { HERE } from "./b3Time";
 const B3Candles = lazy(() => import("./B3Candles"));
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 const full = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-const nameOf = (t: Trade) => `${t.side > 0 ? "▲" : "▼"} ${full.format(t.at)} · ${t.name}${t.team ? "" : " (em observação)"}${t.open ? " · aberta" : ""}`;
+const nameOf = (t: Trade) => `${t.side > 0 ? "▲" : "▼"} ${full.format(t.at)} · ${t.name}${t.team ? "" : " (em observação)"}${t.zone ? " · esperando a região" : t.open ? " · aberta" : ""}`;
 
 /** The quote of this second, while there is one. */
 export function quoteOf(live: B3Snapshot | null, market: string) {
@@ -44,9 +44,9 @@ export function TradeChart({ b, live, d, lower, over, turns }: { b: Board; live:
       </Suspense>
       {chosen && (
         <p className="b3-levels">
-          <strong>{chosen.side > 0 ? "▲ Compra" : "▼ Venda"} simulada</strong>
+          <strong>{chosen.side > 0 ? "▲ Compra" : "▼ Venda"} {chosen.zone ? "esperando" : "simulada"}</strong>
           <span>às {clock.format(chosen.at)}</span>
-          <span>Entrada {number(chosen.entry, d)}</span>
+          <span>{chosen.zone ? `Região ${number(chosen.zone[0], d)} a ${number(chosen.zone[1], d)}` : `Entrada ${number(chosen.entry, d)}`}</span>
           <span>Stop {number(chosen.stop, d)}</span>
           <span>{chosen.target === null ? "Sem alvo" : `Alvo ${number(chosen.target, d)}`}</span>
           {chosen.end && (

@@ -8,6 +8,7 @@ import { GoldBrief, goldStatus } from "./B3Gold";
 import { Card, POINT } from "./B3Live";
 import { NewsBrief, NewsStop } from "./B3Newsroom";
 import { AbroadBrief, Owl, OWL, owlStatus } from "./B3Night";
+import { Followed } from "./B3Suggested";
 import { useFeed, type B3Snapshot, type BeeView, type NewsView, type NightView, type Signals, type TeamView, type TradeView } from "./B3Feed";
 import { date, Head, Login, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
 import { activeFirst, turnText } from "./b3Front";
@@ -73,6 +74,7 @@ function Front({ live, records }: { live: B3Snapshot; records: Past["rules"] }) 
           ),
       )}
       <NewsStop r={live.room} />
+      <Followed list={live.suggested} />
       <Summary t={t} s={s} turn={turnText(live.turns, live.now)} />
       <NewsLine n={news} />
       <Care items={care} />

@@ -3,6 +3,7 @@
 import { SoundButton } from "./B3Alarm";
 import { useFeed, type B3Snapshot, type RuleView, type SignalView } from "./B3Feed";
 import { date, money, NAME, Num, number, Table, useAnswer, type Asset } from "./B3Shell";
+import { Followed } from "./B3Suggested";
 import { LiveChart, useChoice } from "./B3TradeChart";
 import { HERE } from "./b3Time";
 
@@ -70,6 +71,7 @@ function Board({ live, records, choice }: { live: B3Snapshot; records: Past["rul
           ■ {a.asset}: {a.note}
         </p>
       ))}
+      <Followed list={live.suggested} />
       <div aria-live="polite">
         {open.map((r) => (
           <Card key={`${r.method}${r.signal!.signalAt}`} r={r} x={r.signal!} now={now} gray={grayOf(r.asset)} record={records.find((p) => p.method === r.method)} />

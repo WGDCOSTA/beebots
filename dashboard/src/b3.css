@@ -2488,3 +2488,53 @@ body:has(.b3),
   font-size: 1.25em;
   font-weight: 700;
 }
+.b3-op-cards h5 {
+  margin: 1em 0 0.5em;
+  font-size: 1em;
+}
+.b3-sg {
+  margin-top: 0.75em;
+  padding: 0.75em;
+  border: 1px dashed var(--axis);
+  border-radius: 8px;
+}
+.b3-sg-on {
+  border-style: solid;
+  border-color: var(--text);
+}
+.b3-sg p {
+  margin: 0 0 0.6em;
+}
+.b3-sg-side {
+  font-weight: 700;
+}
+.b3-sg-side::first-letter {
+  color: var(--series, inherit);
+}
+.b3-sg dl {
+  display: grid;
+  gap: 0.4em;
+  margin: 0 0 0.75em;
+}
+.b3-sg dl > div {
+  display: grid;
+  grid-template-columns: 4em 1fr;
+}
+.b3-sg dt {
+  color: var(--text-2);
+}
+.b3-sg dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.b3-sg dd .b3-muted {
+  display: block;
+}
+.b3-sgs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20em), 1fr));
+  gap: 0.75em;
+}
+.b3-followed {
+  margin-bottom: 12px;
+}

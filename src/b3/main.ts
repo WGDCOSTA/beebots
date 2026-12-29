@@ -108,7 +108,7 @@ function main(): void {
   const claudeKey = new NewsKey(cfg.dir, CLAUDE_KEY);
   const critic = new Critic({ path: join(cfg.dir, "alertas.sqlite"), key: claudeKey.get, price: priceOf, ask: askClaude, check: tryClaude, log: (s) => log.warn(redactString(s)) });
   const aiKeys = { openai: new NewsKey(cfg.dir, KEY.openai), kimi: new NewsKey(cfg.dir, KEY.kimi), zai: new NewsKey(cfg.dir, KEY.zai) };
-  const panel = new Panel({ path: join(cfg.dir, "pareceres.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: priceOf, ask: askBrain, check: tryBrain, log: (s) => log.warn(redactString(s)) });
+  const panel = new Panel({ path: join(cfg.dir, "pareceres.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: priceOf, ask: askBrain, check: tryBrain, tell: (n) => void phone.send(n), log: (s) => log.warn(redactString(s)) });
   const newsroom: Newsroom = new Newsroom({
     path: join(cfg.dir, "alertas.sqlite"), fetch, key: newsKey.get, price: priceOf, tell: (n) => void phone.send(n), grave: (h) => void critic.consider(h), log: (s) => log.warn(redactString(s)),
     move: (m) => {

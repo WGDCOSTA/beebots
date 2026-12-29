@@ -96,6 +96,14 @@ const VALID_MS = 60_000;
 const sign = (x: number) => (x < 0 ? "−" : "+");
 const reais = (x: number) => `${sign(x)}R$ ${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(Math.abs(x))}`;
 
+/** "Stop 169.100: −490 pontos, −R$ 490 com 5 contratos". Gold: dollars an ounce, and no contracts. */
+export function levelText(market: Asset | "XAU", label: string, price: number, points: number, contracts: number | null): string {
+  const digits = market === "WIN" ? 0 : market === "WDO" ? 1 : 2;
+  const number = (x: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
+  const moved = `${label} ${number(price)}: ${sign(points)}${number(Math.abs(points))}`;
+  return market === "XAU" || contracts === null ? `${moved} dólares por onça` : `${moved} pontos, ${reais(points * POINT[market] * contracts)} com ${contracts} ${contracts === 1 ? "contrato" : "contratos"}`;
+}
+
 export class SignalNotices {
   private told = new Set<string>();
   constructor(private send: (n: Notice) => void) {}
@@ -112,7 +120,7 @@ export class SignalNotices {
       const bee = team.bees.find((b) => b.method === method)?.last.find((x) => x.signalAt === s.signalAt);
       const n = bee?.contracts || Math.min(MOST, Math.max(1, s.size?.contracts ?? 1));
       const contracts = `${n} ${n === 1 ? "contrato" : "contratos"}`;
-      const end = (label: string, price: number, points: number) => `${label} ${number(price)}: ${sign(points)}${number(Math.abs(points))} pontos, ${reais(points * POINT[asset] * n)} com ${contracts}`;
+      const end = (label: string, price: number, points: number) => levelText(asset, label, price, points, n);
       this.send({
         title: `${s.side > 0 ? "▲ COMPRA" : "▼ VENDA"} · ${asset} · ${name}`, urgent: true,
         message: [

@@ -240,7 +240,17 @@ O botão **Analisar**, na página de indicadores, manda os mesmos dados do ativo
 - O preço conta a partir da hora em que a resposta chega, e é conferido 30 minutos depois, descontado o custo de entrar e sair.
 - Pareceres com menos de 30 minutos entre um e outro contam uma vez só, mesmo de ativos diferentes.
 - O veredito sai com 50 pareceres com lado de cada IA. São precisos 34 acertos; menos que isso, a sorte explica.
-- Trocar o modelo, os dados ou a pergunta recomeça a conta (`VERSION`, em `src/b3/opinion/panel.ts`).
+- Trocar o modelo, os dados ou a pergunta recomeça a conta (`VERSION`, em `src/b3/opinion/brains.ts`).
+
+**Os sinais das IAs.** Junto com o parecer, cada IA pode sugerir até dois sinais, com a estratégia que ela mesma escolheu: região de entrada, stop, alvo e o porquê. Ela pode sugerir mesmo quando não vê vantagem nos próximos 30 minutos.
+
+- **Aceitar e me avisar:** o programa avisa quando o preço toca a região e, depois, quando chega ao alvo, ao stop ou ao fim do prazo. O aviso sai em qualquer página, com o som ligado, e no celular. A região, o stop e o alvo aparecem no gráfico de candles.
+- **Pontos, reais e contratos:** calculados pelo programa, não pela IA. São até 5 contratos, com no máximo R$ 500 de perda no stop, contados do pior preço da região. No ouro aparecem só dólares por onça.
+- **Prazo:** 2 horas para tocar a região e mais 2 horas depois do toque. Nos minis, nada começa na última meia hora, e tudo termina 15 minutos antes do fechamento.
+- **Preços sem sentido são descartados:** stop do lado errado, alvo que não paga o custo, preço a mais de 5% do atual. A tela diz quantos foram.
+- **Se o preço já está na região** quando a IA responde, o toque conta na hora. Quem aceita depois recebe só o aviso do fim.
+- **Sem cotação por mais de 2 minutos**, ou se o programa for reaberto, o sinal continua valendo, mas não entra na conta de acertos.
+- **Como são conferidos:** aceitos e não aceitos, um de cada vez por IA, do preço no toque até a saída, já com o custo. O veredito sai uma vez, com os 50 primeiros de cada IA. A regra foi fixada antes do primeiro sinal (`src/b3/opinion/signals.ts`).
 
 O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Com o mercado fechado ou sem dados novos, nenhuma IA é consultada.
 

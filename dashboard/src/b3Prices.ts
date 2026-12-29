@@ -48,6 +48,8 @@ export interface Trade {
   target: number | null;
   open: boolean;
   end: { at: number; price: number } | null;
+  /** Of an accepted signal whose region the price has not touched: nothing was entered yet. */
+  zone?: [number, number];
 }
 
 /** What is read of the engine's view, so that this file needs nothing of the page. */
@@ -67,13 +69,27 @@ interface GoldTrade {
   skipped: string | null;
   result: { at: number; price: number } | null;
 }
+interface Suggested {
+  id: number;
+  name: string;
+  market: Market;
+  at: number;
+  side: 1 | -1;
+  low: number;
+  high: number;
+  stop: number;
+  target: number;
+  touched: { at: number; price: number } | null;
+  end: { at: number; price: number | null } | null;
+}
 export interface Simulated {
+  suggested: Suggested[];
   signals: { assets: Array<{ asset: string; gray: string | null }>; rules: Array<{ method: string; name: string; asset: string; watch: boolean; signal: Signal | null }> };
   gold: { gray: string | null; bees: Array<{ rule: string; name: string; position: GoldTrade | null; last: GoldTrade[] }> };
 }
 
-/** Simulated, of the rules and of the gold bees. Without a live quote the open ones are left out, as in their cards. */
-export function tradesOf({ signals, gold }: Simulated, market: Market): Trade[] {
+/** Simulated, of the rules, of the gold bees and of the signals of the AIs that the owner accepted. Without a live quote the open ones are left out, as in their cards. */
+export function tradesOf({ signals, gold, suggested }: Simulated, market: Market): Trade[] {
   const all: Trade[] = [];
   if (market === "XAU")
     for (const b of gold.bees)
@@ -85,5 +101,14 @@ export function tradesOf({ signals, gold }: Simulated, market: Market): Trade[] 
   for (const { method, name, asset, watch, signal: x } of signals.rules)
     if (asset === market && x && x.entry !== null && (x.result || !gray))
       all.push({ key: `${method}${x.signalAt}`, name, team: !watch, side: x.side, at: x.signalAt, entry: x.entry, stop: x.stop, target: x.target, open: !x.result, end: endOf(x) });
-  return all.sort((a, b) => Number(b.team) - Number(a.team) || Number(b.open) - Number(a.open) || b.at - a.at);
+  const ours = suggested.flatMap((s): Trade[] => {
+    if (s.market !== market || (s.end && !s.touched)) return [];
+    const base = { key: `ia${s.id}`, name: `sinal do ${s.name}`, team: true, side: s.side, stop: s.stop, target: s.target, open: !s.end };
+    // The edge that the price meets first when it comes back to the region is the farther from the stop.
+    if (!s.touched) return [{ ...base, at: s.at, entry: s.side > 0 ? s.high : s.low, zone: [s.low, s.high], end: null }];
+    return [{ ...base, at: s.touched.at, entry: s.touched.price, end: s.end && s.end.price !== null ? { at: s.end.at, price: s.end.price } : null }];
+  });
+  all.push(...ours);
+  const first = (t: Trade) => Number(t.key.startsWith("ia") && t.open);
+  return all.sort((a, b) => first(b) - first(a) || Number(b.team) - Number(a.team) || Number(b.open) - Number(a.open) || b.at - a.at);
 }

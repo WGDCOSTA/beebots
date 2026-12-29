@@ -351,7 +351,7 @@ export function Marks({ b, mine, live, look }: { b: Board; mine: Item[]; live: B
   for (const i of mine) for (const [at, side] of i.turns) turns.set(at, [...(turns.get(at) ?? []), [i.id, side]]);
   const from = b.candles.at(-SHOWN * 4)?.at ?? 0;
   const moves = live?.stats.find((s) => s.asset === b.market)?.pressure.moves ?? [];
-  const trades = live ? tradesOf(live, b.market) : [];
+  const trades = live ? tradesOf(live, b.market).filter((t) => !t.zone) : [];
   const rows = [
     ...[...turns].map(([at, ids]) => ({
       key: `i${at}`,

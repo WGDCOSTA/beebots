@@ -1,6 +1,7 @@
 // The sound of a new signal, on any page with live data. The choice is kept in this browser; the browser itself only lets
 // a page make sound after a click or a key.
 import { useEffect, useRef, useState } from "react";
+import type { Suggestion } from "../../src/b3/opinion/signals.js";
 import type { Signals } from "./B3Feed";
 import { audioReady, playOrder, unlockAudio } from "./sound";
 
@@ -18,11 +19,13 @@ const chime = () => {
   setTimeout(() => playOrder("open"), 700);
 };
 
-/** The invitations already heard, or there when the program opened: a change of page does not repeat them. */
+/** The invitations and the touches already heard, or there when the program opened: a change of page does not repeat them. */
 let heard: Set<string> | null = null;
 
-export function useAlarm(signals: Signals | undefined) {
-  const now = signals?.rules.filter((r) => !r.watch && r.signal?.invite).map((r) => `${r.method} ${r.signal!.signalAt}`).join();
+export function useAlarm(signals: Signals | undefined, suggested: Suggestion[] = []) {
+  // One accepted after the touch does not ring for it.
+  const ours = suggested.flatMap((s) => (s.touched && s.accepted! <= s.touched.at ? [`ia${s.id}`] : [])).concat(suggested.flatMap((s) => (s.end && s.touched ? [`fim ia${s.id}`] : [])));
+  const now = signals?.rules.filter((r) => !r.watch && r.signal?.invite).map((r) => `${r.method} ${r.signal!.signalAt}`).concat(ours).join();
   useEffect(() => {
     if (now === undefined) return;
     const keys = now.split(",").filter(Boolean);

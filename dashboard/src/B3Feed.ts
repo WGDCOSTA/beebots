@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAlarm } from "./B3Alarm";
 import type { Asset } from "./B3Shell";
 import type { Turns } from "./b3Front";
+import type { Suggestion } from "../../src/b3/opinion/signals.js";
 import type { PairId } from "../../src/b3/forex/pairs.js";
 
 export type AssetState = "live" | "auction" | "stale" | "waiting" | "closed" | "no_rule";
@@ -40,6 +41,8 @@ export interface B3Snapshot {
   forex: ForexView;
   night: NightView;
   stats: StatsView[];
+  /** Signals of the AIs that the owner accepted. */
+  suggested: Suggestion[];
 }
 
 /** Of `n` old days; `low` and `high`: in the worse and in the better of the two periods. */
@@ -372,6 +375,6 @@ export function useFeed() {
   }, [view, ask, show]);
 
   const live = snap && !offline ? snap : null;
-  useAlarm(live?.signals);
+  useAlarm(live?.signals, live?.suggested);
   return { view, live, offline, ask };
 }

@@ -100,9 +100,9 @@ describe("B3 server", () => {
     const [newsKey, claudeKey] = [new NewsKey(dir), new NewsKey(dir, CLAUDE_KEY)];
     const aiKeys = { openai: new NewsKey(dir, KEY.openai), kimi: new NewsKey(dir, KEY.kimi), zai: new NewsKey(dir, KEY.zai) };
     prompts = [];
-    const panel = new Panel({ path: ":memory:", key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: () => 170_000, now: clock, log: () => {}, check: async () => null, ask: async (w, _key, prompt) => {
+    const panel = new Panel({ path: ":memory:", key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: () => 170_000, now: clock, log: () => {}, tell: () => {}, check: async () => null, ask: async (w, _key, prompt) => {
       prompts.push([w, prompt]);
-      return { side: "alta", why: "a", against: "b", flip: 169_500, model: "m", usd: 0.01 };
+      return { side: "alta", why: "a", against: "b", flip: 169_500, signals: [{ side: "compra", from: 169_700, to: 169_750, stop: 169_400, target: 170_500, why: "c" }], model: "m", usd: 0.01 };
     } });
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
     server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
@@ -173,6 +173,13 @@ describe("B3 server", () => {
     expect((await call("POST", "/b3/parecer", s, ask)).status).toBe(202);
     await vi.waitFor(async () => expect(JSON.parse((await call("GET", "/b3/parecer", s)).body)).toMatchObject({ waiting: [], left: 11, latest: [{ market: "WIN", opinions: [{ brain: "kimi", side: 1, flip: 169_500 }] }] }));
     expect(prompts.map(([w]) => w)).toEqual(["kimi"]);
+    const take = (body: string, who = s) => call("POST", "/b3/parecer/sinal", who, body);
+    expect((await take('{"id":1,"aceito":true}', {} as typeof s)).status).toBe(401);
+    for (const bad of ["{}", '{"id":"1","aceito":true}', '{"id":1,"aceito":1}']) expect((await take(bad)).status, bad).toBe(400);
+    expect(await take('{"id":9,"aceito":true}')).toMatchObject({ status: 409, body: expect.stringMatching(/não existe/) });
+    expect(JSON.parse((await call("GET", "/b3/snapshot", s)).body)).toMatchObject({ suggested: [] });
+    expect(JSON.parse((await take('{"id":1,"aceito":true}')).body)).toMatchObject({ signals: [{ id: 1, brain: "kimi", accepted: now, contracts: 5 }] });
+    expect(JSON.parse((await call("GET", "/b3/snapshot", s)).body)).toMatchObject({ suggested: [{ id: 1, low: 169_700 }] });
     expect(JSON.parse(prompts[0]![1])).toMatchObject({ preco: 170_000, minutos_por_candle: 5, custo_ida_e_volta_pontos: expect.any(Number) });
     expect(prompts[0]![1]).not.toContain('"IFR"');
   });

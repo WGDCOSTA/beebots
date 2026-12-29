@@ -53,7 +53,7 @@ describe("the trades of the chart", () => {
   const done = { at: T + M, price: 95, why: "stop" };
   const rule = (method: string, x: Signal | null, more: Partial<Rule> = {}): Rule => ({ method, name: method, asset: "WIN", watch: false, signal: x, ...more });
   const gold = { signalAt: T, side: -1 as const, entry: 3600, stop: 3610, skipped: null, result: null };
-  const live = (gray: string | null, rules: Rule[], bees: Simulated["gold"]["bees"] = []): Simulated => ({ signals: { assets: [{ asset: "WIN", gray }], rules }, gold: { gray, bees } });
+  const live = (gray: string | null, rules: Rule[], bees: Simulated["gold"]["bees"] = []): Simulated => ({ signals: { assets: [{ asset: "WIN", gray }], rules }, gold: { gray, bees }, suggested: [] });
 
   it("team first, open before finished, newest first", () => {
     const rules = [
@@ -74,6 +74,13 @@ describe("the trades of the chart", () => {
 
   it("waits for the price of the entry", () => {
     expect(tradesOf(live(null, [rule("aberta", signal({ entry: null }))]), "WIN")).toEqual([]);
+  });
+
+  it("the accepted signals of the AIs come first, as a region until the price touches it", () => {
+    const s = { id: 4, name: "Claude", market: "WIN" as const, at: T, side: -1 as const, low: 104, high: 105, stop: 110, target: 95, touched: null, end: null };
+    const touched = { at: T + M, price: 104.5 };
+    const got = tradesOf({ ...live(null, [rule("aberta", signal({}))]), suggested: [s, { ...s, id: 5, touched }, { ...s, id: 6, touched, end: { at: T + 2 * M, price: 95 } }, { ...s, id: 7, end: { at: T + 2 * M, price: null } }] }, "WIN");
+    expect(got.map((t) => [t.key, t.entry, t.zone, t.open])).toEqual([["ia5", 104.5, undefined, true], ["ia4", 104, [104, 105], true], ["aberta" + T, 100, undefined, true], ["ia6", 104.5, undefined, false]]);
   });
 
   it("gold: the bees' own, without those not taken", () => {

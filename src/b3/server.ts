@@ -98,7 +98,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const { symbol = null, gray = null } = signals.assets.find((a) => a.asset === asset) ?? {};
       return { asset, outlook: outlook(asset, now(), quote && close ? (quote.bid + quote.ask) / 2 / close - 1 : null, sp500), pressure: d.pressure.view(asset, symbol, gray), tape: d.tape.view(asset, symbol, gray) };
     });
-    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), forex: d.forex.view(), night, stats };
+    return { ...d.market.snapshot(), turns: { WIN: turnAhead("win", now()), WDO: turnAhead("wdo", now()) }, signals, team: d.team.view(), news: d.agenda.view(now()), room: d.newsroom.view(), critic: d.critic.view(), gold: d.gold.view(), forex: d.forex.view(), night, stats, suggested: d.panel.followed() };
   };
   /** The bees act on what the signals have just found. */
   const act = () => {
@@ -172,6 +172,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/zai":
       case "GET /b3/parecer":
       case "POST /b3/parecer":
+      case "POST /b3/parecer/sinal":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -184,6 +185,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
+    if (path === "/b3/parecer/sinal") return accept(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -231,8 +233,16 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const view = await d.board.view(market, minutes, { settings: settingsIn(body.ajuste), lines: [] }).catch(() => null);
     if (!view || view.price === null || view.stale) return send(res, 409, { error: "Mercado fechado ou sem dados novos. Nenhuma IA foi consultada." });
     const seen = around(view);
-    const refused = d.panel.start({ market, minutes, price: seen.quote ?? view.price, cost: view.cost, picture: pictureOf(view, idsIn(body.fora), seen) });
+    const refused = d.panel.start({ market, minutes, price: seen.quote ?? view.price, cost: view.cost, closesAt: seen.closesAt, picture: pictureOf(view, idsIn(body.fora), seen) });
     send(res, refused ? 409 : 202, refused ? { error: refused } : d.panel.view());
+  }
+
+  /** The owner wants to be warned of a signal, or no longer. */
+  async function accept(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = (await readJson(req, 1024).catch(() => null)) as { id?: unknown; aceito?: unknown } | null;
+    if (typeof body?.id !== "number" || !Number.isSafeInteger(body.id) || typeof body.aceito !== "boolean") return send(res, 400, { error: "invalid body" });
+    const no = d.panel.accept(body.id, body.aceito);
+    send(res, no ? 409 : 200, no ? { error: no } : d.panel.view());
   }
 
   function around(view: BoardView): Seen {

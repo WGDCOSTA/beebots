@@ -120,7 +120,7 @@ export default function B3Candles({ bars, minutes, d, lower, over = [], turns = 
         return k < 0 ? [] : [{ time: timeOf(bars[k]!), position: side < 0 ? "aboveBar" : "belowBar", shape: "circle", size: 0.7, color: side ? color("--series", side > 0 ? "b3-buy" : "b3-sell") : color("--text-2"), text: "" }];
       }),
       ...trades
-        .filter((t) => t.team || t === chosen)
+        .filter((t) => !t.zone && (t.team || t === chosen))
         .flatMap((t): Array<SeriesMarker<Time>> => {
           const [i, j] = [barAt(bars, minutes, t.at), t.end && barAt(bars, minutes, t.end.at)];
           const tone = color("--series", t.side > 0 ? "b3-buy" : "b3-sell");
@@ -138,18 +138,20 @@ export default function B3Candles({ bars, minutes, d, lower, over = [], turns = 
   });
 
   const { entry, stop, target, key } = chosen ?? {};
+  const [low, high] = chosen?.zone ?? [];
   useEffect(() => {
-    levels.current = [entry ?? null, stop ?? null, target ?? null];
+    levels.current = [entry ?? null, stop ?? null, target ?? null, low ?? null, high ?? null];
     if (!parts || entry === undefined) return;
     const { price, color } = parts;
     const line = (at: number, title: string, tone: string, lineStyle: LineStyle): IPriceLine => price.createPriceLine({ price: at, title, color: tone, lineWidth: 2, lineStyle, axisLabelVisible: true });
-    const lines = [line(entry, "Entrada", color("--text-2"), LineStyle.Solid), line(stop!, "Stop", color("--critical"), LineStyle.Dashed), ...(target == null ? [] : [line(target, "Alvo", color("--good"), LineStyle.Dashed)])];
+    const [ink, solid] = [color("--text-2"), LineStyle.Solid];
+    const lines = [...(low === undefined ? [line(entry, "Entrada", ink, solid)] : low === high ? [line(low, "Região", ink, solid)] : [line(high!, "Região, até", ink, solid), line(low, "Região, de", ink, solid)]), line(stop!, "Stop", color("--critical"), LineStyle.Dashed), ...(target == null ? [] : [line(target, "Alvo", color("--good"), LineStyle.Dashed)])];
     return () => {
       levels.current = [];
       // The chart may be gone, and its lines with it.
       if (box.current?.firstChild) for (const l of lines) price.removePriceLine(l);
     };
-  }, [parts, key, entry, stop, target]);
+  }, [parts, key, entry, stop, target, low, high]);
 
   const drawn = useRef<Array<ISeriesApi<"Line">>>([]);
   const id = lower?.id;
