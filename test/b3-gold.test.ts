@@ -104,6 +104,7 @@ describe("the gold agent", () => {
   let now: number;
   let bars: Bar[];
   let down: boolean;
+  let noSilver: boolean;
   let news: { name: string } | null;
   let agent: GoldAgent;
   let asked: string[];
@@ -114,6 +115,7 @@ describe("the gold agent", () => {
     if (down) throw new Error("sem internet");
     const q = new URL(u).searchParams;
     if (u.includes("index-tickers")) return answer([{ idxPx: "5" }]);
+    if (u.includes("XAG-USDT")) return noSilver ? answer([]) : answer([{ last: "42.5", ts: String(now) }]);
     if (u.includes("/ticker?")) return answer([{ last: String(bars.filter((b) => b.ts <= now).at(-1)!.c), ts: String(now) }]);
     const after = Number(q.get("after") ?? Infinity);
     return answer(bars.filter((b) => b.ts <= now && b.ts < after).slice(-Number(q.get("limit"))).reverse().map(row));
@@ -122,7 +124,7 @@ describe("the gold agent", () => {
   const see = async (iso: number) => ((now = iso), agent.refresh());
 
   beforeEach(async () => {
-    [down, news, asked] = [false, null, []];
+    [down, noSilver, news, asked] = [false, false, null, []];
     bars = [...past(), ...today([3656, 3661, 3663, 3664, [3650, 3664, 3650], 3650])];
     now = OPEN + BAR_MS + 2000;
     agent = make();
@@ -201,6 +203,16 @@ describe("the gold agent", () => {
     await agent.refresh();
     await see(OPEN + 2 * BAR_MS + 2000);
     expect(bee().last[0]!.skipped).toBe("sem cotação do dólar");
+  });
+  it("has the price of silver for the calculator, and goes on without it", async () => {
+    expect(agent.view().silver).toBe(42.5);
+    now += 6 * 60_000;
+    expect(agent.view().silver).toBeNull();
+    agent.stop();
+    noSilver = true;
+    agent = make();
+    await see(OPEN + BAR_MS + 2000);
+    expect(agent.view()).toMatchObject({ silver: null, error: null, price: expect.any(Number) });
   });
   it("only reads public prices", async () => {
     expect(asked.length).toBeGreaterThan(2);

@@ -33,10 +33,18 @@ export function reaisOfPip(id: PairId, rates: Rates): number | null {
   return rate && rate > 0 ? pairOf(id).pip * MICRO * rate : null;
 }
 
-/** What the broker holds while the trade is open, in reais. It sets how many trades fit in the account, not what they lose. */
-export function marginOf(id: PairId, lots: number, leverage: number, rates: Rates): number | null {
+/** What the broker holds while the trade is open. It sets how many trades fit in the account, not what they lose. */
+export interface Margin {
+  reais: number;
+  /** The one in force: some assets have less than the account. */
+  leverage: number;
+}
+export const heldAt = (worth: number, leverage: number): Margin => ({ reais: worth / leverage, leverage });
+/** The most the broker gives in the pairs with the franc. */
+const FRANC = 400;
+export function marginOf(id: PairId, lots: number, leverage: number, rates: Rates): Margin | null {
   const rate = rates[id.slice(0, 3)];
-  return rate && rate > 0 ? (lots * 100 * MICRO * rate) / leverage : null;
+  return rate && rate > 0 ? heldAt(lots * 100 * MICRO * rate, id.includes("CHF") ? Math.min(leverage, FRANC) : leverage) : null;
 }
 
 /** 1: the trade gains when the dollar rises. */

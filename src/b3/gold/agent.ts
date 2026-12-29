@@ -17,6 +17,10 @@ const PAUSE_MS = 150;
 const SETTLE_MS = 2_000;
 const RETRY_MS = 15_000;
 const PRICE_MS = 5_000;
+/** Silver is only for the margin in the calculator. */
+const SILVER = "XAG-USDT-SWAP";
+const SILVER_MS = 60_000;
+const SILVER_STALE_MS = 5 * 60_000;
 /** One-minute candles are only asked for while somebody looks at them. */
 const MINUTES_MS = 10_000;
 const STALE_MS = 60_000;
@@ -72,6 +76,8 @@ export interface GoldBeeView {
 export interface GoldView extends Account {
   bees: GoldBeeView[];
   price: number | null;
+  /** The price of silver, for the calculator. */
+  silver: number | null;
   rate: number | null;
   day: GoldDay | null;
   /** Why there is no live price. */
@@ -144,6 +150,7 @@ export class GoldAgent {
   private now: () => number;
   private sleep: (ms: number) => Promise<void>;
   private price: { value: number; at: number } | null = null;
+  private silver: { value: number | null; at: number } | null = null;
   private rate: { value: number; at: number } | null = null;
   private days = new Map<RuleId, GoldDay | null>();
   private error: string | null = null;
@@ -177,6 +184,7 @@ export class GoldAgent {
       await this.bringRate();
       const forming = await this.bringBars();
       await this.bringPrice();
+      await this.bringSilver();
       if (this.stopped) return;
       this.act(forming);
       this.error = null;
@@ -195,6 +203,7 @@ export class GoldAgent {
     this.busy = true;
     try {
       await this.bringPrice();
+      await this.bringSilver();
     } catch {
       // The candles, or an old price, will tell.
     } finally {
@@ -226,6 +235,17 @@ export class GoldAgent {
     const t = (await askOkx<{ last: string; ts: string }>(this.d.fetch, `ticker?instId=${GOLD}`))[0];
     if (t && Number(t.last) > 0) this.price = { value: Number(t.last), at: Number(t.ts) };
     this.nextPrice = this.now() + PRICE_MS;
+  }
+
+  private async bringSilver(): Promise<void> {
+    if (this.silver && this.now() - this.silver.at < SILVER_MS) return;
+    this.silver = { value: null, at: this.now() };
+    try {
+      const last = Number((await askOkx<{ last: string }>(this.d.fetch, `ticker?instId=${SILVER}`))[0]?.last);
+      if (last > 0) this.silver.value = last;
+    } catch {
+      // The calculator goes without the margin.
+    }
   }
 
   /** Stores the closed candles since the last one here, all or none. Returns the one still forming. */
@@ -369,7 +389,7 @@ export class GoldAgent {
     });
     const day = this.days.get(RULES[0]!.id) ?? null;
     const date = session?.date ?? null;
-    return { ...accountOf(rows), bees, price: gray ? null : fresh, rate: this.dollar(), day: day && day.date === date ? day : null, gray, error: this.error, today: this.today(date), room: this.room(date), since: this.since(), limits: LIMITS };
+    return { ...accountOf(rows), bees, price: gray ? null : fresh, silver: this.silver && now - this.silver.at < SILVER_STALE_MS ? this.silver.value : null, rate: this.dollar(), day: day && day.date === date ? day : null, gray, error: this.error, today: this.today(date), room: this.room(date), since: this.since(), limits: LIMITS };
   }
 
   stop(): void {

@@ -189,6 +189,7 @@ export interface GoldBeeView {
 export interface GoldView extends Account {
   bees: GoldBeeView[];
   price: number | null;
+  silver: number | null;
   rate: number | null;
   day: { calm: boolean; usual: number; moved: number } | null;
   gray: string | null;

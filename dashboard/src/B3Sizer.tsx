@@ -1,13 +1,19 @@
-// The size, the cost and the margin of a trade of the owner's, in gold or in a pair: on #/b3/forex and #/b3/ouro.
+// The size, the cost and the margin of a trade of the owner's, in gold, silver, oil or a pair: on #/b3/forex and #/b3/ouro.
 import { useState } from "react";
 import { marginOf, PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
-import { goldMargin, goldPlan } from "../../src/b3/gold/size.js";
+import { goodMargin, goodOf, goodPlan, type GoodId } from "../../src/b3/goods.js";
 import type { B3Snapshot } from "./B3Feed";
 import { money, number } from "./B3Shell";
 
-type Asset = PairId | "XAUUSD";
-/** What the form starts with: near the usual stop of the bees in gold, in dollars an ounce, and pips in the pairs. */
-const STOP = { gold: "20", pair: "25" };
+type Asset = PairId | GoodId;
+/** Its name, its unit, and a stop to start from. */
+const GOODS: Record<GoodId, { name: string; unit: string; short: string; stop: string }> = {
+  XAUUSD: { name: "Ouro (GOLD)", unit: "onça", short: "oz", stop: "20" },
+  XAGUSD: { name: "Prata (SILVER)", unit: "onça", short: "oz", stop: "0,50" },
+  WTI: { name: "Petróleo (OILCash)", unit: "barril", short: "barris", stop: "1" },
+};
+const isGood = (x: Asset): x is GoodId => x in GOODS;
+const stopOf = (x: Asset) => (isGood(x) ? GOODS[x].stop : "25");
 const plain = (reais: number) => money(reais).replace("+", "");
 const named = (id: string) => `${id.slice(0, 3)}/${id.slice(3)}`;
 const ACCOUNTS: Array<[AccountKind, string]> = [["comum", "Standard ou Micro"], ["baixa", "Ultra Low"]];
@@ -22,18 +28,20 @@ const LEVERAGE = 888;
 
 /** For the owner's own trades: what fits the risk, and what the spread takes. */
 export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
-  const { gold, forex: f } = live;
+  const { gold, night, forex: f } = live;
   const [asset, setAsset] = useState<Asset>(start);
   const [account, setAccount] = useState<AccountKind>("comum");
-  const [stop, setStop] = useState(STOP[start === "XAUUSD" ? "gold" : "pair"]);
+  const [stop, setStop] = useState(stopOf(start));
   const [risk, setRisk] = useState(String(f.limits.risk));
   const read = (x: string) => Number(x.replace(/\./g, "").replace(",", "."));
   const dollar = f.rates.USD ?? gold.rate;
+  const prices: Record<GoodId, number | null> = { XAUUSD: gold.price, XAGUSD: gold.silver, WTI: night.markets.find((m) => m.id === "petroleo")?.price ?? null };
   const q = { account, stop: Number(stop.replace(",", ".")), risk: read(risk) };
-  const plan = asset === "XAUUSD" ? goldPlan({ ...q, dollar }) : planOf({ ...q, pair: asset, rates: f.rates });
-  const margin = plan && (asset === "XAUUSD" ? goldMargin(plan.lots, LEVERAGE, gold.price, dollar) : marginOf(asset, plan.lots, LEVERAGE, f.rates));
+  const good = isGood(asset) ? asset : null;
+  const plan = isGood(asset) ? goodPlan({ ...q, good: asset, dollar }) : planOf({ ...q, pair: asset, rates: f.rates });
+  const margin = plan && (isGood(asset) ? goodMargin(asset, plan.lots, LEVERAGE, prices[asset], dollar) : marginOf(asset, plan.lots, LEVERAGE, f.rates));
   const pick = (to: Asset) => {
-    if ((to === "XAUUSD") !== (asset === "XAUUSD")) setStop(STOP[to === "XAUUSD" ? "gold" : "pair"]);
+    if (isGood(to) || isGood(asset)) setStop(stopOf(to));
     setAsset(to);
   };
   return (
@@ -43,7 +51,11 @@ export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
         <label>
           Ativo
           <select value={asset} onChange={(e) => pick(e.target.value as Asset)}>
-            <option value="XAUUSD">Ouro (XAU/USD)</option>
+            {(Object.keys(GOODS) as GoodId[]).map((id) => (
+              <option key={id} value={id}>
+                {GOODS[id].name}
+              </option>
+            ))}
             {PAIRS.map((p) => (
               <option key={p.id} value={p.id}>
                 {named(p.id)}
@@ -62,7 +74,7 @@ export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
           </select>
         </label>
         <label>
-          {asset === "XAUUSD" ? "Stop, em US$ por onça" : "Stop, em pips"}
+          {good ? `Stop, em US$ por ${GOODS[good].unit}` : "Stop, em pips"}
           <input inputMode="decimal" value={stop} onChange={(e) => setStop(e.target.value)} />
         </label>
         <label>
@@ -76,7 +88,7 @@ export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
             <dl className="b3-pairs">
               <div>
                 <dt>Tamanho</dt>
-                <dd>{number(plan.lots, 2)} lote{asset === "XAUUSD" && ` (${number(100 * plan.lots)} oz)`}</dd>
+                <dd>{number(plan.lots, 2)} lote{good && ` (${number(goodOf(good).units * plan.lots)} ${GOODS[good].short})`}</dd>
               </div>
               <div>
                 <dt>Perda no stop, com custo</dt>
@@ -88,21 +100,21 @@ export function Sizer({ start, live }: { start: Asset; live: B3Snapshot }) {
                   {plain(plan.cost)}, {number(100 * plan.eaten)}% do stop
                 </dd>
               </div>
-              {margin !== null && (
+              {margin && (
                 <div>
-                  <dt>Margem presa, com 1:{LEVERAGE}</dt>
-                  <dd>{plain(margin)}</dd>
+                  <dt>Margem presa, com 1:{margin.leverage}</dt>
+                  <dd>{plain(margin.reais)}</dd>
                 </div>
               )}
             </dl>
             <p className={VERDICT[plan.verdict][0]}>{VERDICT[plan.verdict][1]}</p>
           </>
         ) : (
-          <p className="b3-muted">{(asset === "XAUUSD" ? dollar : f.rates.USD) ? "Digite um stop e um risco que caibam no menor lote, de 0,01." : "Sem a cotação do real agora."}</p>
+          <p className="b3-muted">{(good ? dollar : f.rates.USD) ? "Digite um stop e um risco que caibam no menor lote, de 0,01." : "Sem a cotação do real agora."}</p>
         )}
       </div>
-      <p className="b3-muted">A margem fica presa enquanto a operação está aberta e volta no fim. Ela não diz quanto você pode perder: escolha o tamanho pelo risco, nunca pela margem.{asset === "XAUUSD" && " No ouro a XM pode usar uma alavancagem menor, e aí a margem é maior: confira no MetaTrader."}</p>
-      <p className="b3-muted">Usa o spread médio da XM, medido entre setembro e dezembro de 2026. Os da conta Ultra Low são em parte estimativas. O da sua conta aparece no MetaTrader e pode ser outro. Um lote aqui são 100 mil unidades, ou 100 onças no ouro; na conta Micro da XM é cem vezes menos, então multiplique por 100.</p>
+      <p className="b3-muted">A margem fica presa enquanto a operação está aberta e volta no fim. Ela não diz quanto você pode perder: escolha o tamanho pelo risco, nunca pela margem. A XM limita a alavancagem em alguns ativos: 1:400 na prata e no franco suíço, 1:200 no petróleo.</p>
+      <p className="b3-muted">Usa o spread médio da XM, medido entre setembro e dezembro de 2026. Nos pares, os da conta Ultra Low são em parte estimativas. O da sua conta aparece no MetaTrader e pode ser outro. Um lote são 100 mil unidades nas moedas, 100 onças no ouro, 5.000 onças na prata e 100 barris no petróleo. Na conta Micro o lote das moedas e dos metais é cem vezes menor.</p>
     </article>
   );
 }

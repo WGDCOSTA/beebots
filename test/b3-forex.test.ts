@@ -48,8 +48,10 @@ describe("the size of a trade", () => {
   });
   it("says what the broker holds while a trade is open", () => {
     // 0.32 of a lot is 32,000 euros.
-    expect(marginOf("EURUSD", 0.32, 888, { EUR: 6 })).toBeCloseTo((32_000 * 6) / 888);
-    expect(marginOf("USDJPY", 1, 888, { USD: 5 })).toBeCloseTo(500_000 / 888);
+    expect(marginOf("EURUSD", 0.32, 888, { EUR: 6 })).toEqual({ reais: expect.closeTo((32_000 * 6) / 888), leverage: 888 });
+    expect(marginOf("USDJPY", 1, 888, { USD: 5 })!.reais).toBeCloseTo(500_000 / 888);
+    // The broker stops at 1:400 in the franc.
+    expect(marginOf("USDCHF", 1, 888, { USD: 5 })).toEqual({ reais: 1250, leverage: 400 });
     expect(marginOf("EURUSD", 1, 888, {})).toBeNull();
   });
 });

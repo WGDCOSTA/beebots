@@ -90,9 +90,20 @@ Com esses limites e o dólar a R$ 5,50, de 2020 a dezembro de 2026:
 
 ## Calcular a sua operação
 
-A página do ouro (`#/b3/ouro`) tem uma calculadora: escolha a conta, o stop em dólares por onça e o risco em reais. Ela mostra o tamanho em lotes,
-a perda no stop já com custo, quanto do stop o custo leva e a margem presa com 1:888. Os custos são os mesmos deste guia: US$ 0,65 por onça na
-conta Standard e US$ 0,36 na Ultra Low. No ouro a corretora pode usar uma alavancagem menor do que a da conta; nesse caso, a margem é maior.
+A página do ouro (`#/b3/ouro`) tem uma calculadora para ouro, prata, petróleo e os pares de moedas: escolha o ativo, a conta, o stop e o risco em
+reais. No ouro e na prata o stop é em dólares por onça; no petróleo, por barril. Ela mostra o tamanho em lotes,
+a perda no stop já com custo, quanto do stop o custo leva e a margem presa.
+
+| Ativo (nome na XM) | Um lote | Custo na Standard | Custo na Ultra Low | Alavancagem máxima |
+|---|---|---|---|---|
+| Ouro (GOLD) | 100 onças | US$ 0,65 | US$ 0,36 | 1:1000 |
+| Prata (SILVER) | 5.000 onças | US$ 0,10 | US$ 0,07 | 1:400 |
+| Petróleo WTI (OILCash) | 100 barris | US$ 0,074 | US$ 0,054 | 1:200 |
+
+O custo é por onça ou por barril: o spread médio de 29/11 a 28/12/2026 medido pela [TR-MATE](https://tr-mate.com/en/xm-spread/) (US$ 0,080 e
+US$ 0,050 na prata, US$ 0,054 e US$ 0,034 no petróleo), mais uma pequena folga. A alavancagem máxima vem de
+[TLG](https://tlg.co.jp/kaigaifx/xm-leverage/) e [FXFan](https://fxfan.club/en/xm_margin/); vale a menor entre ela e a da conta. Com mais de
+US$ 40 mil na conta, a XM reduz a dos metais. Nenhuma abelha opera prata ou petróleo: não há regra testada para eles.
 
 ## Diferenças para a sua corretora
 
