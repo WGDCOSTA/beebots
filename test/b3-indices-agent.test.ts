@@ -30,8 +30,9 @@ describe("the agent of the indices", () => {
   let days: Record<string, DayBar[]>;
   let bars: Record<string, Bar[]>;
   let price: Record<string, number>;
-  /** When the day that is running began, if Yahoo dates it so. */
-  let live: number;
+  /** Yahoo writes the session that has just begun over the row of the last closed day. */
+  let over: boolean;
+  let holes: boolean;
   let down: boolean;
   let news: { name: string } | null;
   let paused: boolean;
@@ -43,9 +44,8 @@ describe("the agent of the indices", () => {
     const url = new URL(u);
     const symbol = decodeURIComponent(url.pathname.split("/").at(-1)!);
     const daily = url.searchParams.get("interval") === "1d";
-    const late = daily && live ? [{ ts: live, o: 7300, h: 7300, l: 7300, c: 7300 }] : [];
-    const rows: Array<{ ts: number; o: number; h: number; l: number; c: number }> = daily ? (days[symbol] ?? []).map((d) => ({ ...d, ts: Date.parse(`${d.date}T00:00:00-05:00`) })) : (bars[symbol] ?? []);
-    rows.push(...late);
+    const all = days[symbol] ?? [];
+    const rows: Array<{ ts: number; o: number; h: number; l: number; c: number }> = daily ? all.map((d, i) => ({ ...(over && i === all.length - 1 ? { o: 7300, h: 7300, l: 7300, c: 7300 } : d), ts: Date.parse(`${d.date}T00:00:00-05:00`) })) : [...(holes ? [] : all.slice(-3).map((d) => ({ ...d, ts: Date.parse(`${d.date}T12:00:00-05:00`) }))), ...(bars[symbol] ?? [])].sort((a, b) => a.ts - b.ts);
     return Response.json({ chart: { result: [{ meta: { regularMarketPrice: price[symbol], regularMarketTime: Math.floor((now - 10 * 60_000) / 1000) }, timestamp: rows.map((r) => r.ts / 1000), indicators: { quote: [{ open: rows.map((r) => r.o), high: rows.map((r) => r.h), low: rows.map((r) => r.l), close: rows.map((r) => r.c) }] } }] } });
   }) as unknown as typeof fetch;
   const make = () => new IndexAgent({ path: ":memory:", fetch: web, now: () => now, limits: () => ({ risk: 500, day: 2000, contracts: 5 }), paused: () => paused, pause: () => news, tell: (n) => told.push(n), log: () => {} });
@@ -55,7 +55,7 @@ describe("the agent of the indices", () => {
 
   beforeEach(async () => {
     [down, news, paused, told] = [false, null, false, []];
-    live = 0;
+    over = holes = false;
     days = { "ES=F": past(true), "NQ=F": past(false, 4), "NKD=F": past(false, 8) };
     bars = {};
     price = { "ES=F": 7400, "NQ=F": 28_000, "NKD=F": 60_000, "USDBRL=X": 5, "USDJPY=X": 160 };
@@ -89,9 +89,16 @@ describe("the agent of the indices", () => {
   });
 
   it("does not write the new session over the one that has just closed", async () => {
-    live = OPEN + 5 * 60_000;
+    over = true;
     await see(OPEN + HOUR);
     expect(agent.view().markets[0]!.reading).toMatchObject({ date: "2027-01-05", close: days["ES=F"]!.at(-1)!.c });
+  });
+
+  it("does not trust the last day without its candles", async () => {
+    holes = true;
+    await see(OPEN + HOUR);
+    expect(bee().positions).toEqual([]);
+    expect(agent.view().error).toMatch(/Yahoo/);
   });
 
   it("goes in until New York's exchange opens, and calls it late after that", async () => {

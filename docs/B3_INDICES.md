@@ -67,6 +67,9 @@ Os juros de deixar uma compra aberta foram estimados em 6,2% ao ano, cobrados po
 valor. Um contrato aqui vale 1 dólar por ponto, ou 1 iene no Nikkei. **Confira no MetaTrader**, em *Especificação* de cada símbolo, o valor do ponto, o menor
 lote e o swap: se o menor lote for grande demais, uma entrada de R$ 500 não cabe. Para corrigir, altere `src/b3/indices/markets.ts`.
 
+Nas primeiras horas de cada sessão, o Yahoo troca os números do dia que acabou de fechar pelos da sessão nova. Por isso o programa refaz o último dia a partir
+dos candles de 5 minutos; se eles não chegarem, a abelha espera.
+
 O futuro troca de contrato a cada três meses, com um pequeno salto no preço do Yahoo. Nesses dias, a média e o resultado podem diferir um pouco dos da
 corretora.
 

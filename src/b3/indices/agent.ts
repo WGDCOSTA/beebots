@@ -18,6 +18,8 @@ const TIMEOUT_MS = 12_000;
 const DAY_MS = 86_400_000;
 /** Enough for the mean of 200. */
 const DAYS_MS = 420 * DAY_MS;
+/** Reaches the last session, over a long weekend. */
+const LAST_MS = 6 * DAY_MS;
 /** Yahoo keeps sixty days of the small candles. */
 const BARS_MS = 57 * DAY_MS;
 /** They come ten minutes late, and then wait for the next round. */
@@ -226,12 +228,20 @@ export class IndexAgent {
     });
   }
 
-  /** The closed sessions of an index. The row of a day begins at midnight, or, while it runs, maybe at the reopening of the day before. */
+  /**
+   * The closed sessions of an index. In the first hours of a session Yahoo writes it over the row of the day that has just
+   * closed, so the last one is always made of its small candles.
+   */
   private async bring({ id, symbol }: Index): Promise<void> {
     const running = sessionOf(this.now())?.date ?? "9999";
-    const byDate = new Map((await this.ask(symbol, "1d", DAYS_MS)).map(({ ts, ...b }) => [sessionOf(ts)?.date ?? dateNY.format(ts), b]));
+    const [rows, small] = [await this.ask(symbol, "1d", DAYS_MS), await this.ask(symbol, "5m", LAST_MS)];
+    const byDate = new Map(rows.map(({ ts, ...b }) => [sessionOf(ts)?.date ?? dateNY.format(ts), b]));
     const days = [...byDate].map(([date, b]) => ({ date, ...b })).filter((d) => d.date < running && ![0, 6].includes(new Date(d.date).getUTCDay()));
     if (days.length < 200) throw new Error(`o Yahoo mandou só ${days.length} dias de ${symbol}`);
+    const last = days.at(-1)!;
+    const bars = small.filter((b) => sessionOf(b.ts)?.date === last.date);
+    if (!bars.length) throw new Error(`o Yahoo não mandou os candles de ${symbol} em ${last.date}`);
+    days[days.length - 1] = { date: last.date, o: bars[0]!.o, h: Math.max(...bars.map((b) => b.h)), l: Math.min(...bars.map((b) => b.l)), c: bars.at(-1)!.c };
     this.days.set(id, days);
   }
 
