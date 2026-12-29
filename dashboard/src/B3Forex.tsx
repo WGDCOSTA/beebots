@@ -1,6 +1,6 @@
 // The forex team's part of #/b3: its two bees, how stretched each pair is, and the size and cost of a trade of the owner's.
 import { useState } from "react";
-import { costOf, PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
+import { costOf, marginOf, PAIRS, planOf, type AccountKind, type PairId } from "../../src/b3/forex/pairs.js";
 import { BeeFace, beeName } from "./B3Bee";
 import type { ForexBeeView, ForexPairView, ForexTradeView, ForexView } from "./B3Feed";
 import { money, number } from "./B3Shell";
@@ -155,6 +155,9 @@ const VERDICT = {
   caro: ["b3-bad", "■ Caro demais: o spread leva mais de um quinto do stop"],
 } as const;
 
+/** The owner's, for the margin. */
+const LEVERAGE = 888;
+
 /** For the owner's own trades: what fits the risk, and what the spread takes. */
 function Sizer({ f }: { f: ForexView }) {
   const [pair, setPair] = useState<PairId>("EURUSD");
@@ -163,6 +166,7 @@ function Sizer({ f }: { f: ForexView }) {
   const [risk, setRisk] = useState(String(f.limits.risk));
   const read = (x: string) => Number(x.replace(/\./g, "").replace(",", "."));
   const plan = planOf({ pair, account, stop: Number(stop.replace(",", ".")), risk: read(risk), rates: f.rates });
+  const margin = plan && marginOf(pair, plan.lots, LEVERAGE, f.rates);
   return (
     <article className="b3-panel b3-sizer">
       <h3>Calcule a sua operação</h3>
@@ -214,6 +218,12 @@ function Sizer({ f }: { f: ForexView }) {
                   {plain(plan.cost)}, {number(100 * plan.eaten)}% do stop
                 </dd>
               </div>
+              {margin !== null && (
+                <div>
+                  <dt>Margem presa, com 1:{LEVERAGE}</dt>
+                  <dd>{plain(margin)}</dd>
+                </div>
+              )}
             </dl>
             <p className={VERDICT[plan.verdict][0]}>{VERDICT[plan.verdict][1]}</p>
           </>
@@ -221,6 +231,7 @@ function Sizer({ f }: { f: ForexView }) {
           <p className="b3-muted">{f.rates.USD ? "Digite um stop e um risco que caibam no menor lote, de 0,01." : "Sem a cotação do real agora."}</p>
         )}
       </div>
+      <p className="b3-muted">A margem fica presa enquanto a operação está aberta e volta no fim. Ela não diz quanto você pode perder: escolha o tamanho pelo risco, nunca pela margem.</p>
       <p className="b3-muted">Usa o spread médio da XM, medido entre setembro e dezembro de 2026. Os da conta Ultra Low são em parte estimativas. O da sua conta aparece no MetaTrader e pode ser outro. Um lote aqui são 100 mil unidades; na conta Micro da XM são mil, então multiplique por 100.</p>
     </article>
   );

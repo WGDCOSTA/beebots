@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { costOf, dollarSide, PAIRS, pairOf, planOf, reaisOfPip } from "../src/b3/forex/pairs.js";
+import { costOf, dollarSide, marginOf, PAIRS, pairOf, planOf, reaisOfPip } from "../src/b3/forex/pairs.js";
 
 /** Reais for one of each. */
 const RATES = { USD: 5, JPY: 0.03, CAD: 3.5, CHF: 5.8, GBP: 6.4 };
@@ -45,5 +45,11 @@ describe("the size of a trade", () => {
     expect(planOf({ pair: "EURUSD", account: "comum", stop: 20, risk: 500, rates: {} })).toBeNull();
     for (const stop of [0, -3, NaN]) expect(planOf({ pair: "EURUSD", account: "comum", stop, risk: 500, rates: RATES })).toBeNull();
     expect(planOf({ pair: "EURUSD", account: "comum", stop: 20, risk: 5, rates: RATES })).toBeNull();
+  });
+  it("says what the broker holds while a trade is open", () => {
+    // 0.32 of a lot is 32,000 euros.
+    expect(marginOf("EURUSD", 0.32, 888, { EUR: 6 })).toBeCloseTo((32_000 * 6) / 888);
+    expect(marginOf("USDJPY", 1, 888, { USD: 5 })).toBeCloseTo(500_000 / 888);
+    expect(marginOf("EURUSD", 1, 888, {})).toBeNull();
   });
 });

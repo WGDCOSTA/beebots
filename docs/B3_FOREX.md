@@ -93,7 +93,12 @@ Isto vale para qualquer operação sua em forex, não só para as abelhas:
   EUR/USD e USD/CHF andam ao contrário (−0,75).
 - **Limite as operações abertas.** Com no máximo 4, a maior queda de 2019-26 caiu de 41 para 19 vezes o risco, e o pior dia, de 21 para 3,5.
 
-A **calculadora** no fim da página mostra o tamanho em lotes, a perda no stop em reais e quanto do stop o custo leva.
+- **Alavancagem alta não é tamanho.** Com 1:888, a corretora prende só cerca de R$ 200 a 250 para uma operação que arrisca R$ 500 no stop. Isso não
+  muda o custo nem o ganho. O perigo é abrir tudo o que a margem deixa: com a conta inteira presa em EUR/USD, 12 pips contra você levam todo o
+  dinheiro, e o par anda uns 60 por dia. As abelhas escolhem o tamanho pelo risco, nunca pela margem.
+
+A **calculadora** no fim da página mostra o tamanho em lotes, a perda no stop em reais, quanto do stop o custo leva e a margem presa com 1:888.
+Se a sua alavancagem for outra, mude `LEVERAGE` em `dashboard/src/B3Forex.tsx`.
 
 ## Os custos usados
 

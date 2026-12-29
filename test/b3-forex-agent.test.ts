@@ -134,7 +134,7 @@ describe("the forex agent", () => {
     const p = agent.view().pairs.find((x) => x.id === "EURUSD")!;
     expect(p).toMatchObject({ price: 1.1, spread: 1.5, usualSpread: 2 });
     expect(Object.keys(p.stretch)).toEqual(["elastico-20h", "elastico-4h"]);
-    expect(agent.view().rates.USD).toBe(5);
+    expect(agent.view().rates).toMatchObject({ USD: 5, EUR: 5.5, AUD: 5.5, NZD: 5.5 });
   });
   it("keeps the price until the next round", () => {
     now += 5 * 60_000 + 10_000;

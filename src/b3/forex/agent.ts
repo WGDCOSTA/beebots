@@ -309,7 +309,7 @@ export class ForexAgent {
       const p = this.price(id, RATE_STALE_MS);
       return p === null ? undefined : turned ? usd / p : usd * p;
     };
-    return { USD: usd, JPY: per("USDJPY", true), CAD: per("USDCAD", true), CHF: per("USDCHF", true), GBP: per("GBPUSD", false) };
+    return { USD: usd, JPY: per("USDJPY", true), CAD: per("USDCAD", true), CHF: per("USDCHF", true), GBP: per("GBPUSD", false), EUR: per("EURUSD", false), AUD: per("AUDUSD", false), NZD: per("NZDUSD", false) };
   }
 
   private rows(rule?: ForexRuleId): Row[] {

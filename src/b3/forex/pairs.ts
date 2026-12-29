@@ -33,6 +33,12 @@ export function reaisOfPip(id: PairId, rates: Rates): number | null {
   return rate && rate > 0 ? pairOf(id).pip * MICRO * rate : null;
 }
 
+/** What the broker holds while the trade is open, in reais. It sets how many trades fit in the account, not what they lose. */
+export function marginOf(id: PairId, lots: number, leverage: number, rates: Rates): number | null {
+  const rate = rates[id.slice(0, 3)];
+  return rate && rate > 0 ? (lots * 100 * MICRO * rate) / leverage : null;
+}
+
 /** 1: the trade gains when the dollar rises. */
 export function dollarSide(id: PairId, side: 1 | -1): 1 | 0 | -1 {
   return id.startsWith("USD") ? side : id.endsWith("USD") ? (-side as 1 | -1) : 0;
