@@ -9,9 +9,12 @@ import { ZodError } from "zod";
 import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
+import { adminView, agentsOf } from "./admin.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
+import type { Controls } from "./controls.js";
+import type { CryptoBridge } from "./crypto-bridge.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { diaryReport, KIND } from "./scalp/diary.js";
@@ -44,6 +47,7 @@ import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
 import type { Ingest } from "./ingest.js";
+import type { Journal } from "./journal.js";
 import type { B3Market } from "./market.js";
 import { SignalNotices, type Phone } from "./phone.js";
 import type { World } from "./world/markets.js";
@@ -73,12 +77,12 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
 export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
-  scenes: SceneBook; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
+  scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
   const streams = new Map<ServerResponse, string>();
-  const notices = new SignalNotices((n) => void d.phone.send(n));
+  const notices = new SignalNotices((n) => void d.phone.send(n), () => d.controls.limits().contracts);
 
   const sessionId = (req: IncomingMessage) => new RegExp(`(?:^|;\\s*)${COOKIE}=([\\w-]{43})(?:;|$)`).exec(req.headers.cookie ?? "")?.[1] ?? "";
   const alive = (id: string) => {
@@ -145,6 +149,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (req.method !== "GET" && origin !== undefined && !hosts.some((h) => origin === `http://${h}`)) return send(res, 403, { error: "forbidden" });
 
     const path = (req.url ?? "/").split("?")[0]!;
+    // The panel shows the crypto engine too. Its own password still counts there.
+    if ((req.method === "POST" && path.startsWith("/admin/")) || (req.method === "GET" && path.startsWith("/bee-image/"))) return alive(sessionId(req)) ? d.crypto.pass(req.url!, req, res) : send(res, 401, { error: "login needed" });
     if (!path.startsWith("/b3/")) return req.method === "GET" ? serveFile(path, res) : send(res, 405, { error: "method not allowed" });
 
     const lab = req.method === "GET" ? /^\/b3\/(daily|scalp|stats|indicadores)(?:\/(.*))?$/.exec(path) : null;
@@ -170,6 +176,9 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/openai":
       case "POST /b3/avisos/kimi":
       case "POST /b3/avisos/zai":
+      case "GET /b3/admin":
+      case "POST /b3/admin/limites":
+      case "POST /b3/admin/pausa":
       case "GET /b3/parecer":
       case "POST /b3/parecer":
       case "POST /b3/parecer/sinal":
@@ -184,6 +193,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/events") return stream(id, res);
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
+    if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);
     if (lab?.[1] === "stats") {
@@ -192,7 +202,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (!asset || more.length || (part !== undefined && part !== "fluxo" && part !== "cenarios")) return send(res, 404, { error: "not found" });
       if (part) {
         const { symbol = null, gray = null } = d.signals.view().assets.find((a) => a.asset === asset) ?? {};
-        return send(res, 200, part === "fluxo" ? { asset, flow: d.pressure.flow(asset, symbol) } : { asset, ...d.pressure.forming(asset, symbol, gray) });
+        return send(res, 200, part === "fluxo" ? { asset, flow: d.pressure.flow(asset, symbol) } : { asset, ...d.pressure.forming(asset, symbol, gray), limits: d.controls.limits() });
       }
       return statistics(asset, res);
     }
@@ -200,6 +210,23 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  /** What only the owner changes: the limits, and who rests. */
+  async function owner(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (req.method === "POST") {
+      const body = (await readJson(req, 1024).catch(() => null)) as { id?: unknown; pausada?: unknown } | null;
+      if (path.endsWith("/limites")) {
+        const no = d.controls.setLimits(body);
+        if (no) return send(res, 400, { error: no });
+      } else {
+        const agent = agentsOf(d).find((a) => a.id === body?.id);
+        if (!agent || typeof body?.pausada !== "boolean") return send(res, 400, { error: "invalid body" });
+        if (!d.controls.pause(agent.id, body.pausada, agent.name)) return send(res, 409, { error: "Salve os limites primeiro: o arquivo das suas escolhas está com defeito." });
+      }
+      broadcast();
+    }
+    send(res, 200, await adminView(d, now()));
   }
 
   /** The notices on the phone and the safety copy. */

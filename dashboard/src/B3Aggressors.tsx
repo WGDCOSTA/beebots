@@ -2,6 +2,7 @@
 // made-up trade of those that are; then the flow of the day; then how each pattern and each broker behaved before.
 import { useEffect, useState } from "react";
 import type { Episode, Part, Scene } from "../../src/b3/scalp/reactions.js";
+import type { Limits } from "../../src/b3/controls.js";
 import type { Forming } from "../../src/b3/stats/pressure.js";
 import { useChime } from "./B3Alarm";
 import { Bars } from "./B3Bars";
@@ -17,8 +18,7 @@ type Kind = Scene["kind"];
 type Odds = Report["scenes"];
 const EVERY_MS = 3000;
 const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
-/** The least the owner risks in a trade, and the most contracts. */
-const [RISK, MOST] = [500, 5];
+type Live = Forming & { asset: Asset; limits: Limits };
 const clock = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, hour: "2-digit", minute: "2-digit" });
 const SIDE = { "1": "▲ compra", "-1": "▼ venda" } as const;
 
@@ -30,14 +30,14 @@ const ABOUT: Record<Kind, { name: string; says: string }> = {
   divergencia: { name: "Divergência", says: "O preço faz nova máxima ou mínima, e o saldo dos agressores não acompanha. A aposta é na volta." },
 };
 
-function useScenes(asset: Asset, on: boolean): Forming | null {
-  const [got, setGot] = useState<(Forming & { asset: Asset }) | null>(null);
+function useScenes(asset: Asset, on: boolean): Live | null {
+  const [got, setGot] = useState<Live | null>(null);
   useEffect(() => {
     if (!on) return;
     const stop = new AbortController();
     const ask = () =>
       fetch(`/b3/stats/${asset}/cenarios`, { cache: "no-store", signal: stop.signal })
-        .then(async (r) => r.ok && setGot((await r.json()) as Forming & { asset: Asset }))
+        .then(async (r) => r.ok && setGot((await r.json()) as Live))
         // The page already says when the engine does not answer.
         .catch(() => undefined);
     void ask();
@@ -119,7 +119,7 @@ export function B3Aggressors() {
   );
 }
 
-function Radar({ f, open, odds, asset, last, now }: { f: Forming | null; open: Episode[]; odds: Odds | null; asset: Asset; last: number | null; now: number | null }) {
+function Radar({ f, open, odds, asset, last, now }: { f: Live | null; open: Episode[]; odds: Odds | null; asset: Asset; last: number | null; now: number | null }) {
   const scenes = f?.now ?? null;
   const rank = { completo: 0, montando: 1, longe: 2 };
   const sides = new Set(open.map((e) => e.side));
@@ -131,10 +131,10 @@ function Radar({ f, open, odds, asset, last, now }: { f: Forming | null; open: E
         </Waiting>
       )}
       {sides.size === 2 && <p className="b3-warning">■ Há sinais para os dois lados ao mesmo tempo. Eles se anulam.</p>}
-      {open.length > 0 && (
+      {f && open.length > 0 && (
         <div className="b3-ag-open">
           {open.map((e) => (
-            <Signal key={`${e.kind}${e.doneAt}`} e={e} odds={odds} asset={asset} last={last} />
+            <Signal key={`${e.kind}${e.doneAt}`} e={e} odds={odds} asset={asset} last={last} limits={f.limits} />
           ))}
         </div>
       )}
@@ -222,13 +222,13 @@ function PartRow({ p, asset }: { p: Part; asset: Asset }) {
   );
 }
 
-/** What a trade is worth with the owner's own limits: whole contracts for the risk, never more than five. */
-const contractsOf = (asset: Asset, points: number) => Math.min(MOST, Math.floor(RISK / (points * POINT[asset])));
+/** What a trade is worth with the owner's own limits: whole contracts for the risk, and never too many. */
+const contractsOf = (asset: Asset, points: number, l: Limits) => Math.min(l.contracts, Math.floor(l.risk / (points * POINT[asset])));
 
-function Signal({ e, odds, asset, last }: { e: Episode; odds: Odds | null; asset: Asset; last: number | null }) {
+function Signal({ e, odds, asset, last, limits }: { e: Episode; odds: Odds | null; asset: Asset; last: number | null; limits: Limits }) {
   const t = e.trade!;
   const d = digits(asset);
-  const n = contractsOf(asset, t.size);
+  const n = contractsOf(asset, t.size, limits);
   const reais = (points: number) => money(points * POINT[asset] * Math.max(1, n));
   const x = odds?.rows.find((r) => r.kind === e.kind);
   return (
@@ -269,7 +269,7 @@ function Signal({ e, odds, asset, last }: { e: Episode; odds: Odds | null; asset
         </div>
       </dl>
       <p>
-        Contas para {Math.max(1, n)} {Math.max(1, n) === 1 ? "contrato" : "contratos"}, arriscando até R$ {RISK}, sem os custos. Sai sozinha em 30 minutos.
+        Contas para {Math.max(1, n)} {Math.max(1, n) === 1 ? "contrato" : "contratos"}, arriscando até R$ {number(limits.risk)}, sem os custos. Sai sozinha em 30 minutos.
         {x && x.trades > 0 && ` Antes, ganhou ${pct(x.won / x.trades)} de ${x.trades}${x.beyondLuck ? "" : ": dentro do acaso"}.`}
       </p>
     </section>

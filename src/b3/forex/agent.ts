@@ -1,5 +1,6 @@
 // The forex team: two bees that follow their rules over ten pairs, with made-up money, in the owner's reais. The candles come
 // from Yahoo and the spread of the moment from Swissquote, both public and without an account. It cannot send an order anywhere.
+import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import { DatabaseSync } from "node:sqlite";
 import { BAR_MS, sessionOf, type Bar } from "../gold/rules.js";
 import { clockHere, hourAt } from "../here.js";
@@ -8,7 +9,7 @@ import { costOf, PAIRS, pairOf, reaisOfPip, sizeOf, SLIPPAGE, type AccountKind, 
 import { exitOf, inHours, play, readingOf, ruleOf, RULES, type ForexExit, type ForexRuleId, type ForexTrade } from "./rules.js";
 
 /** In reais. Agents never change them. In the old years four trades together lost less, and gained as much, as any number. */
-export const LIMITS = { risk: 500, day: 2000 };
+export const LIMITS = { risk: DEFAULTS.risk, day: DEFAULTS.day };
 /** The kind of account the owner has. */
 const ACCOUNT: AccountKind = "comum";
 /** Nobody should act on a signal older than this. */
@@ -82,6 +83,7 @@ export interface ForexBeeView {
   name: string;
   positions: Array<ForexTradeView & { now: number | null }>;
   retired: boolean;
+  paused: boolean;
   account: Account;
   last: ForexTradeView[];
 }
@@ -119,6 +121,9 @@ CREATE TABLE IF NOT EXISTS started (id INTEGER PRIMARY KEY CHECK (id = 1), at IN
 interface Deps {
   path: string;
   fetch: typeof fetch;
+  /** What the owner chose on the panel. */
+  limits?(): Limits;
+  paused?(rule: ForexRuleId): boolean;
   /** The news that keeps it out at a time. */
   pause(at: number): { name: string } | null;
   tell(n: Notice): void;
@@ -386,15 +391,18 @@ export class ForexAgent {
     });
   }
 
+  private limits = () => ({ ...LIMITS, ...this.d.limits?.() });
+
   /** In lots, or why it stays out. */
   private size(rule: ForexRuleId, pair: PairId, t: ForexTrade, q: { now: number; spread: number | null; usual: number; cost: number; pip: number | null }): number | string {
     if (q.now - t.signalAt > LATE_MS) return "atrasado";
     if (this.retired(rule)) return "regra aposentada";
+    if (this.d.paused?.(rule)) return PAUSED;
     const news = this.d.pause(q.now);
     if (news) return `notícia: ${news.name}`;
     if (q.pip === null) return "sem cotação do real";
     if (q.spread !== null && q.spread > TOO_WIDE * q.usual) return `spread largo demais: ${one.format(q.spread)} pips`;
-    const plan = sizeOf({ stop: t.risk / pairOf(pair).pip, cost: q.cost, pip: q.pip, risk: LIMITS.risk });
+    const plan = sizeOf({ stop: t.risk / pairOf(pair).pip, cost: q.cost, pip: q.pip, risk: this.limits().risk });
     if (!plan) return "stop grande demais para o limite";
     return plan.loss > this.room(t.date) ? "limite de perda do dia" : plan.lots;
   }
@@ -408,7 +416,7 @@ export class ForexAgent {
   /** What can still be lost today, with every open position at its stop. */
   private room(date: string | null): number {
     const risk = this.rows().reduce((sum, r) => sum + (r.skipped || r.result ? 0 : -viewOf(r).atStop), 0);
-    return Math.max(0, LIMITS.day + this.today(date) - risk);
+    return Math.max(0, this.limits().day + this.today(date) - risk);
   }
 
   private window(now: number): { on: boolean; at: number } {
@@ -443,6 +451,7 @@ export class ForexAgent {
               return { ...viewOf(r), now: price === null ? null : reaisOf(r, r.trade.side * (price - r.trade.entry)) };
             }),
           retired: fallOf(mine) > fall,
+          paused: this.d.paused?.(id) ?? false,
           account: accountOf(mine),
           last: mine.slice(-LAST).reverse().map(viewOf),
         };
@@ -458,7 +467,7 @@ export class ForexAgent {
       today: this.today(date),
       room: this.room(date),
       since: this.since(),
-      limits: LIMITS,
+      limits: this.limits(),
     };
   }
 

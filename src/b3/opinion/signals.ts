@@ -8,7 +8,7 @@ import type { Market } from "../indicators/past.js";
 import { levelText, type Notice } from "../phone.js";
 import { contractsFor } from "../scalp/follow.js";
 import { flatAt, lastEntry } from "../scalp/sim.js";
-import { LIMITS } from "../scalp/team.js";
+import { DEFAULTS, type Limits } from "../controls.js";
 import { BRAIN, VERSION, WHO, type Proposal, type Who } from "./brains.js";
 
 export type { Proposal } from "./brains.js";
@@ -106,17 +106,19 @@ interface Row {
 const round = (x: number, m: Market) => Number((Math.round(x / TICK[m]) * TICK[m]).toFixed(2));
 /** The price of the region that leaves the stop farthest. */
 const worst = (s: { side: 1 | -1; low: number; high: number }) => (s.side > 0 ? s.high : s.low);
-const sizeOf = (market: Market, points: number) => (market === "XAU" ? null : Math.min(LIMITS.contracts, contractsFor(market, points, LIMITS.risk)));
+const sizeOf = (market: Market, points: number, limits: Limits) => (market === "XAU" ? null : Math.min(limits.contracts, contractsFor(market, points, limits.risk)));
 
 export class SignalBook {
   private rows: Row[];
   /** The last price that each one was compared with. */
   private seen = new Map<number, { at: number; price: number }>();
 
-  constructor(private d: { db: DatabaseSync; price(m: Market): number | null; now: () => number; tell(n: Notice): void }) {
+  constructor(private d: { db: DatabaseSync; price(m: Market): number | null; now: () => number; tell(n: Notice): void; limits?(): Limits }) {
     d.db.exec(TABLE);
     this.rows = d.db.prepare("SELECT * FROM signals ORDER BY id").all() as unknown as Row[];
   }
+
+  private limits = () => this.d.limits?.() ?? DEFAULTS;
 
   /** How many made no sense, and were thrown away. */
   propose(c: Context, list: readonly Proposal[]): number {
@@ -127,7 +129,7 @@ export class SignalBook {
       const s = kept < MOST && until > now ? clean(p, c) : null;
       if (!s) continue;
       kept++;
-      const contracts = sizeOf(c.market, (worst(s) - s.stop) * s.side);
+      const contracts = sizeOf(c.market, (worst(s) - s.stop) * s.side, this.limits());
       const id = Number(this.d.db.prepare("INSERT INTO signals (version, ask, brain, market, at, side, low, high, stop, target, why, cost, until, closes, contracts, gap) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)").run(VERSION, c.ask, c.brain, c.market, now, s.side, s.low, s.high, s.stop, s.target, p.why, c.cost, until, c.closesAt, contracts).lastInsertRowid);
       this.rows.push(this.d.db.prepare("SELECT * FROM signals WHERE id = ?").get(id) as unknown as Row);
       this.seen.set(id, { at: now, price: c.price });
@@ -163,7 +165,7 @@ export class SignalBook {
       if (!inside && !jumped) return;
       if ((price - r.stop) * r.side <= 0 || (r.target - price) * r.side <= 0) return this.finish(r, now, null, "passou direto");
       this.save(r, { touchedAt: now, touchedPrice: price });
-      if (r.accepted !== null) this.d.tell(touchNotice(r, price));
+      if (r.accepted !== null) this.d.tell(touchNotice(r, price, this.limits()));
       return;
     }
     const leave = Math.min(r.touchedAt + LIFE, r.closes === null ? Infinity : flatAt(r.closes));
@@ -177,7 +179,7 @@ export class SignalBook {
   private finish(r: Row, now: number, price: number | null, why: Ending): void {
     this.save(r, { endAt: now, endPrice: why === "sem dados" ? null : price, endWhy: why });
     this.seen.delete(r.id);
-    if (r.accepted !== null && r.touchedPrice !== null) this.d.tell(endNotice(r, r.touchedPrice));
+    if (r.accepted !== null && r.touchedPrice !== null) this.d.tell(endNotice(r, r.touchedPrice, this.limits()));
   }
 
   private save(r: Row, change: Partial<Row>): void {
@@ -191,6 +193,11 @@ export class SignalBook {
   followed(): Suggestion[] {
     const today = b3Date(this.d.now());
     return this.rows.filter((r) => r.accepted !== null && (r.endAt === null || b3Date(r.endAt) === today)).map(show);
+  }
+
+  /** Of all time, whatever the version. */
+  counts(): { written: number; accepted: number; running: number } {
+    return { written: this.rows.length, accepted: this.rows.filter((r) => r.accepted !== null).length, running: this.rows.filter((r) => !r.endWhy).length };
   }
 
   score(): SignalScore[] {
@@ -234,10 +241,10 @@ function clean(p: Proposal, { market, price, cost }: Context) {
 
 const nameOf = (r: Row) => `${r.market === "XAU" ? "Ouro" : r.market} · sinal do ${BRAIN[r.brain].label}`;
 /** Of the contracts that were on the page, or fewer if the price went in worse than that. */
-const sized = (r: Row, entry: number) => (r.contracts === null ? null : Math.min(r.contracts, sizeOf(r.market, (entry - r.stop) * r.side)!));
+const sized = (r: Row, entry: number, limits: Limits) => (r.contracts === null ? null : Math.min(r.contracts, sizeOf(r.market, (entry - r.stop) * r.side, limits)!));
 
-function touchNotice(r: Row, price: number): Notice {
-  const [n, digits] = [sized(r, price), r.market === "WIN" ? 0 : r.market === "WDO" ? 1 : 2];
+function touchNotice(r: Row, price: number, limits: Limits): Notice {
+  const [n, digits] = [sized(r, price, limits), r.market === "WIN" ? 0 : r.market === "WDO" ? 1 : 2];
   const text = (x: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
   const line = (label: string, at: number) => levelText(r.market, label, at, (at - price) * r.side, n && Math.max(1, n));
   return {
@@ -245,14 +252,14 @@ function touchNotice(r: Row, price: number): Notice {
     message: [
       `O preço tocou a região de ${text(r.low)} a ${text(r.high)}: agora em ${text(price)}`,
       line("Stop", r.stop), line("Alvo", r.target),
-      ...(n === 0 ? [`Cuidado: 1 contrato já arrisca mais de R$ ${LIMITS.risk}.`] : []),
+      ...(n === 0 ? [`Cuidado: 1 contrato já arrisca mais de R$ ${limits.risk}.`] : []),
       `Sinal das ${bothClocks(r.at)}, que você aceitou. Valores antes dos custos. Sinal ainda sem prova. Nenhuma ordem foi enviada.`,
     ].join("\n"),
   };
 }
 
-function endNotice(r: Row, entry: number): Notice {
-  const n = sized(r, entry);
+function endNotice(r: Row, entry: number, limits: Limits): Notice {
+  const n = sized(r, entry, limits);
   const [head, label] = r.endWhy === "alvo" ? ["● Alvo", "Saída"] : r.endWhy === "stop" ? ["■ Stop", "Saída"] : [r.endWhy === "tempo" ? "○ Prazo" : "○ Sem dados", "Preço agora"];
   return {
     title: `${head} · ${nameOf(r)}`, urgent: true,

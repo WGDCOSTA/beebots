@@ -343,12 +343,12 @@ const Mini = ({ method, asset, on, status, value, children }: { method: string; 
 function Limits({ t }: { t: TeamView }) {
   return (
     <details>
-      <summary>Limites que os agentes nunca mudam, e o que esperar da meta</summary>
+      <summary>Limites que só você muda, no Painel geral, e o que esperar da meta</summary>
       <p className="b3-lead">
-        Cada entrada usa de 1 a {t.limits.contracts} contratos: quantos couberem em {plain(t.limits.risk)} de risco até o stop, e pelo menos 1. O time para quando a perda do dia, somada ao risco das posições abertas, chegaria a {plain(t.limits.day)}. Se o preço saltar o stop, a perda pode
+        Cada entrada usa {t.limits.contracts === 1 ? "1 contrato" : `de 1 a ${t.limits.contracts} contratos`}: quantos couberem em {plain(t.limits.risk)} de risco até o stop, e pelo menos 1. O time para quando a perda do dia, somada ao risco das posições abertas, chegaria a {plain(t.limits.day)}. Se o preço saltar o stop, a perda pode
         passar um pouco disso. Cada agente para no dia depois de {t.limits.stops} stops seguidos, e larga de vez a regra que cair demais. Ninguém entra de 5 minutos antes a 15 minutos depois do IPCA, do IPCA-15, do PIB e do emprego e da inflação dos EUA, nem até 1 hora depois da decisão do Fed.
       </p>
-      <p className="b3-lead">Nos anos antigos, com esses limites, o time rendeu em média R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu. Nada está provado em dias novos.</p>
+      <p className="b3-lead">Nos anos antigos, com até R$ 500 por entrada, R$ 2.000 por dia e 5 contratos, o time rendeu em média R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu. Nada está provado em dias novos.</p>
     </details>
   );
 }
@@ -371,7 +371,7 @@ function status(b: BeeView, now: number | null | undefined, gray: string | null)
     return `${p.side > 0 ? "▲ Comprada" : "▼ Vendida"} · ${contracts(p.contracts)} desde ${clock.format(p.signalAt)}${gray ? " · sem cotação agora" : now == null ? "" : ` · ${gain(now)} agora`}`;
   }
   if (b.retired) return `■ Aposentada em ${date(b.retired.date)}, depois de cair ${plain(b.retired.fall)} por contrato`;
-  return b.stopped ? `■ Parada hoje: ${b.stopped}` : "○ Esperando sinal";
+  return b.stopped ? (b.stopped === "pausada por você" ? "■ Pausada por você" : `■ Parada hoje: ${b.stopped}`) : "○ Esperando sinal";
 }
 
 /** What a card says of a bee, under its face. */

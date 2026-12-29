@@ -11,6 +11,7 @@ import { methodOf } from "./change.js";
 import type { DiaryDay } from "./diary-store.js";
 import { BEFORE, closeBefore, Days, minutesOf } from "./diary.js";
 import { ASSETS, contractOn, lastSession, type Asset } from "./download.js";
+import { DEFAULTS, type Limits } from "../controls.js";
 import { contractsFor, Follow, leaveOf, reaisAt, type Exit } from "./follow.js";
 import { FROZEN, type Rule } from "./frozen.js";
 import { fromStore } from "./lab.js";
@@ -101,8 +102,6 @@ interface Side {
   until: number;
 }
 
-/** Reais: the loss a day for each asset in the agent's design, inside the R$ 500 to 2.000 that the owner accepts. */
-const LOSS = 500;
 
 export interface SignalView {
   side: 1 | -1;
@@ -115,7 +114,7 @@ export interface SignalView {
   /** From the entry, negative against. Times the value of a point, the result before costs. */
   stopPoints: number | null;
   targetPoints: number | null;
-  /** Contracts that fit in LOSS, by the signal's own stop. The simulation always has one. */
+  /** Contracts that fit in the loss that the owner accepts in a trade, by the signal's own stop. The simulation always has one. */
   size: { loss: number; contracts: number } | null;
   /** Reais, fees paid. The stop also slips a tick. */
   atStop: number | null;
@@ -141,6 +140,8 @@ interface Deps {
   live: LiveStore;
   /** The rules that were born from others and are in the team since before a day. */
   born?(date: string): Rule[];
+  /** What the owner chose on the panel. */
+  limits?(): Limits;
   now?: () => number;
   log(s: string): void;
 }
@@ -410,6 +411,7 @@ export class LiveSignals {
     const { tick, point } = COST[asset];
     const price = quote && (s.side > 0 ? quote.bid : quote.ask);
     const base = entry ?? h?.entry ?? null;
+    const { risk: loss } = this.d.limits?.() ?? DEFAULTS;
     const [stop, target] = [h?.quotes.stop ?? s.stop, base === null || s.far === null ? null : onTick(base + s.side * s.far, tick)];
     // How far who enters now would be from the signal's own entry, whichever the side.
     const entering = quote && (s.side > 0 ? quote.ask : quote.bid);
@@ -417,7 +419,7 @@ export class LiveSignals {
     return {
       side: s.side, signalAt: s.signalAt, shownAt: s.shownAt, late: s.late, entry: base, stop, target,
       stopPoints: base === null ? null : (stop - base) * s.side, targetPoints: base === null || target === null ? null : (target - base) * s.side,
-      size: base === null ? null : { loss: LOSS, contracts: contractsFor(asset, (base - s.stop) * s.side, LOSS) },
+      size: base === null ? null : { loss, contracts: contractsFor(asset, (base - s.stop) * s.side, loss) },
       atStop: base === null ? null : reaisAt(asset, s.side, base, stop) - EXIT_TICKS * tick * point, atTarget: base === null || target === null ? null : reaisAt(asset, s.side, base, target),
       moved: base === null || price === null ? null : (price - base) * s.side, now: result || base === null || price === null ? null : reaisAt(asset, s.side, base, price),
       invite: !s.late && !result && !!quote && !side.passed.has(key), why: reasonOf(s.method)[s.side > 0 ? "buy" : "sell"], result,

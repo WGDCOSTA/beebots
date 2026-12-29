@@ -58,6 +58,17 @@ describe("admin metrics", () => {
     expect(m.llm.brains.sort()).toEqual(["claude", "openai"]);
   });
 
+  it("tells how the last hour went, and the error behind the waits", () => {
+    const db = seed();
+    const add = (ts: number, jevError: string | null) => db.insertDecision({ bee: "bee1", ts, stateHash: null, stateJson: "{}", menuJson: "[]", choice: "WAIT", probabilities: null, confidence: null, conviction: null, latencyMs: 1, inputTokens: 0, jevCostUsd: 0, jevError, action: { kind: "none" }, vetoedBy: null, forcedBy: null, status: "ok" });
+    const recent = () => adminMetrics({ db: db.raw, bees, range: "24h", now: NOW, prices: new Map(), jevDailyCapUsd: 2 }).recent;
+    expect(recent()).toEqual({ n: 0, errors: 0, last: null });
+    add(NOW - 3000, "error: 401 key refused");
+    add(NOW - 2000, "backoff");
+    add(NOW - 1000, null);
+    expect(recent()).toEqual({ n: 3, errors: 2, last: "error: 401 key refused" });
+  });
+
   it("uses wider buckets for longer ranges", () => {
     const db = seed();
     expect(adminMetrics({ db: db.raw, bees, range: "7d", now: NOW, prices: new Map(), jevDailyCapUsd: 2 }).buckets).toHaveLength(28);

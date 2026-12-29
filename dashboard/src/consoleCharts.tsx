@@ -184,6 +184,8 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
             {shown.map((s) => (
               <path key={s.id} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             ))}
+            {/* A point alone has no line to show it. */}
+            {shown.flatMap((s) => s.values.map((v, i) => (v !== null && (s.values[i - 1] ?? null) === null && (s.values[i + 1] ?? null) === null ? <circle key={`${s.id}${i}`} cx={X(i)} cy={Y(v)} r={4} fill={s.color} stroke="var(--card)" strokeWidth={2} /> : null)))}
             {shown.length <= 4 &&
               shown.length > 1 &&
               shown.map((s) => {

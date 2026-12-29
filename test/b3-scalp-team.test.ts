@@ -17,7 +17,9 @@ class Scene {
   news: { name: string; from: number; until: number } | null = null;
   /** Born from another rule, and in the team. */
   born: Rule[] = [];
-  engine() { return new Team({ live: this.live, born: () => this.born, days: () => this.days, pause: (at) => (this.news && at >= this.news.from && at < this.news.until ? this.news : null), now: () => this.now, log: (s) => this.said.push(s) }); }
+  limits = { risk: 500, day: 2000, contracts: 5 };
+  paused = new Set<string>();
+  engine() { return new Team({ limits: () => this.limits, paused: (m) => this.paused.has(m), live: this.live, born: () => this.born, days: () => this.days, pause: (at) => (this.news && at >= this.news.from && at < this.news.until ? this.news : null), now: () => this.now, log: (s) => this.said.push(s) }); }
   /** A signal at the close of a candle, looked at a second later. The stop, in WIN, is worth R$ 100 a contract. */
   signal(method: string, time: string, o: Partial<LiveSignal> = {}, date = DAY) {
     const signalAt = b3Time(date, time);
@@ -74,6 +76,29 @@ describe("the team", () => {
     expect(s.team.tick()).toBe(false);
     expect(s.live.decisions()).toMatchObject([{ method: "engolfo-manha", taken: true, at: s.now, contracts: 2 }]);
     expect(s.bee("engolfo-manha")).toMatchObject({ position: { side: 1, entry: 130000, stop: 129000, contracts: 2 }, today: { trades: 1, reais: 0 }, stopped: null });
+  });
+
+  it("follows the limits that the owner chose, from the next trade on", () => {
+    const s = new Scene();
+    s.limits = { risk: 1000, day: 1200, contracts: 3 };
+    s.signal("engolfo-manha", "09:30", { stop: 129000 }); // R$ 200 a contract: five would fit
+    s.team.tick();
+    expect(s.did()).toEqual([3]);
+    expect(s.team.view()).toMatchObject({ room: 595.5, limits: { risk: 1000, day: 1200, contracts: 3, stops: LIMITS.stops } });
+  });
+
+  it("one that the owner paused stays out, and what it had open ends by itself", () => {
+    const s = new Scene();
+    const x = s.signal("engolfo-manha", "09:30");
+    s.team.tick();
+    s.paused.add("engolfo-manha");
+    expect(s.bee("engolfo-manha")).toMatchObject({ stopped: "pausada por você", position: { contracts: 5 } });
+    s.end(x, 100);
+    s.team.tick();
+    s.signal("engolfo-manha", "10:00");
+    s.team.tick();
+    expect(s.did()).toEqual([5, "pausada por você"]);
+    expect(s.bee("engolfo-manha").today).toEqual({ trades: 1, reais: 500 });
   });
 
   it("uses from one to five contracts", () => {

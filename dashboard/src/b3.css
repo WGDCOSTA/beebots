@@ -2538,3 +2538,55 @@ body:has(.b3),
 .b3-followed {
   margin-bottom: 12px;
 }
+
+/* #/admin: the shell of both engines. The crypto half keeps its own style, below it. */
+.adm:has(+ .adm-crypto) {
+  min-height: 0;
+  padding-bottom: 0;
+}
+.adm-crypto {
+  height: auto;
+}
+.adm .b3-panel h2,
+.adm-login h2 {
+  margin: 0 0 8px;
+}
+.adm section {
+  margin-bottom: 40px;
+}
+.adm section > h2 {
+  margin-bottom: 8px;
+}
+.adm-login {
+  margin-top: 8vh;
+}
+.adm-out {
+  align-items: center;
+  gap: 8px 16px;
+}
+.adm-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
+  gap: 16px;
+}
+.adm-bee {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.adm-bee .b3-face {
+  flex: none;
+}
+.adm-said {
+  overflow-wrap: anywhere;
+}
+.adm-form {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  align-items: end;
+  max-width: none;
+  margin: 0 0 12px;
+}
+.adm-form label {
+  display: grid;
+  gap: 4px;
+}

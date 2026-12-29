@@ -140,7 +140,7 @@ export function Card({ r, x, now, gray, record }: { r: RuleView; x: SignalView; 
       </dl>
       {x.invite && x.size && (
         <p>
-          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. As contas deste cartão são de 1; cada agente usa até 5.
+          Tamanho máximo para arriscar {money(x.size.loss).replace("+", "")}: {x.size.contracts ? plural(x.size.contracts, "contrato", "contratos") : "nenhum contrato cabe"}. As contas deste cartão são de 1.
         </p>
       )}
       <p>Por quê: {x.why}</p>

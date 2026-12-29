@@ -41,11 +41,14 @@ describe("the forex agent", () => {
     }
     return Response.json(yahoo(u));
   }) as unknown as typeof fetch;
-  const make = () => new ForexAgent({ path: ":memory:", fetch: web, now: () => now, pause: () => news, tell: (n) => told.push(n), log: () => {} });
+  let limits = { risk: 500, day: 2000 , contracts: 5 };
+  let paused = false;
+  const make = () => new ForexAgent({ limits: () => limits, paused: () => paused, path: ":memory:", fetch: web, now: () => now, pause: () => news, tell: (n) => told.push(n), log: () => {} });
   const see = async (iso: number) => ((now = iso), agent.refresh());
   const bee = (i = 1) => agent.view().bees[i]!;
 
   beforeEach(async () => {
+    [limits, paused] = [{ risk: 500, day: 2000, contracts: 5 }, false];
     [down, spread, news, told, asked] = [false, 1.5, null, [], []];
     // Falls slowly back after the jump.
     const jump = night(0.012, 90, 1420).map((b, i) => (i < 20 ? b : { ...b, o: 1.108, h: 1.108, l: 1.108, c: 1.108 }));
@@ -65,6 +68,19 @@ describe("the forex agent", () => {
     expect(p!.atStop).toBeGreaterThanOrEqual(-LIMITS.risk);
     expect(p!.stop).toBeCloseTo(1.112 + pips * 0.0001, 4);
     expect(told.some((n) => /EURUSD/.test(n.title) && /Stop/.test(n.message))).toBe(true);
+  });
+  it("risks what the owner chose, and stays out when paused", async () => {
+    limits = { risk: 1000, day: 2000, contracts: 5 };
+    await see(at(95));
+    expect(bee().positions[0]!.atStop).toBeLessThan(-900);
+    expect(bee().positions[0]!.atStop).toBeGreaterThanOrEqual(-1000);
+    agent.stop();
+    paused = true;
+    now = at(60);
+    agent = make();
+    await agent.refresh();
+    await see(at(95));
+    expect(bee()).toMatchObject({ paused: true, positions: [], last: [{ skipped: "pausada por você" }] });
   });
   it("leaves at the end of the day in New York and pays the cost", async () => {
     await see(at(95));

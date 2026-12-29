@@ -73,6 +73,17 @@ describe("the note of impact", () => {
     await s.critic.consider(news());
     expect(s.asked).toHaveLength(1);
   });
+  it("knows how much it spent today and in the last thirty days", async () => {
+    const s = new Scene();
+    s.answer = async () => ({ notes: { WIN: 1 }, why: "", model: "m", usd: 0.01 });
+    await s.round(0);
+    s.now += 24 * 60 * MIN;
+    await s.round(0);
+    expect(s.critic.spent()).toMatchObject({ today: { n: 1, usd: 0.01 }, month: { n: 2 } });
+    expect(s.open().spent().month.usd).toBeCloseTo(0.02);
+    s.now += 31 * 24 * 60 * MIN;
+    expect(s.critic.spent().month).toEqual({ n: 0, usd: 0 });
+  });
   it("without a key it asks nothing, and the past stays", async () => {
     const s = new Scene();
     await s.critic.consider(news());

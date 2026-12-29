@@ -1,12 +1,13 @@
 // The gold specialist: follows its two rules with made-up money, in the owner's reais. It reads the public prices of OKX's
 // gold contract, which needs no account and follows spot gold within a few dollars. It cannot send an order anywhere.
 import { DatabaseSync } from "node:sqlite";
+import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import type { Candle } from "../indicators/calc.js";
 import { askOkx } from "../okx.js";
 import { BAR_MS, COST, play, RULES, sessionOf, type Bar, type Exit, type GoldDay, type GoldTrade, type RuleId } from "./rules.js";
 
-/** In reais, except stops. Agents never change them. */
-export const LIMITS = { risk: 500, day: 2000 };
+/** In reais. Only the owner changes them. */
+export const LIMITS = { risk: DEFAULTS.risk, day: DEFAULTS.day };
 /** Nobody should act on a signal older than this. */
 const LATE_MS = 60_000;
 const GOLD = "XAU-USDT-SWAP";
@@ -98,6 +99,9 @@ CREATE TABLE IF NOT EXISTS started (id INTEGER PRIMARY KEY CHECK (id = 1), at IN
 interface Deps {
   path: string;
   fetch: typeof fetch;
+  /** What the owner chose on the panel. */
+  limits?(): Limits;
+  paused?(rule: RuleId): boolean;
   /** The news that keeps it out at a time. */
   pause(at: number): { name: string } | null;
   now?: () => number;
@@ -319,16 +323,19 @@ export class GoldAgent {
       }
   }
 
+  private limits = () => ({ ...LIMITS, ...this.d.limits?.() });
+
   /** Whole ounces, or why it stays out. */
   private size(rule: RuleId, t: Omit<GoldTrade, "exit">, now: number): number | string {
     if (now - t.signalAt > LATE_MS) return "atrasado";
     if (this.retired(rule)) return "regra aposentada";
+    if (this.d.paused?.(rule)) return PAUSED;
     const news = this.d.pause(now);
     if (news) return `notícia: ${news.name}`;
     const rate = this.dollar();
     if (rate === null) return "sem cotação do dólar";
     const loss = (t.risk + COST) * rate;
-    const ounces = Math.floor(LIMITS.risk / loss);
+    const ounces = Math.floor(this.limits().risk / loss);
     if (!ounces) return "stop grande demais para o limite";
     return ounces * loss > this.room(t.date) ? "limite de perda do dia" : ounces;
   }
@@ -342,7 +349,7 @@ export class GoldAgent {
   /** What can still be lost today, with every open position at its stop. */
   private room(date: string | null): number {
     const risk = this.rows().reduce((sum, r) => sum + (r.skipped || r.result ? 0 : -viewOf(r).atStop), 0);
-    return Math.max(0, LIMITS.day + this.today(date) - risk);
+    return Math.max(0, this.limits().day + this.today(date) - risk);
   }
 
   /** For the page of indicators: the stored candles, or the last few hours in minutes. OKX's volume is not the market's. */
@@ -376,7 +383,7 @@ export class GoldAgent {
       const held = mine.find((x) => !x.skipped && !x.result);
       const day = this.days.get(r.id);
       const retired = fallOf(mine) > r.fall;
-      const waiting = held || retired || !session || !day || day.date !== session.date ? null : !day.calm ? "ontem foi agitado, e a regra só entra depois de dia calmo" : r.within !== null && day.moved >= r.within ? "o dia já andou metade do normal" : news ? `notícia: ${news.name}` : null;
+      const waiting = held || retired ? null : this.d.paused?.(r.id) ? PAUSED : !session || !day || day.date !== session.date ? null : !day.calm ? "ontem foi agitado, e a regra só entra depois de dia calmo" : r.within !== null && day.moved >= r.within ? "o dia já andou metade do normal" : news ? `notícia: ${news.name}` : null;
       return {
         rule: r.id,
         name: r.name,
@@ -389,7 +396,7 @@ export class GoldAgent {
     });
     const day = this.days.get(RULES[0]!.id) ?? null;
     const date = session?.date ?? null;
-    return { ...accountOf(rows), bees, price: gray ? null : fresh, silver: this.silver && now - this.silver.at < SILVER_STALE_MS ? this.silver.value : null, rate: this.dollar(), day: day && day.date === date ? day : null, gray, error: this.error, today: this.today(date), room: this.room(date), since: this.since(), limits: LIMITS };
+    return { ...accountOf(rows), bees, price: gray ? null : fresh, silver: this.silver && now - this.silver.at < SILVER_STALE_MS ? this.silver.value : null, rate: this.dollar(), day: day && day.date === date ? day : null, gray, error: this.error, today: this.today(date), room: this.room(date), since: this.since(), limits: this.limits() };
   }
 
   stop(): void {

@@ -15,6 +15,9 @@ import { LiveSignals } from "../src/b3/scalp/live.js";
 import { ScalpStore } from "../src/b3/scalp/store.js";
 import { ForexAgent } from "../src/b3/forex/agent.js";
 import { GoldAgent } from "../src/b3/gold/agent.js";
+import { Controls } from "../src/b3/controls.js";
+import { CryptoBridge } from "../src/b3/crypto-bridge.js";
+import { Journal } from "../src/b3/journal.js";
 import { Critic } from "../src/b3/news/critic.js";
 import { CLAUDE_KEY, NewsKey } from "../src/b3/news/finnhub.js";
 import { KEY, type Who } from "../src/b3/opinion/brains.js";
@@ -59,6 +62,8 @@ describe("B3 server", () => {
   let posted: Array<Record<string, unknown>>;
   let prompts: Array<[Who, string]>;
   let copies: number;
+  let controls: Controls;
+  const cryptoUrl = "http://127.0.0.1:9";
 
   // node:http sends the path and Host exactly as given; fetch would normalise them.
   const call = (method: string, path: string, headers: http.OutgoingHttpHeaders = {}, body?: string): Promise<Reply> =>
@@ -105,7 +110,8 @@ describe("B3 server", () => {
       return { side: "alta", why: "a", against: "b", flip: 169_500, signals: [{ side: "compra", from: 169_700, to: 169_750, stop: 169_400, target: 170_500, why: "c" }], model: "m", usd: 0.01 };
     } });
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    controls = new Controls(dir, clock);
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -437,6 +443,43 @@ describe("B3 server", () => {
     for (const bad of ["", "/WIN", "/PETR4/5", "/WIN/2", "/WIN/5/x"]) expect((await call("GET", `/b3/indicadores${bad}`, cookie)).status, bad).toBe(404);
     // Gold comes from the internet, which may be down.
     expect((await call("GET", "/b3/indicadores/XAU/1", cookie)).status).toBe(503);
+  });
+
+  describe("the owner's panel", () => {
+    it("is only for who is signed in, and so is what it asks of the crypto engine", async () => {
+      for (const [m, p] of [["GET", "/b3/admin"], ["POST", "/b3/admin/limites"], ["POST", "/b3/admin/pausa"], ["POST", "/admin/login"], ["GET", "/bee-image/bee1"]] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status).toBe(401);
+      const s = await session();
+      expect((await call("POST", "/admin/login", { ...s, origin: "https://outro.exemplo" }, "{}")).status).toBe(403);
+      expect((await call("POST", "/admin/login", s, "{}")).status).toBe(502);
+      expect((await call("POST", "/setup/start", s, "{}")).status).toBe(405);
+    });
+    it("shows who works, the limits, the AIs and what is wrong, without a key", async () => {
+      const r = await call("GET", "/b3/admin", await session());
+      const v = JSON.parse(r.body);
+      expect(v).toMatchObject({ controls: { limits: { risk: 500, day: 2000, contracts: 5 } }, crypto: { reachable: false }, analyses: { left: 12, daily: 12 }, signals: { written: 0, accepted: 0 }, note: { on: false, spent: { today: { n: 0, usd: 0 } } } });
+      expect(new Set(v.agents.map((a: { id: string }) => a.id)).size).toBe(v.agents.length);
+      expect([...new Set(v.agents.map((a: { team: string }) => a.team))]).toEqual(["minis", "fora", "ouro", "forex"]);
+      expect(v.brains.map((b: { id: string }) => b.id)).toEqual(["claude", "openai", "kimi", "zai"]);
+      expect(v.health.warnings.length).toBeGreaterThan(0);
+    });
+    it("pauses one bee and brings it back", async () => {
+      const s = await session();
+      const seen = async () => (JSON.parse((await call("GET", "/b3/snapshot", s)).body) as { team: { bees: Array<{ method: string; stopped: string | null }> } }).team.bees.find((b) => b.method === "engolfo-manha")!.stopped;
+      const r = await call("POST", "/b3/admin/pausa", s, JSON.stringify({ id: "engolfo-manha", pausada: true }));
+      expect(JSON.parse(r.body).agents.filter((a: { paused: boolean }) => a.paused).map((a: { id: string }) => a.id)).toEqual(["engolfo-manha"]);
+      expect(await seen()).toBe("pausada por você");
+      await call("POST", "/b3/admin/pausa", s, JSON.stringify({ id: "engolfo-manha", pausada: false }));
+      expect(await seen()).toBeNull();
+      for (const bad of [{ id: "ninguem", pausada: true }, { id: "engolfo-manha" }, null]) expect((await call("POST", "/b3/admin/pausa", s, JSON.stringify(bad))).status).toBe(400);
+    });
+    it("changes the limits inside the owner's range", async () => {
+      const s = await session();
+      const r = await call("POST", "/b3/admin/limites", s, JSON.stringify({ risk: 700, day: 1400, contracts: 2 }));
+      expect(JSON.parse(r.body).controls.limits).toEqual({ risk: 700, day: 1400, contracts: 2 });
+      expect(JSON.parse((await call("GET", "/b3/snapshot", s)).body).team.limits).toMatchObject({ risk: 700, day: 1400, contracts: 2 });
+      const no = await call("POST", "/b3/admin/limites", s, JSON.stringify({ risk: 700, day: 5000, contracts: 2 }));
+      expect([no.status, JSON.parse(no.body).error]).toEqual([400, expect.stringContaining("R$ 2.000")]);
+    });
   });
 });
 

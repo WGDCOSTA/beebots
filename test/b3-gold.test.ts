@@ -120,10 +120,13 @@ describe("the gold agent", () => {
     const after = Number(q.get("after") ?? Infinity);
     return answer(bars.filter((b) => b.ts <= now && b.ts < after).slice(-Number(q.get("limit"))).reverse().map(row));
   }) as unknown as typeof fetch;
-  const make = (path = ":memory:") => new GoldAgent({ path, fetch: okx, now: () => now, pause: () => news, log: () => {}, sleep: async () => {} });
+  let limits = { risk: 500, day: 2000, contracts: 5 };
+  let paused = false;
+  const make = (path = ":memory:") => new GoldAgent({ limits: () => limits, paused: () => paused, path, fetch: okx, now: () => now, pause: () => news, log: () => {}, sleep: async () => {} });
   const see = async (iso: number) => ((now = iso), agent.refresh());
 
   beforeEach(async () => {
+    [limits, paused] = [{ risk: 500, day: 2000, contracts: 5 }, false];
     [down, noSilver, news, asked] = [false, false, null, []];
     bars = [...past(), ...today([3656, 3661, 3663, 3664, [3650, 3664, 3650], 3650])];
     now = OPEN + BAR_MS + 2000;
@@ -144,6 +147,18 @@ describe("the gold agent", () => {
     expect(bee().last[0]!.result!.reais).toBeCloseTo(21 * 5 * (-3.9 - COST));
     expect(agent.view()).toMatchObject({ trades: 1, wins: 0 });
     expect(agent.view().balance).toBeCloseTo(21 * 5 * (-3.9 - COST));
+  });
+  it("risks what the owner chose, and stays out when paused", async () => {
+    limits = { ...limits, risk: 1000 };
+    await see(OPEN + 2 * BAR_MS + 2000);
+    expect(bee().position!.ounces).toBe(Math.floor(1000 / 22.75));
+    agent.stop();
+    paused = true;
+    now = OPEN + BAR_MS + 2000;
+    agent = make();
+    await agent.refresh();
+    await see(OPEN + 2 * BAR_MS + 2000);
+    expect(bee()).toMatchObject({ position: null, waiting: "pausada por você", last: [{ skipped: "pausada por você" }] });
   });
   it("writes down, and does not follow, what it found late or at news", async () => {
     await see(OPEN + 3 * BAR_MS + 2000);

@@ -344,6 +344,27 @@ que é o do pregão, e os comandos do terminal também.
 
 O contorno dos continentes é do Natural Earth, de domínio público, e vem junto com o programa.
 
+## O Painel geral
+
+`#/admin`, no link **Painel geral** do alto das telas. É um painel só para os dois programas: o do Brasil e o de cripto. Eles continuam separados, cada um com a sua senha e os seus
+dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um e depois no outro. A de cripto é pedida de novo quando a página é recarregada.
+
+- **Visão geral:** se cada programa está funcionando, o que precisa de você e os números principais.
+- **Brasil (B3):**
+  - **Saúde:** leitor, atraso dos preços, cópia de segurança, celular e problemas do dia.
+  - **Agentes:** quem está em treino, com o botão de pausar. Uma abelha pausada não entra em operação nova; a que estiver aberta segue até o fim.
+  - **Limites:** perda por operação e por dia, de R$ 500 a R$ 2.000, e de 1 a 5 contratos. Valem para as abelhas e para o tamanho sugerido nos sinais. O limite do dia vale separado para
+    os minis, para o ouro e para o forex. Nos minis entra sempre pelo menos 1 contrato, que sozinho pode passar do limite por operação.
+  - **IAs:** chaves, respostas e custo estimado de hoje e de 30 dias.
+  - **Sinais das IAs:** quantos foram gravados e o acerto de cada IA.
+- **Cripto:** o painel que já existia, ainda em inglês.
+
+Os testes do passado foram feitos com R$ 500, R$ 2.000 e 5 contratos: com outros limites, o resultado será outro. As pausas e os limites ficam em `controles.json`, junto dos dados. Se
+esse arquivo estragar, todas as abelhas param até você salvar os limites de novo. Nada no painel envia ordens nem liga dinheiro real.
+
+A parte de cripto aparece quando o motor dela está aberto no mesmo computador, na porta 8080. Em outro endereço, use `B3_CRIPTO_URL` (veja `.env.example`); fora do computador ele
+precisa começar com `https://`, porque a senha do dono passa por ali. No endereço público da cripto, a parte do Brasil não aparece: ela só abre no seu computador.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

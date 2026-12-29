@@ -101,6 +101,7 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "
         <a href="#/b3/dados" aria-current={tab === "dados" ? "page" : undefined}>
           Dados
         </a>
+        <a href="#/admin">Painel geral</a>
       </nav>
       {children}
       <div className="b3-buttons">

@@ -77,8 +77,10 @@ describe("the agent of the night", () => {
     const close = Number(q.get("after"));
     return answer([[String(close - 5 * MIN), "1", "1", "1", String(at(close)), "1", "1", "1", close <= now ? "1" : "0"]]);
   }) as unknown as typeof fetch;
+  let limits = { risk: 500, day: 2000, contracts: 5 };
+  let paused = false;
   const make = (path = ":memory:") =>
-    new NightAgent({ path, fetch: okx, dollar: () => dollar, index: () => index, bars: (_, from, to) => bars.filter((b) => b.ts >= from && b.ts < to), pause: () => news, now: () => now, log: () => {}, sleep: async () => {} });
+    new NightAgent({ limits: () => limits, paused: () => paused, path, fetch: okx, dollar: () => dollar, index: () => index, bars: (_, from, to) => bars.filter((b) => b.ts >= from && b.ts < to), pause: () => news, now: () => now, log: () => {}, sleep: async () => {} });
   const see = async (ts: number) => {
     now = ts;
     await agent.refresh();
@@ -88,6 +90,7 @@ describe("the agent of the night", () => {
   const bar = (ts: number, o: number, h: number, l: number, c: number): Bar => ({ ts, o, h, l, c, vol: 1, trades: 1 });
 
   beforeEach(() => {
+    [limits, paused] = [{ risk: 500, day: 2000, contracts: 5 }, false];
     [night, down, news, bars, asked] = [{ [DAY]: 0.03 }, false, null, [], []];
     dollar = { symbol: "WDOG27", quote: quote(5500), ranges: new Array<number>(20).fill(0.006), note: null };
     gone = null;
@@ -133,6 +136,16 @@ describe("the agent of the night", () => {
     expect(await see(SIGNAL + 9000)).toBe(false);
     expect(bee().last).toHaveLength(1);
     expect(bee().position!.now).toBeCloseTo(4 * (-0.5 * 10 - 2.4));
+  });
+  it("uses at most the contracts that the owner chose, and stays out when paused", async () => {
+    limits = { ...limits, contracts: 2 };
+    await see(SIGNAL + 3000);
+    expect(bee().position).toMatchObject({ contracts: 2 });
+    agent.stop();
+    paused = true;
+    agent = make();
+    await see(SIGNAL + 3000);
+    expect(bee()).toMatchObject({ position: null, waiting: "pausada por você", last: [{ skipped: "pausada por você" }] });
   });
   it("sells after a strong fall and stays out after a calm night", async () => {
     night[DAY] = -0.03;

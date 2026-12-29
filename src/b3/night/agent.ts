@@ -1,6 +1,7 @@
 // The markets abroad, for the owner to see, and one bee in training that follows them: after a strong night of the S&P 500
 // the mini dollar opens the other way, and tended to give part of it back until the close. Made-up money: no orders here.
 // The night's diary knows only B3's candles, so this rule is not among the frozen ones and keeps its own account.
+import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import { DatabaseSync } from "node:sqlite";
 import { b3Date, sessionOn } from "../calendar.js";
 import { askOkx } from "../okx.js";
@@ -55,8 +56,8 @@ export const STOP = 0.35;
 /** A night is strong when it moved more than this many usual ones. */
 const STRONG = 1;
 const [LAST, NEED] = [20, 15];
-/** In reais. Agents never change them. */
-export const LIMITS = { risk: 500, contracts: 5 };
+/** In reais. Only the owner changes them. */
+export const LIMITS = { risk: DEFAULTS.risk, contracts: DEFAULTS.contracts };
 /** In risks. Drawn at random from its old trades, two years of them fall this much 1 time in 20. */
 const FALL = 19;
 
@@ -163,6 +164,9 @@ interface Deps {
   dollar(): Dollar;
   index(): Index;
   bars(symbol: string, from: number, to: number): Bar[];
+  /** What the owner chose on the panel. */
+  limits?(): Limits;
+  paused?(): boolean;
   /** The news that keeps everyone out at a time. */
   pause(at: number): { name: string } | null;
   now?: () => number;
@@ -327,12 +331,13 @@ export class NightAgent {
     if (!plan || plan.side === null) return false;
     const { side, strength } = plan;
     const news = this.d.pause(now);
-    const why = this.retired() ? "regra aposentada" : news ? `notícia: ${news.name}` : quiet ? "faltam dados do mini dólar" : !dollar.quote ? "sem cotação do mini dólar" : late ? "atrasado" : null;
+    const why = this.retired() ? "regra aposentada" : this.d.paused?.() ? PAUSED : news ? `notícia: ${news.name}` : quiet ? "faltam dados do mini dólar" : !dollar.quote ? "sem cotação do mini dólar" : late ? "atrasado" : null;
     // Data or a quote may still come inside the minute.
     if ((quiet || !dollar.quote) && !late && !news) return false;
     const entry = why === null ? (side > 0 ? dollar.quote!.ask : dollar.quote!.bid) : null;
     const stop = entry === null ? null : onTick(entry - side * plan.stop * entry, TICK);
-    const contracts = entry === null ? 0 : Math.min(LIMITS.contracts, Math.max(1, contractsFor(DOLLAR, (entry - stop!) * side, LIMITS.risk)));
+    const limits = { ...LIMITS, ...this.d.limits?.() };
+    const contracts = entry === null ? 0 : Math.min(limits.contracts, Math.max(1, contractsFor(DOLLAR, (entry - stop!) * side, limits.risk)));
     const d: Decision = { date, symbol: dollar.symbol, signalAt, side, strength, entry, stop, contracts, skipped: why };
     this.db.prepare("INSERT INTO decisions (date, body) VALUES (?, ?)").run(date, JSON.stringify(d));
     return true;
@@ -429,6 +434,7 @@ export class NightAgent {
   }
 
   private waiting(date: string, now: number, decided: boolean): string | null {
+    if (this.d.paused?.()) return PAUSED;
     const [signalAt, closeMs] = [signalOf(date), closeOf(date)];
     if (signalAt === null || closeMs === null) return "sem pregão hoje";
     if (now < signalAt) return `decide às ${clockHere(signalAt)}`;

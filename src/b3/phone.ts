@@ -4,6 +4,7 @@ import { randomInt } from "node:crypto";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivateJson } from "../settings.js";
+import { DEFAULTS, PAUSED } from "./controls.js";
 import type { Asset } from "./scalp/download.js";
 import type { LiveView } from "./scalp/live.js";
 import type { TeamView } from "./scalp/team.js";
@@ -91,7 +92,6 @@ export class Phone {
 }
 
 const POINT: Record<Asset, number> = { WIN: 0.2, WDO: 10 };
-const MOST = 5;
 const VALID_MS = 60_000;
 const sign = (x: number) => (x < 0 ? "−" : "+");
 const reais = (x: number) => `${sign(x)}R$ ${new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 }).format(Math.abs(x))}`;
@@ -106,7 +106,10 @@ export function levelText(market: Asset | "XAU", label: string, price: number, p
 
 export class SignalNotices {
   private told = new Set<string>();
-  constructor(private send: (n: Notice) => void) {}
+  constructor(
+    private send: (n: Notice) => void,
+    private most: () => number = () => DEFAULTS.contracts,
+  ) {}
 
   tick(signals: LiveView, team: TeamView): void {
     for (const { method, name, asset, watch, signal: s } of signals.rules) {
@@ -118,7 +121,8 @@ export class SignalNotices {
       const digits = asset === "WIN" ? 0 : 1;
       const number = (x: number) => new Intl.NumberFormat("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(x);
       const bee = team.bees.find((b) => b.method === method)?.last.find((x) => x.signalAt === s.signalAt);
-      const n = bee?.contracts || Math.min(MOST, Math.max(1, s.size?.contracts ?? 1));
+      if (bee?.skipped === PAUSED) continue;
+      const n = bee?.contracts || Math.min(this.most(), Math.max(1, s.size?.contracts ?? 1));
       const contracts = `${n} ${n === 1 ? "contrato" : "contratos"}`;
       const end = (label: string, price: number, points: number) => levelText(asset, label, price, points, n);
       this.send({

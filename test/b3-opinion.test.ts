@@ -19,6 +19,7 @@ function setup(answers: Partial<Record<Who, Said | Error | (() => Promise<Said>)
   const s = {
     now: START,
     price: 170_000 as number | null,
+    limits: { risk: 500, day: 2000, contracts: 5 },
     asked: [] as Array<[Who, string, string]>,
     told: [] as string[],
     keys: Object.fromEntries(Object.keys(answers).map((w) => [w, `chave-${w}`])) as Partial<Record<Who, string>>,
@@ -26,7 +27,7 @@ function setup(answers: Partial<Record<Who, Said | Error | (() => Promise<Said>)
     panel: null as unknown as Panel,
     open: () =>
       new Panel({
-        path, key: (w) => s.keys[w] ?? null, price: () => s.price, now: () => s.now, log: () => {}, tell: (n) => s.told.push(n.title), check: async () => null,
+        limits: () => s.limits, path, key: (w) => s.keys[w] ?? null, price: () => s.price, now: () => s.now, log: () => {}, tell: (n) => s.told.push(n.title), check: async () => null,
         ask: async (w, key, prompt) => {
           s.asked.push([w, key, prompt]);
           const a = s.answers[w]!;
@@ -172,6 +173,20 @@ describe("the signals of the panel", () => {
     s.panel.tick();
     expect(s.told).toEqual(["▲ COMPRA · WIN · sinal do Claude"]);
     expect(s.panel.followed()).toHaveLength(1);
+  });
+});
+
+describe("the owner's panel", () => {
+  it("counts what each brain cost, and the signals by the owner's limits", async () => {
+    const s = setup({ claude: said("alta", { signals: [{ side: "compra", from: 169_800, to: 169_850, stop: 169_500, target: 170_600, why: "a" }] }) });
+    s.limits = { risk: 500, day: 2000, contracts: 2 };
+    await s.round();
+    expect(s.panel.spent("claude")).toEqual({ today: { n: 1, usd: 0.02 }, month: { n: 1, usd: 0.02 } });
+    expect(s.panel.spent("kimi").month).toEqual({ n: 0, usd: 0 });
+    s.now += 24 * 60 * MIN;
+    expect(s.panel.spent("claude")).toMatchObject({ today: { n: 0 }, month: { n: 1 } });
+    expect(s.panel.signals()).toMatchObject({ written: 1, accepted: 0, running: 1 });
+    expect(s.panel.view().signals[0]).toMatchObject({ contracts: 2 });
   });
 });
 

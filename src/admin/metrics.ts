@@ -3,6 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { blockers } from "../bunnyProfile.js";
 import { priceOf } from "../brains/usage.js";
+import { redactString } from "../redact.js";
 
 export const RANGES = { "24h": { hours: 24, bucketH: 1 }, "7d": { hours: 168, bucketH: 6 }, "30d": { hours: 720, bucketH: 24 }, "90d": { hours: 2160, bucketH: 24 } } as const;
 export type RangeId = keyof typeof RANGES;
@@ -245,7 +246,13 @@ export function adminMetrics(o: MetricsOpts) {
     };
   });
 
+  // ---- the last hour, whatever the range: is Jev answering now? ----
+  const hour = db.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN jev_error IS NOT NULL THEN 1 ELSE 0 END) AS errors FROM decisions WHERE ts > ? AND ts <= ?").get(now - H, now) as { n: number; errors: number | null };
+  // "backoff" is only the wait after an error: the error itself says more.
+  const lastError = db.prepare("SELECT jev_error AS e FROM decisions WHERE ts > ? AND ts <= ? AND jev_error IS NOT NULL ORDER BY jev_error = 'backoff', ts DESC LIMIT 1").get(now - H, now) as { e: string } | undefined;
+
   return {
+    recent: { n: num(hour.n), errors: num(hour.errors), last: lastError ? redactString(String(lastError.e)).slice(0, 120) : null },
     range: o.range,
     at: now,
     start,

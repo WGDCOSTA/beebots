@@ -1,8 +1,9 @@
 // The team: a bee for each frozen rule, with its own account of made-up money, on the live signals. A bee decides once on
-// each signal of its rule, with one to five contracts, by limits that nothing here can change; the end is the one the live
+// each signal of its rule, with one to five contracts, by limits that only the owner changes; the end is the one the live
 // screen found. It leaves a rule for good when the rule falls too much, and never runs after the one that did best
 // lately. The rules that are only watched train apart: their money is not the team's. It cannot send an order.
 import { b3Date } from "../calendar.js";
+import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import { methodOf } from "./change.js";
 import type { DiaryDay } from "./diary-store.js";
 import { largestFall } from "./diary.js";
@@ -14,7 +15,7 @@ import { COST, EXIT_TICKS } from "./sim.js";
 
 /** Reais, but for `contracts` and `stops`. `risk`: of a trade, before costs; one contract goes in even if its stop is worth
  * more. `day`: the most the team can lose in a day, open positions at their stops included. The owner accepts 500 to 2,000. */
-export const LIMITS = { contracts: 5, risk: 500, day: 2000, stops: 3 } as const;
+export const LIMITS = { ...DEFAULTS, stops: 3 };
 /** Reais a day: what the owner is after. */
 const GOAL = 500;
 /** Decided later than this, the price of the signal is gone. */
@@ -83,6 +84,9 @@ interface Deps {
   born?(date: string): Rule[];
   /** What the nights wrote down. */
   days(): DiaryDay[];
+  /** What the owner chose on the panel. */
+  limits?(): Limits;
+  paused?(method: string): boolean;
   /** The news that keeps everyone out at a time. */
   pause(at: number, asset: Asset): { name: string } | null;
   now?: () => number;
@@ -108,6 +112,8 @@ export class Team {
   constructor(private d: Deps) {
     this.now = d.now ?? Date.now;
   }
+
+  private limits = () => ({ ...LIMITS, ...this.d.limits?.() });
 
   /** After the signals were looked at. True when a bee went in, came out or refused. Never throws. */
   tick(): boolean {
@@ -176,7 +182,7 @@ export class Team {
   private room(date: string, training: boolean): number {
     const ops = this.taken(date, (m) => this.trains(m) === training);
     const atRisk = sum(ops.filter((o) => !o.result).map((o) => o.contracts * atStop(o.signal)));
-    return Math.max(0, LIMITS.day + Math.min(0, sum(ops.map(reaisOf))) - atRisk);
+    return Math.max(0, this.limits().day + Math.min(0, sum(ops.map(reaisOf))) - atRisk);
   }
 
   /** A limit of the day that this bee already reached. */
@@ -189,6 +195,7 @@ export class Team {
   private size(s: LiveSignal, now: number): number | string {
     if (s.late || s.entry === null || now - s.shownAt > LATE_MS) return "atrasado";
     if (this.d.live.retired().some((r) => r.method === s.method)) return "regra aposentada";
+    if (this.d.paused?.(s.method)) return PAUSED;
     const news = this.d.pause(now, s.asset);
     if (news) return `notícia: ${news.name}`;
     if (this.taken(s.date, (m) => m === s.method).some((o) => !o.result)) return "posição aberta";
@@ -196,7 +203,8 @@ export class Team {
     if (points <= 0) return "preço já no stop";
     const limit = this.limit(s.method, s.date);
     if (limit) return limit;
-    const wanted = Math.min(LIMITS.contracts, Math.max(1, contractsFor(s.asset, points, LIMITS.risk)));
+    const { contracts, risk } = this.limits();
+    const wanted = Math.min(contracts, Math.max(1, contractsFor(s.asset, points, risk)));
     return Math.min(wanted, Math.floor(this.room(s.date, this.trains(s.method)) / atStop(s))) || "limite de perda do dia";
   }
 
@@ -220,7 +228,7 @@ export class Team {
           method: r.method, name: methodOf(r.method).name, asset: r.asset, training: r.watch,
           position: open ? { side: open.signal.side, entry: open.signal.entry!, stop: open.signal.stop, contracts: open.contracts, signalAt: open.signal.signalAt } : null,
           today: { reais: sum(day.map(reaisOf)), trades: day.length },
-          stopped: this.limit(r.method, today), retired: gone ? { date: gone.date, fall: gone.fall } : null,
+          stopped: this.d.paused?.(r.method) ? PAUSED : this.limit(r.method, today), retired: gone ? { date: gone.date, fall: gone.fall } : null,
           account: account(done.filter((o) => o.signal.method === r.method && counts(o))), rehearsal: account(done.filter((o) => o.signal.method === r.method && !counts(o))),
           last: mine.slice(-LAST).reverse().map((o) => {
             const points = o.result && o.signal.entry !== null ? (o.result.price - o.signal.entry) * o.signal.side : 0;
@@ -234,7 +242,7 @@ export class Team {
       ...account(own.filter(counts)), rehearsal: account(own.filter((o) => !counts(o))),
       today: sum(own.filter((o) => o.signal.date === today).map(reaisOf)), room: this.room(today, false),
       sessions: days.length, best: Math.max(0, ...days), worst: Math.min(0, ...days), goal: GOAL, reached: days.filter((x) => x >= GOAL).length,
-      limits: LIMITS, from: FROZEN.from, error: this.error,
+      limits: this.limits(), from: FROZEN.from, error: this.error,
     };
   }
 }

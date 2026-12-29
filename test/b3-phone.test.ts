@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { PAUSED } from "../src/b3/controls.js";
 import { Phone, SignalNotices, type Notice } from "../src/b3/phone.js";
 import type { LiveView, SignalView } from "../src/b3/scalp/live.js";
 import type { TeamView } from "../src/b3/scalp/team.js";
@@ -106,6 +107,10 @@ describe("the notice of a signal", () => {
     expect(out[0]!.message).toContain("Stop 5.510,0: −10,0 pontos, −R$ 500 com 5 contratos");
     expect(out[0]!.message).toContain("Alvo: fim do pregão");
     expect(out[0]!.message).toContain("A abelha não entrou: notícia: IPCA.");
+  });
+
+  it("says nothing of a bee that the owner paused", () => {
+    expect(run([view(signal()), team([{ signalAt: T, contracts: 0, skipped: PAUSED }])])).toEqual([]);
   });
 
   it("is only for rules that invite, while they invite", () => {

@@ -144,6 +144,7 @@ export interface ForexBeeView {
   name: string;
   positions: Array<ForexTradeView & { now: number | null }>;
   retired: boolean;
+  paused: boolean;
   account: Account;
   last: ForexTradeView[];
 }

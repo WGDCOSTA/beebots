@@ -66,10 +66,10 @@ export function Forex({ live }: { live: B3Snapshot }) {
           no stop ou às 16h45 de Nova York. Não há alvo: foi assim que renderam mais.
         </p>
         <p className="b3-lead">
-          Cada entrada arrisca até {plain(f.limits.risk)}. Somados, perda do dia e risco aberto não passam de {plain(f.limits.day)}, o que dá no máximo 4 operações juntas. Não entram com spread acima do dobro do comum, nem perto de notícia forte.
+          Cada entrada arrisca até {plain(f.limits.risk)}. Somados, perda do dia e risco aberto não passam de {plain(f.limits.day)}, o que dá no máximo {Math.floor(f.limits.day / f.limits.risk)} {Math.floor(f.limits.day / f.limits.risk) === 1 ? "operação" : "operações"} de cada vez. Não entram com spread acima do dobro do comum, nem perto de notícia forte.
         </p>
         <p className="b3-lead">
-          Nos testes com 10 pares, as duas ganharam em 2008-2018, onde foram escolhidas, e também em 2019-2021, 2022-2024 e 2025-2026, que a busca não viu. Com estes limites, a conta faria cerca de 7 operações por mês e renderia em média R$ 33 por dia útil, já com custos, mas chegaria a cair R$ 13.000 antes de se recuperar. Só metade dos meses fecharia no
+          Nos testes com 10 pares, as duas ganharam em 2008-2018, onde foram escolhidas, e também em 2019-2021, 2022-2024 e 2025-2026, que a busca não viu. Com até R$ 500 por entrada e R$ 2.000 por dia, a conta faria cerca de 7 operações por mês e renderia em média R$ 33 por dia útil, já com custos, mas chegaria a cair R$ 13.000 antes de se recuperar. Só metade dos meses fecharia no
           lucro. É promissor, mas não está provado.
         </p>
       </details>
@@ -175,7 +175,7 @@ function Bee({ b }: { b: ForexBeeView }) {
           </p>
         </div>
       </header>
-      {!positions.length && <p className="b3-badge">{b.retired ? "■ Aposentada: a regra caiu mais do que o normal" : "○ Esperando sinal"}</p>}
+      {!positions.length && <p className="b3-badge">{b.retired ? "■ Aposentada: a regra caiu mais do que o normal" : b.paused ? "■ Pausada por você" : "○ Esperando sinal"}</p>}
       {positions.map((p) => (
         <div key={`${p.pair}${p.signalAt}`}>
           <p className="b3-badge">{forexStatus(p)}</p>
@@ -240,7 +240,7 @@ export function ForexBrief({ f }: { f: ForexView }) {
             <BeeFace method={b.rule} size={36} />
             <span>
               {beeName(b.rule)}
-              <span className="b3-muted b3-sub">{b.positions.length ? `${b.positions.length} em aberto: ${b.positions.map((p) => named(p.pair)).join(", ")}` : b.retired ? "■ Aposentada" : "○ Esperando sinal"}</span>
+              <span className="b3-muted b3-sub">{b.positions.length ? `${b.positions.length} em aberto: ${b.positions.map((p) => named(p.pair)).join(", ")}` : b.retired ? "■ Aposentada" : b.paused ? "■ Pausada por você" : "○ Esperando sinal"}</span>
             </span>
           </li>
         ))}

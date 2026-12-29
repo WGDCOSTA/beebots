@@ -3,7 +3,8 @@
 // from here. What counts as being right was fixed before the first answer, and is judged once.
 import { DatabaseSync } from "node:sqlite";
 import type { BrainError } from "../../brains/llm.js";
-import { b3Date } from "../calendar.js";
+import { b3Date, b3Time } from "../calendar.js";
+import type { Limits } from "../controls.js";
 import type { Frame, Market } from "../indicators/past.js";
 import type { Notice } from "../phone.js";
 import { BRAIN, reasonOf, VERSION, WHO, type Said, type Who } from "./brains.js";
@@ -16,6 +17,11 @@ const LATE = 5 * MINUTE;
 /** Each one asks up to four AIs. */
 export const DAILY = 12;
 const LATEST = 10;
+const MONTH = 30 * 86_400_000;
+export interface Spent {
+  n: number;
+  usd: number;
+}
 /** A second try of a stuck answer included. */
 const DEADLINE_MS = 120_000;
 /** Of the first fifty with a side: 34 right come by luck less than once in twenty, counting the four and their majority. */
@@ -124,6 +130,7 @@ interface Deps {
   ask(w: Who, key: string, prompt: string): Promise<Said>;
   check(w: Who, key: string): Promise<BrainError | null>;
   now?: () => number;
+  limits?(): Limits;
   /** To the phone. */
   tell(n: Notice): void;
   log(s: string): void;
@@ -143,7 +150,7 @@ export class Panel {
     this.db = new DatabaseSync(d.path);
     this.db.exec(`PRAGMA busy_timeout = 2000; PRAGMA journal_mode = WAL; ${TABLES}`);
     this.now = d.now ?? Date.now;
-    this.book = new SignalBook({ db: this.db, price: d.price, now: this.now, tell: d.tell });
+    this.book = new SignalBook({ db: this.db, price: d.price, now: this.now, tell: d.tell, limits: d.limits });
     this.read();
   }
 
@@ -216,6 +223,12 @@ export class Panel {
   }
   accept = (id: number, yes: boolean): string | null => this.book.accept(id, yes);
   followed = (): Suggestion[] => this.book.followed();
+  signals = () => ({ ...this.book.counts(), score: this.book.score() });
+  /** Answers and about how many dollars, today and in the last thirty days. One that failed has no known cost. */
+  spent(w: Who): Record<"today" | "month", Spent> {
+    const since = (at: number) => ({ ...(this.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(usd), 0) AS usd FROM opinions WHERE brain = ? AND at >= ?").get(w, at) as unknown as Spent) });
+    return { today: since(b3Time(b3Date(this.now()), "00:00")), month: since(this.now() - MONTH) };
+  }
 
   private measure(): void {
     const now = this.now();

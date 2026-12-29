@@ -2,12 +2,10 @@
 // there. Nothing here sends an order.
 import { useState } from "react";
 import type { PanelView } from "../../src/b3/opinion/panel.js";
-import type { Suggestion } from "../../src/b3/opinion/signals.js";
+import type { SignalScore, Suggestion } from "../../src/b3/opinion/signals.js";
 import { clock, full, MARKET } from "./B3IndicatorParts";
 import { money, Num, number, signed, Table } from "./B3Shell";
 
-/** The same limit as the engine's, in reais a trade. */
-const RISK = 500;
 const SIDE = { "1": "▲ Compra", "-1": "▼ Venda" } as const;
 const price = (s: Suggestion, x: number) => number(x, MARKET[s.market].d);
 const moved = (s: Suggestion, x: number) => `${signed(x, MARKET[s.market].points)} ${MARKET[s.market].unit}`;
@@ -76,7 +74,7 @@ export function SignalCard({ s, onView, name = false }: { s: Suggestion; onView?
           </dd>
         </div>
       </dl>
-      {s.contracts === 0 && <p className="b3-warning">■ 1 contrato já arrisca mais de {money(RISK).replace("+", "")}.</p>}
+      {s.contracts === 0 && <p className="b3-warning">■ 1 contrato já arrisca mais que o seu limite por operação.</p>}
       <p>{s.why}</p>
       <p role="status">{stateOf(s)}</p>
       {!s.end && (
@@ -133,20 +131,26 @@ export function Recorded({ view }: { view: PanelView }) {
           </tr>
         ))}
       </Table>
-      <Table head={["Quem", "Sinais", "Tocaram e terminaram", "Alvo", "Stop", "Média após o custo", "Veredito"]}>
-        {view.signalScore.map((x) => (
-          <tr key={x.id} className="b3-row">
-            <th scope="row">{view.brains.find((b) => b.id === x.id)!.label}</th>
-            <Num label="Sinais">{x.proposed}</Num>
-            <Num label="Tocaram e terminaram">{x.n}</Num>
-            <Num label="Alvo">{x.target}</Num>
-            <Num label="Stop">{x.stop}</Num>
-            <Num label="Média após o custo">{x.n ? `${signed(100 * x.net, 3)}%` : "—"}</Num>
-            <Num label="Veredito">{x.verdict ? (x.verdict === "paga" ? "● Paga o custo" : "○ Sem prova") : `Faltam ${Math.max(0, 50 - x.n)}`}</Num>
-          </tr>
-        ))}
-      </Table>
+      <SignalScores score={view.signalScore} brains={view.brains} />
       <p className="b3-muted">Contam os aceitos e os não aceitos, um de cada vez por IA. Quem ficou algum tempo sem preço não conta.</p>
     </details>
+  );
+}
+
+export function SignalScores({ score, brains }: { score: SignalScore[]; brains: Array<{ id: SignalScore["id"]; label: string }> }) {
+  return (
+    <Table head={["Quem", "Sinais", "Tocaram e terminaram", "Alvo", "Stop", "Média após o custo", "Veredito"]}>
+      {score.map((x) => (
+        <tr key={x.id} className="b3-row">
+          <th scope="row">{brains.find((b) => b.id === x.id)!.label}</th>
+          <Num label="Sinais">{x.proposed}</Num>
+          <Num label="Tocaram e terminaram">{x.n}</Num>
+          <Num label="Alvo">{x.target}</Num>
+          <Num label="Stop">{x.stop}</Num>
+          <Num label="Média após o custo">{x.n ? `${signed(100 * x.net, 3)}%` : "—"}</Num>
+          <Num label="Veredito">{x.verdict ? (x.verdict === "paga" ? "● Paga o custo" : "○ Sem prova") : `Faltam ${Math.max(0, 50 - x.n)}`}</Num>
+        </tr>
+      ))}
+    </Table>
   );
 }

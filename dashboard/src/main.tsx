@@ -1,5 +1,5 @@
 import { StrictMode, useEffect, useState } from "react";
-import { AdminPage } from "./AdminPage";
+import { Admin } from "./Admin";
 import { ArenaPage } from "./ArenaPage";
 import { B3Page } from "./B3Page";
 import { BunnyPage } from "./BunnyPage";
@@ -13,7 +13,7 @@ import "./styles.css";
 import "./panels.css";
 import { applyProfile, type Profile } from "./types";
 
-/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin owner panel, #/arena member sign-in and account, #/b3 the Brazilian market's team of agents and #/b3/diario its daily strategy lab (served by its own engine). */
+/** Hash routes: #/ live dashboard, #/bunny/<slot> one bunny's profile, #/farmer everything the Farmer did, #/lab ranking + warren memory, #/admin the owner's panel of both engines, #/arena member sign-in and account, #/b3 the Brazilian market's team of agents and #/b3/diario its daily strategy lab (served by its own engine). */
 const readRoute = () => location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] ?? "";
 
 function Routes() {
@@ -24,7 +24,7 @@ function Routes() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (route === "lab") return <LabPage />;
-  if (route === "admin") return <AdminPage />;
+  if (route === "admin") return <Admin />;
   if (route === "arena") return <ArenaPage />;
   if (route === "b3") return <B3Page />;
   if (route === "bunny") return <BunnyPage />;

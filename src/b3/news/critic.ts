@@ -7,6 +7,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { BrainError, ClaudeBrain } from "../../brains/llm.js";
 import { b3Date } from "../calendar.js";
+import { BRAIN } from "../opinion/brains.js";
+import type { Spent } from "../opinion/panel.js";
 import type { Headline } from "./feeds.js";
 import type { Market, Topic } from "./topics.js";
 
@@ -18,6 +20,7 @@ const LATE = 5 * MINUTE;
 const AGAIN = 60 * MINUTE;
 const MOST = 20;
 const LATEST = 5;
+const MONTH = 30 * 86_400_000;
 const TIMEOUT_MS = 60_000;
 /** Of a market's first fifty notes: 33 right come by luck less than once in twenty, counting the three markets. */
 export const NEEDS = { notes: 50, hits: 33 };
@@ -49,6 +52,8 @@ export interface Opinion {
   notes: Notes;
   why: string;
   model: string;
+  /** About how much it cost, in dollars. */
+  usd?: number;
 }
 type Grave = Pick<Headline, "outlet" | "title" | "link" | "at"> & { topic: Topic };
 interface Written {
@@ -61,6 +66,7 @@ interface Written {
   notes: Notes;
   why: string;
   model: string;
+  usd?: number;
   /** What each price did in the fifteen minutes after. Null: not yet. */
   after: Notes | null;
 }
@@ -86,9 +92,10 @@ export const promptOf = (h: Grave, markets: readonly Market[]): string =>
 
 /** Asks Claude, with the owner's own key. */
 export async function askClaude(key: string, prompt: string): Promise<Opinion> {
-  const { data, model } = await new ClaudeBrain({ apiKey: key }, MODEL, "low", TIMEOUT_MS).json({ system: SYSTEM, user: prompt, schema: SCHEMA_OUT, name: "impact", validate: ANSWER });
+  const { data, model, inputTokens, outputTokens } = await new ClaudeBrain({ apiKey: key }, MODEL, "low", TIMEOUT_MS).json({ system: SYSTEM, user: prompt, schema: SCHEMA_OUT, name: "impact", validate: ANSWER });
   const { why, ...notes } = data;
-  return { notes, why, model };
+  const [into, out] = BRAIN.claude.price;
+  return { notes, why, model, usd: (inputTokens * into + outputTokens * out) / 1e6 };
 }
 /** Tries the key without spending anything. The status that refused it, or null. */
 export async function tryClaude(key: string): Promise<BrainError | null> {
@@ -175,7 +182,7 @@ export class Critic {
       if (price === null || said.notes[m] === undefined) continue;
       [prices[m], notes[m]] = [price, said.notes[m]];
     }
-    const body = { topic: h.topic.id, name: h.topic.name, outlet: h.outlet, title: h.title, link: h.link, published: h.at, notes, why: said.why, model: said.model };
+    const body = { topic: h.topic.id, name: h.topic.name, outlet: h.outlet, title: h.title, link: h.link, published: h.at, notes, why: said.why, model: said.model, usd: said.usd };
     this.db.prepare("INSERT INTO notes (at, version, topic, body, prices) VALUES (?, ?, ?, ?, ?)").run(this.now(), VERSION, h.topic.id, JSON.stringify(body), JSON.stringify(prices));
     this.read();
   }
@@ -214,6 +221,13 @@ export class Critic {
     const rows = this.db.prepare("SELECT id, at, body, prices, after FROM notes WHERE version = ? ORDER BY at, id").all(VERSION) as unknown as Row[];
     this.notes = rows.map((r) => ({ ...(JSON.parse(r.body) as Omit<Written, "at" | "after">), at: r.at, after: r.after === null ? null : (JSON.parse(r.after) as Notes) }));
     this.waiting = this.notes.some((x) => x.after === null);
+  }
+
+  /** Notes and about how many dollars, today and in the last thirty days. */
+  spent(): Record<"today" | "month", Spent> {
+    const [now, today] = [this.now(), b3Date(this.now())];
+    const of = (xs: Written[]) => ({ n: xs.length, usd: xs.reduce((a, x) => a + (x.usd ?? 0), 0) });
+    return { today: of(this.notes.filter((x) => b3Date(x.at) === today)), month: of(this.notes.filter((x) => now - x.at < MONTH)) };
   }
 
   /** Tries a key that was just saved. */

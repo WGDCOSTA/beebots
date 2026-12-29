@@ -8,7 +8,7 @@ import { b3Date, b3Time } from "./calendar.js";
 const DAILY = ["b3", "sinais", "ouro", "forex", "fora", "alertas", "pareceres"].map((n) => `${n}.sqlite`);
 const LABS = ["scalp", "diario"].map((n) => `${n}.sqlite`);
 const FOLDERS = ["negocios", "agressao", "emendas", "regras"];
-const FILES = ["ajustes.csv", "noticias.json"];
+const FILES = ["ajustes.csv", "noticias.json", "controles.json"];
 /** Written last: a folder without it is a copy that did not finish. */
 const DONE = "completa.json";
 const KEEP_DAYS = 7;

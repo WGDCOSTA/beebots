@@ -3,6 +3,7 @@
 // engine streams a fill or an order. Read-only: nothing here changes a setting.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { bunnyColor, DataTable, HBars, LineChart, Meter, PnlBars, SERIES, Spark, StackedBars, type Series } from "./consoleCharts";
+import { healthOf, type Recent } from "./engineHealth";
 import { adminCall, when } from "./panelTypes";
 
 export type RangeId = "24h" | "7d" | "30d" | "90d";
@@ -35,6 +36,8 @@ export interface MetricsBee {
 }
 
 export interface Metrics {
+  /** The last hour. Missing from an engine that was not updated yet. */
+  recent?: Recent;
   range: RangeId;
   at: number;
   bucketMs: number;
@@ -195,6 +198,7 @@ export function OverviewView({ m }: { m: Metrics }) {
   const first = m.series.equityTotal.find((v) => v !== null) ?? null;
   const change = first !== null && t.equityUsd !== null ? t.equityUsd - first : null;
   const h = m.live.health;
+  const well = healthOf(h, m.recent);
   return (
     <>
       <div className="ptiles cx-kpis">
@@ -207,7 +211,7 @@ export function OverviewView({ m }: { m: Metrics }) {
           <Meter value={t.jevTodayUsd} max={t.jevDailyCapUsd} format={usdSmall} />
         </div>
         <Kpi label="Brain tokens today" value={compact(t.llmTodayTokens)} sub={t.llmTodayCostUsd ? `≈ ${usdSmall(t.llmTodayCostUsd)} today` : "set Brain prices for costs"} spark={sumSeries(m.series.llmTokens, n)} color={SERIES[1]} />
-        <Kpi label="Engine" value={h.ok ? "● healthy" : "● stale data"} tone={h.ok ? "good" : "bad"} sub={`${h.mode} · up ${dur(h.uptimeS)} · market ${Math.round(h.marketAgeMs / 1000)}s old`} />
+        <Kpi label="Engine" value={well.text} tone={well.tone} sub={well.why ?? `${h.mode} · up ${dur(h.uptimeS)} · market ${Math.round(h.marketAgeMs / 1000)}s old`} />
       </div>
       <div className="cx-grid">
         <Card title="Total equity" sub="Every bunny's equity added up, last snapshot per period.">
@@ -456,6 +460,7 @@ export function DecisionsView({ m }: { m: Metrics }) {
 
 export function SystemView({ m }: { m: Metrics }) {
   const h = m.live.health;
+  const well = healthOf(h, m.recent);
   const r = m.system.reconciliations;
   const gp = m.live.ghostproof;
   const al = m.live.autolab;
@@ -463,7 +468,7 @@ export function SystemView({ m }: { m: Metrics }) {
   return (
     <>
       <div className="ptiles cx-kpis">
-        <Kpi label="Engine" value={h.ok ? "● healthy" : "● stale data"} tone={h.ok ? "good" : "bad"} sub={`market data ${Math.round(h.marketAgeMs / 1000)} s old`} />
+        <Kpi label="Engine" value={well.text} tone={well.tone} sub={well.why ?? `market data ${Math.round(h.marketAgeMs / 1000)} s old`} />
         <Kpi label="Uptime" value={dur(h.uptimeS)} sub={`mode ${h.mode}${h.closed ? " · closed" : ""}${h.flat ? " · flat" : ""}`} />
         <Kpi label="Reconciliations" value={r.total ? `${r.ok}/${r.total}` : "–"} tone={r.total && r.ok < r.total ? "bad" : r.total ? "good" : null} sub={r.total && r.ok < r.total ? `${r.total - r.ok} mismatch(es)` : "books match the exchange"} />
         <Kpi label="Autonomous lab" value={al.running ? `running ${al.running}` : "idle"} sub={`ranking ${al.ranking.lastSuccessAt ? when(al.ranking.lastSuccessAt) : "never"} · scalp ${al.scalp.lastSuccessAt ? when(al.scalp.lastSuccessAt) : "never"}`} />
