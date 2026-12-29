@@ -261,6 +261,8 @@ export class CompatBrain implements LlmClient {
     private base: string,
     private jsonMode: JsonMode = "object",
     private timeoutMs = 120_000,
+    /** Fields that only this vendor knows, over the common ones. */
+    private extra: Record<string, unknown> = {},
   ) {}
 
   async json<T>(ask: JsonAsk<T>): Promise<JsonAnswer<T>> {
@@ -282,6 +284,7 @@ export class CompatBrain implements LlmClient {
           ],
           ...format,
           max_tokens: ask.maxTokens ?? 4000,
+          ...this.extra,
         }),
       });
       if (!res.ok) await httpFail(this.brain, res);

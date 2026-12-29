@@ -3,7 +3,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAuth, writeAuth, type B3Auth } from "../src/b3/auth.js";
 import { loadB3Config } from "../src/b3/config.js";
 import { DailyStore } from "../src/b3/daily/store.js";
@@ -17,6 +17,9 @@ import { ForexAgent } from "../src/b3/forex/agent.js";
 import { GoldAgent } from "../src/b3/gold/agent.js";
 import { Critic } from "../src/b3/news/critic.js";
 import { CLAUDE_KEY, NewsKey } from "../src/b3/news/finnhub.js";
+import { KEY, type Who } from "../src/b3/opinion/brains.js";
+import { Panel } from "../src/b3/opinion/panel.js";
+import { contractOn } from "../src/b3/scalp/download.js";
 import { Newsroom } from "../src/b3/news/room.js";
 import { World } from "../src/b3/world/markets.js";
 import { NightAgent } from "../src/b3/night/agent.js";
@@ -54,6 +57,7 @@ describe("B3 server", () => {
   let port: number;
   let now: number;
   let posted: Array<Record<string, unknown>>;
+  let prompts: Array<[Who, string]>;
   let copies: number;
 
   // node:http sends the path and Host exactly as given; fetch would normalise them.
@@ -94,8 +98,14 @@ describe("B3 server", () => {
     live = new LiveStore(join(dir, "sinais.sqlite"));
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
     const [newsKey, claudeKey] = [new NewsKey(dir), new NewsKey(dir, CLAUDE_KEY)];
+    const aiKeys = { openai: new NewsKey(dir, KEY.openai), kimi: new NewsKey(dir, KEY.kimi), zai: new NewsKey(dir, KEY.zai) };
+    prompts = [];
+    const panel = new Panel({ path: ":memory:", key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: () => 170_000, now: clock, log: () => {}, check: async () => null, ask: async (w, _key, prompt) => {
+      prompts.push([w, prompt]);
+      return { side: "alta", why: "a", against: "b", flip: 169_500, model: "m", usd: 0.01 };
+    } });
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -144,6 +154,27 @@ describe("B3 server", () => {
     for (const p of ["/b3/avisos", "/b3/snapshot"]) expect((await call("GET", p, s)).body, p).not.toContain(key);
     expect(r.body).not.toContain(key);
     expect(JSON.parse((await call("POST", `/b3/avisos/${path}`, s, '{"key":null}')).body)).toMatchObject({ [name]: { on: false } });
+  });
+
+  it("keeps the keys of the other AIs, and asks only those that have one", async () => {
+    const [ask, key] = [JSON.stringify({ ativo: "WIN", minutos: 5, fora: "ifr", ajuste: "" }), `sk-${"k".repeat(40)}`];
+    for (const [m, p] of [["GET", "/b3/parecer"], ["POST", "/b3/parecer"], ["POST", "/b3/avisos/kimi"]] as const) expect((await call(m, p, {}, "{}")).status, p).toBe(401);
+    const s = await session();
+    expect((await call("POST", "/b3/parecer", s, ask)).body).toMatch(/chave/);
+    expect((await call("POST", "/b3/avisos/kimi", s, '{"key":"curta"}')).status).toBe(400);
+    const r = await call("POST", "/b3/avisos/kimi", s, JSON.stringify({ key }));
+    expect(JSON.parse(r.body)).toMatchObject({ ais: { openai: { on: false }, kimi: { on: true, error: null }, zai: { on: false } } });
+    expect(r.body + (await call("GET", "/b3/parecer", s)).body).not.toContain(key);
+    expect((await call("POST", "/b3/parecer", s, '{"ativo":"PETR4","minutos":5,"fora":"","ajuste":""}')).status).toBe(400);
+    // Nothing traded yet: nobody is asked, and nothing is spent.
+    expect(await call("POST", "/b3/parecer", s, ask)).toMatchObject({ status: 409, body: expect.stringMatching(/sem dados novos/) });
+    const minute = now - (now % 60_000);
+    store.upsertBars(contractOn("WIN", "2026-12-28"), Array.from({ length: 60 }, (_, i) => ({ ts: minute - (60 - i) * 60_000, o: 170_000, h: 170_010, l: 169_990, c: 170_000 + (i % 3) * 5, vol: 10, trades: 5 })));
+    expect((await call("POST", "/b3/parecer", s, ask)).status).toBe(202);
+    await vi.waitFor(async () => expect(JSON.parse((await call("GET", "/b3/parecer", s)).body)).toMatchObject({ waiting: [], left: 11, latest: [{ market: "WIN", opinions: [{ brain: "kimi", side: 1, flip: 169_500 }] }] }));
+    expect(prompts.map(([w]) => w)).toEqual(["kimi"]);
+    expect(JSON.parse(prompts[0]![1])).toMatchObject({ preco: 170_000, minutos_por_candle: 5, custo_ida_e_volta_pontos: expect.any(Number) });
+    expect(prompts[0]![1]).not.toContain('"IFR"');
   });
 
   it("turns the phone on, tests it and copies, for the owner only", async () => {

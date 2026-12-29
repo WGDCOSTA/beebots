@@ -2436,3 +2436,55 @@ body:has(.b3),
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The opinions of the AIs. */
+.b3-op-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1em 2em;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.b3-op-head > div:first-child {
+  flex: 1 1 24em;
+}
+.b3-op-go {
+  display: grid;
+  gap: 0.4em;
+  justify-items: start;
+  max-width: 20em;
+}
+.b3-op {
+  margin-bottom: 12px;
+}
+.b3 .b3-op-ask {
+  padding: 10px 28px;
+  border-color: var(--text);
+  font-weight: 700;
+}
+.b3-op-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+  gap: 0.75em;
+  margin: 1em 0;
+  padding: 0;
+  list-style: none;
+}
+.b3-op-cards li {
+  padding: 0.9em;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.b3-op-cards :is(h4, p) {
+  margin: 0 0 0.5em;
+}
+.b3-op-cards p:last-child {
+  margin-bottom: 0;
+}
+.b3-op-cards .b3-op-side::first-letter {
+  color: var(--series, inherit);
+}
+.b3-op-side {
+  font-size: 1.25em;
+  font-weight: 700;
+}

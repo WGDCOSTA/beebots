@@ -1,11 +1,11 @@
-// The safety copy. Four small databases, whole, in a folder per day; the laboratories and the files that B3 takes off
+// The safety copy. The small databases, whole, in a folder per day; the laboratories and the files that B3 takes off
 // its site after a month, once each, brought up to date. No secret goes: neither the password nor the phone's channel.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { b3Date, b3Time } from "./calendar.js";
 
-const DAILY = ["b3", "sinais", "ouro", "fora", "alertas"].map((n) => `${n}.sqlite`);
+const DAILY = ["b3", "sinais", "ouro", "forex", "fora", "alertas", "pareceres"].map((n) => `${n}.sqlite`);
 const LABS = ["scalp", "diario"].map((n) => `${n}.sqlite`);
 const FOLDERS = ["negocios", "agressao", "emendas", "regras"];
 const FILES = ["ajustes.csv", "noticias.json"];

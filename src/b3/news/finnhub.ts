@@ -6,7 +6,7 @@ import { writePrivateJson } from "../../settings.js";
 import { titleOf, type Headline } from "./feeds.js";
 
 export const FINNHUB = "https://finnhub.io/api/v1/news?category=general";
-interface Kind {
+export interface Kind {
   file: string;
   looks: RegExp;
 }

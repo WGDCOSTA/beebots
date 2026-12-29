@@ -12,7 +12,7 @@ export interface Seen {
 }
 export interface Around {
   cause: { index: number; expected: number; from: "fora" | "misto" | "daqui" | "calmo" } | null;
-  alert: { name: string; markets: string[]; at: number } | null;
+  alert: { name: string; markets: readonly string[]; at: number } | null;
   /** On the agenda, right now. */
   event: string | null;
   /** Contracts that hit in the last five minutes. */

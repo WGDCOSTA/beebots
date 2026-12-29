@@ -14,7 +14,7 @@ import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
 import { DailyStore } from "./daily/store.js";
 import { DiaryStore } from "./scalp/diary-store.js";
-import { diaryReport } from "./scalp/diary.js";
+import { diaryReport, KIND } from "./scalp/diary.js";
 import { LearnStore } from "./scalp/learn-store.js";
 import { learnReport } from "./scalp/learn.js";
 import type { LiveStore } from "./scalp/live-store.js";
@@ -29,8 +29,12 @@ import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
 import { ASSETS, type Asset } from "./scalp/download.js";
-import { idsIn, settingsIn, type Board } from "./indicators/board.js";
+import { idsIn, settingsIn, type Board, type BoardView } from "./indicators/board.js";
 import { MINUTES } from "./indicators/past.js";
+import { why } from "./indicators/why.js";
+import { WHO, type Who } from "./opinion/brains.js";
+import type { Panel } from "./opinion/panel.js";
+import { brasilia, pictureOf, type Seen } from "./opinion/picture.js";
 import type { Brokers } from "./stats/brokers.js";
 import { outlook } from "./stats/outlook.js";
 import type { Pressure } from "./stats/pressure.js";
@@ -48,6 +52,8 @@ const MAX_BODY = 2 * 1024 * 1024;
 const SESSION_MS = 12 * 3_600_000;
 const COOKIE = "b3_session";
 const MAX_STREAMS = 10;
+/** Claude's key came first, with the note of impact. */
+const AIS = WHO.filter((w): w is Exclude<Who, "claude"> => w !== "claude");
 const MAX_BUFFERED = 256 * 1024;
 
 const TYPES: Record<string, string> = {
@@ -66,7 +72,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -161,6 +167,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/copia":
       case "POST /b3/avisos/noticias":
       case "POST /b3/avisos/nota":
+      case "POST /b3/avisos/openai":
+      case "POST /b3/avisos/kimi":
+      case "POST /b3/avisos/zai":
+      case "GET /b3/parecer":
+      case "POST /b3/parecer":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -172,6 +183,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/events") return stream(id, res);
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
+    if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -195,8 +207,9 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (typeof on !== "boolean") return send(res, 400, { error: "invalid body" });
       d.phone.turn(on);
     }
-    if (path.endsWith("/noticias") || path.endsWith("/nota")) {
-      const [kept, tryIt] = path.endsWith("/nota") ? [d.claudeKey, () => d.critic.recheck()] : [d.newsKey, () => d.newsroom.recheck()];
+    const ai = AIS.find((w) => path.endsWith(`/${w}`));
+    if (ai || path.endsWith("/noticias") || path.endsWith("/nota")) {
+      const [kept, tryIt] = ai ? [d.aiKeys[ai], () => d.panel.recheck(ai)] : path.endsWith("/nota") ? [d.claudeKey, () => Promise.all([d.critic.recheck(), d.panel.recheck("claude")])] : [d.newsKey, () => d.newsroom.recheck()];
       const key = ((await readJson(req, 1024).catch(() => null)) as { key?: unknown } | null)?.key;
       if (key === null) kept.clear();
       else if (typeof key !== "string" || !kept.set(key)) return send(res, 400, { error: "invalid key" });
@@ -204,7 +217,46 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     }
     if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
     if (path.endsWith("/copia")) await d.copier.copy();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error } });
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
+  }
+
+  /** The owner asked for the opinions. They come later, one by one, in the view of the panel. */
+  async function analyse(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = (await readJson(req, 4096).catch(() => null)) as { ativo?: unknown; minutos?: unknown; fora?: unknown; ajuste?: unknown } | null;
+    const market = ([...ASSETS, "XAU"] as const).find((m) => m === body?.ativo);
+    const minutes = MINUTES.find((m) => m === body?.minutos);
+    if (!market || !minutes || typeof body?.fora !== "string" || typeof body.ajuste !== "string") return send(res, 400, { error: "invalid body" });
+    const no = d.panel.refusal(market);
+    if (no) return send(res, 409, { error: no });
+    const view = await d.board.view(market, minutes, { settings: settingsIn(body.ajuste), lines: [] }).catch(() => null);
+    if (!view || view.price === null || view.stale) return send(res, 409, { error: "Mercado fechado ou sem dados novos. Nenhuma IA foi consultada." });
+    const seen = around(view);
+    const refused = d.panel.start({ market, minutes, price: seen.quote ?? view.price, cost: view.cost, picture: pictureOf(view, idsIn(body.fora), seen) });
+    send(res, refused ? 409 : 202, refused ? { error: refused } : d.panel.view());
+  }
+
+  function around(view: BoardView): Seen {
+    const at = now();
+    const [room, news, night] = [d.newsroom.view(), d.agenda.view(at), d.night.view()];
+    const asset = ASSETS.find((a) => a === view.market);
+    const { symbol = null, gray = null } = d.signals.view().assets.find((a) => a.asset === asset) ?? {};
+    const five = asset ? d.pressure.view(asset, symbol, gray).five : null;
+    const turn = asset ? turnAhead(asset === "WIN" ? "win" : "wdo", at) : null;
+    const event = asset ? (news.now?.name ?? null) : null;
+    return {
+      now: at,
+      closesAt: turn?.open ? turn.at : null,
+      quote: d.panel.priceOf(view.market),
+      five,
+      scenes: asset ? (d.pressure.forming(asset, symbol, gray).now ?? []).filter((s) => s.state !== "longe").map((s) => `${KIND[s.kind][0]}: ${s.state}, aposta de ${s.side > 0 ? "alta" : "queda"}`) : [],
+      readings: asset ? d.tape.view(asset, symbol, gray).readings.map((r) => r.text) : [],
+      reasons: why({ market: view.market, minutes: view.minutes, candles: view.candles, items: view.items }, { cause: night.cause, alert: room.alert, event, five }, brasilia).reasons.map((r) => r.text),
+      alert: room.alert && `${room.alert.name}: ${room.alert.why}`,
+      headlines: [...room.headlines, ...room.latest],
+      event,
+      next: news.next,
+      abroad: night.markets,
+    };
   }
 
   /** Null when no item was asked for. A malformed name is one that no lab has. */
@@ -352,6 +404,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     d.forex.tick();
     d.newsroom.tick();
     d.critic.tick();
+    d.panel.tick();
     act();
     keep();
     broadcast();

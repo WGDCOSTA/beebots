@@ -21,6 +21,8 @@ import { CLAUDE_KEY, NewsKey } from "./news/finnhub.js";
 import { Newsroom } from "./news/room.js";
 import type { Market } from "./news/topics.js";
 import { NightAgent } from "./night/agent.js";
+import { askBrain, KEY, tryBrain } from "./opinion/brains.js";
+import { Panel } from "./opinion/panel.js";
 import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LearnStore } from "./scalp/learn-store.js";
@@ -105,6 +107,8 @@ function main(): void {
   const newsKey = new NewsKey(cfg.dir);
   const claudeKey = new NewsKey(cfg.dir, CLAUDE_KEY);
   const critic = new Critic({ path: join(cfg.dir, "alertas.sqlite"), key: claudeKey.get, price: priceOf, ask: askClaude, check: tryClaude, log: (s) => log.warn(redactString(s)) });
+  const aiKeys = { openai: new NewsKey(cfg.dir, KEY.openai), kimi: new NewsKey(cfg.dir, KEY.kimi), zai: new NewsKey(cfg.dir, KEY.zai) };
+  const panel = new Panel({ path: join(cfg.dir, "pareceres.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), price: priceOf, ask: askBrain, check: tryBrain, log: (s) => log.warn(redactString(s)) });
   const newsroom: Newsroom = new Newsroom({
     path: join(cfg.dir, "alertas.sqlite"), fetch, key: newsKey.get, price: priceOf, tell: (n) => void phone.send(n), grave: (h) => void critic.consider(h), log: (s) => log.warn(redactString(s)),
     move: (m) => {
@@ -129,7 +133,7 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at) ?? newsroom.pause(at, "WDO"), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, night, newsroom, newsKey, critic, claudeKey, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -162,6 +166,7 @@ function main(): void {
       night.stop();
       newsroom.stop();
       critic.stop();
+      panel.stop();
       process.exit(0);
     });
     server.closeAllConnections();

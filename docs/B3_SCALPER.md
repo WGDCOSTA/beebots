@@ -225,6 +225,27 @@ Nenhum sai da faixa do acaso. A absorção no mini índice é a mais promissora,
 
 **Limites:** o ouro não tem os indicadores de volume, porque o histórico não o traz. O preço do ouro ao vivo é o da OKX, que difere alguns dólares do da corretora. O mini índice de 2010 a 2014 é o contrato cheio, com menos negócios. Em 1 minuto a amostra dos minis é pequena. Só a Gangorra, em treino, segue uma leitura desta página.
 
+### O parecer das IAs
+
+O botão **Analisar**, na página de indicadores, manda os mesmos dados do ativo a até quatro IAs ao mesmo tempo: Claude, ChatGPT, Kimi e GLM. Nenhuma vê a resposta das outras. Cada uma diz alta, queda ou "sem vantagem" para os próximos 30 minutos, o porquê, o que pesa contra e o preço que a faria mudar de ideia. A tela mostra também se mais da metade aponta para o mesmo lado.
+
+**Para ligar:** cole em **Dados** a chave de API de cada empresa. Funciona com uma só, e a do Claude é a mesma da nota de impacto. A assinatura do aplicativo (ChatGPT Plus, Claude Pro) não serve: a API tem crédito próprio. Coloque um limite de gasto baixo em cada conta.
+
+**O que vai para elas:** os últimos 40 candles, os indicadores escolhidos com o acerto medido de cada um, o placar das famílias, os agressores, o book e a fita, as manchetes, a agenda e os mercados de fora. Nada da sua conta. As chaves ficam em arquivos só deste computador e não entram na cópia de segurança.
+
+**Custo:** no máximo 12 análises por dia, só quando você clica. A tela mostra o custo aproximado de cada uma, pelos preços de dezembro de 2026 em `src/b3/opinion/brains.ts`. O do Kimi veio de sites de terceiros, porque a tabela oficial não abriu. Vale o que cada empresa cobrar.
+
+**Como é conferido:** a regra foi fixada antes do primeiro parecer.
+
+- O preço conta a partir da hora em que a resposta chega, e é conferido 30 minutos depois, descontado o custo de entrar e sair.
+- Pareceres com menos de 30 minutos entre um e outro contam uma vez só, mesmo de ativos diferentes.
+- O veredito sai com 50 pareceres com lado de cada IA. São precisos 34 acertos; menos que isso, a sorte explica.
+- Trocar o modelo, os dados ou a pergunta recomeça a conta (`VERSION`, em `src/b3/opinion/panel.ts`).
+
+O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Com o mercado fechado ou sem dados novos, nenhuma IA é consultada.
+
+**Limite:** as chamadas foram testadas com respostas imitadas, no formato da documentação de cada empresa. Falta a primeira resposta de verdade, com as suas chaves.
+
 ### A página de evolução
 
 `#/b3/evolucao` mostra as 28 abelhas em um círculo, na ordem em que nasceram, ligadas aos 15 tipos de informação que as regras olham.
@@ -279,7 +300,7 @@ anota o que o preço fez nos 15 minutos seguintes, em `alertas.sqlite`, para med
 
 ### A nota de impacto da IA, em observação
 
-Desligada até você colar uma chave da Anthropic em **Dados**, **Nota de impacto da IA**. A cada notícia grave, o Claude dá uma nota de −1 a +1 para mini índice, mini
+Desligada até você colar uma chave da Anthropic em **Dados**, **Claude: nota de impacto e parecer**. A cada notícia grave, o Claude dá uma nota de −1 a +1 para mini índice, mini
 dólar e ouro. Nenhuma abelha lê essa nota. As regras foram escritas antes da primeira:
 
 - só a primeira manchete de cada acontecimento, publicada há menos de 20 minutos, e só nos mercados com preço naquela hora;
