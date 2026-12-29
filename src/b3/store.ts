@@ -176,6 +176,12 @@ export class B3Store {
       .map((r) => ({ ...r }) as unknown as Hit);
   }
 
+  /** Each session with hits of an asset, the oldest first. A session never crosses midnight in UTC. */
+  hitDays(root: string): Array<{ symbol: string; first: number; last: number }> {
+    return this.q("SELECT symbol, MIN(ts) AS first, MAX(ts) AS last FROM hits WHERE symbol LIKE ? GROUP BY symbol, ts / 86400000 ORDER BY first")
+      .all(`${root}%`) as Array<{ symbol: string; first: number; last: number }>;
+  }
+
   /** Changes whenever the hits of a stretch do. */
   hitsMark(symbol: string, from: number, to: number): { n: number; last: number | null; total: number | null } {
     return this.q("SELECT COUNT(*) AS n, MAX(ts) AS last, SUM(buy + 2 * sell + 3 * other) AS total FROM hits WHERE symbol = ? AND ts >= ? AND ts < ?").get(symbol, from, to) as { n: number; last: number | null; total: number | null };

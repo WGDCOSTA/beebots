@@ -35,6 +35,7 @@ import type { Brokers } from "./stats/brokers.js";
 import { outlook } from "./stats/outlook.js";
 import type { Pressure } from "./stats/pressure.js";
 import type { Readings } from "./stats/readings.js";
+import type { SceneBook } from "./stats/scenes.js";
 import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
@@ -65,7 +66,8 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+  scenes: SceneBook; phone: Phone; copier: Copier; board: Board; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -173,8 +175,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
-      if (!asset || more.length || (part !== undefined && part !== "fluxo")) return send(res, 404, { error: "not found" });
-      if (part) return send(res, 200, { asset, flow: d.pressure.flow(asset, d.signals.view().assets.find((a) => a.asset === asset)?.symbol ?? null) });
+      if (!asset || more.length || (part !== undefined && part !== "fluxo" && part !== "cenarios")) return send(res, 404, { error: "not found" });
+      if (part) {
+        const { symbol = null, gray = null } = d.signals.view().assets.find((a) => a.asset === asset) ?? {};
+        return send(res, 200, part === "fluxo" ? { asset, flow: d.pressure.flow(asset, symbol) } : { asset, ...d.pressure.forming(asset, symbol, gray) });
+      }
       return statistics(asset, res);
     }
     if (lab?.[1] === "indicadores") return indicators((lab[2] ?? "").split("/"), new URLSearchParams((req.url ?? "").split("?")[1]), res);
@@ -252,10 +257,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   }
 
   async function statistics(asset: Asset, res: ServerResponse): Promise<void> {
-    const brokers = await d.brokers.of(asset);
+    const [brokers, scenes] = [await d.brokers.of(asset), await d.scenes.odds(asset)];
     const diary = new DiaryStore(join(d.cfg.dir, "sinais.sqlite"), { readOnly: true });
     try {
-      send(res, 200, statsReport(asset, diary.days(), brokers, d.readings.odds(asset)));
+      send(res, 200, statsReport(asset, diary.days(), brokers, d.readings.odds(asset), scenes));
     } finally {
       diary.close();
     }

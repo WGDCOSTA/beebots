@@ -30,6 +30,7 @@ import { Board } from "../src/b3/indicators/board.js";
 import { Brokers } from "../src/b3/stats/brokers.js";
 import { Pressure } from "../src/b3/stats/pressure.js";
 import { Readings } from "../src/b3/stats/readings.js";
+import { SceneBook } from "../src/b3/stats/scenes.js";
 import { Tape } from "../src/b3/stats/tape.js";
 import { startB3Server } from "../src/b3/server.js";
 import { B3Store } from "../src/b3/store.js";
@@ -94,7 +95,7 @@ describe("B3 server", () => {
     const signals = new LiveSignals({ dir, store, market, live, now: clock, log: () => {} });
     const [newsKey, claudeKey] = [new NewsKey(dir), new NewsKey(dir, CLAUDE_KEY)];
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -359,6 +360,9 @@ describe("B3 server", () => {
     expect((await call("GET", "/b3/stats", cookie)).status).toBe(404);
     expect((await call("GET", "/b3/stats/WIN/fluxo")).status).toBe(401);
     expect(await call("GET", "/b3/stats/WIN/fluxo", cookie)).toMatchObject({ status: 200, body: '{"asset":"WIN","flow":null}' });
+    expect((await call("GET", "/b3/stats/WIN/cenarios")).status).toBe(401);
+    expect(JSON.parse((await call("GET", "/b3/stats/WIN/cenarios", cookie)).body)).toMatchObject({ asset: "WIN", until: null, now: null, episodes: [] });
+    expect(r.scenes).toMatchObject({ source: "dezembro", sessions: 19, own: 0 });
     expect((await call("GET", "/b3/stats/WIN/outro", cookie)).status).toBe(404);
   });
   it("keeps what the live book says, and counts it on the page of statistics", async () => {

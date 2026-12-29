@@ -2357,3 +2357,82 @@ body:has(.b3),
     margin-left: 0;
   }
 }
+
+.b3-ag-open,
+.b3-ag-scenes {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.b3-ag-open {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+}
+.b3-ag-scenes {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+}
+.b3-ag-scenes > .b3-ag-montando {
+  border-color: var(--axis);
+  background: var(--card-2);
+}
+.b3-ag-scenes > .b3-ag-completo {
+  border-color: var(--text);
+  background: var(--card-2);
+}
+.b3-ag-scenes > li > p {
+  margin: 0 0 8px;
+}
+.b3-ag-parts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.9375em;
+  list-style: none;
+}
+.b3-ag-parts li {
+  display: grid;
+  grid-template-columns: 1.1em minmax(0, 1fr);
+  gap: 6px;
+}
+.b3-ag-parts .b3-track {
+  height: 6px;
+  margin-top: 4px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--grid) 60%, transparent);
+}
+.b3-ag-signal {
+  border-left-width: 4px;
+}
+.b3-ag-buy {
+  border-left-color: #338ced;
+}
+.b3-ag-sell {
+  border-left-color: #e34948;
+}
+.b3-ag-signal > p {
+  margin: 6px 0;
+}
+.b3-ag-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 500px;
+  align-items: start;
+  gap: 12px;
+}
+.b3-ag-today {
+  margin-top: 12px !important;
+}
+.b3-ag-up {
+  fill: #338ced;
+  stroke: var(--card);
+}
+.b3-ag-down {
+  fill: #e34948;
+  stroke: var(--card);
+}
+@media (max-width: 1100px) {
+  .b3-ag-day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

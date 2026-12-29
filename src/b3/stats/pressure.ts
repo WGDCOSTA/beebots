@@ -5,10 +5,18 @@ import { fromTicks } from "../scalp/candles.js";
 import { KIND } from "../scalp/diary.js";
 import type { Asset } from "../scalp/download.js";
 import { STEP_MS } from "../scalp/flow.js";
-import { reactions, type Reaction } from "../scalp/reactions.js";
+import { reactions, scenes, type Episode, type Reaction, type Scene } from "../scalp/reactions.js";
 import { assetOf, type Hit } from "../types.js";
 import type { B3Store } from "../store.js";
 
+/** The patterns now, and those seen today with their made-up trades. */
+export interface Forming {
+  gray: string | null;
+  until: number | null;
+  now: Scene[] | null;
+  /** The newest first. */
+  episodes: Episode[];
+}
 export type Move = Reaction & { name: string; bet: "a favor" | "contra" };
 export interface PressureView {
   asset: Asset;
@@ -55,6 +63,7 @@ const total = <T>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x),
 
 export class Pressure {
   private seen = new Map<Asset, { key: string; body: Omit<PressureView, "asset" | "gray"> }>();
+  private formed = new Map<string, ReturnType<typeof scenes>>();
 
   constructor(
     private store: B3Store,
@@ -70,6 +79,20 @@ export class Pressure {
     if (notTold(body.day)) return { ...empty, gray: NOT_TOLD };
     const why = gray ?? (now - body.until! > STALE_MS ? "Agressão parada" : null);
     return { asset, gray: why, ...body, five: why ? null : body.five };
+  }
+
+  forming(asset: Asset, symbol: string | null, gray: string | null): Forming {
+    const v = this.view(asset, symbol, gray);
+    if (!v.until) return { gray: v.gray, until: null, now: null, episodes: [] };
+    const key = `${symbol} ${v.until} ${v.day.buy} ${v.day.sell}`;
+    let got = this.formed.get(key);
+    if (!got) {
+      const { openMs, closeMs } = sessionOn(asset === "WIN" ? "win" : "wdo", b3Date(this.now())) as { openMs: number; closeMs: number };
+      got = scenesOf(asset, symbol!, this.store.hits(symbol!, openMs, closeMs));
+      for (const k of this.formed.keys()) if (k.startsWith(asset)) this.formed.delete(k);
+      this.formed.set(key, got);
+    }
+    return { gray: v.gray, until: v.until, now: v.gray ? null : got.now, episodes: [...got.episodes].reverse() };
   }
 
   /** Null without data, or when the source does not tell who hit. */
@@ -130,20 +153,11 @@ export class Pressure {
       five: { buy: total(recent, (h) => h.buy), sell: total(recent, (h) => h.sell), points: hits.at(-1)!.price - before.price },
       day: { buy: total(hits, (h) => h.buy), sell: total(hits, (h) => h.sell) },
       blocks: [...blocks].map(([at, net]) => ({ at, net })),
-      moves: this.moves(asset, symbol, date, hits, until),
+      moves: movesOf(asset, symbol, hits),
       coverage: this.coverage(symbol, hits, until),
     };
     this.seen.set(asset, { key, body });
     return body;
-  }
-
-  private moves(asset: Asset, symbol: string, date: string, hits: Hit[], until: number): Move[] {
-    const ticks = { symbol, date, ts: Float64Array.from(hits, (h) => h.ts + STEP_MS / 2), price: Float64Array.from(hits, (h) => h.price), vol: Float64Array.from(hits, (h) => h.buy + h.sell + h.other) };
-    // Closed at the last data: what has not happened yet stays unknown.
-    const day = { ...fromTicks(ticks, asset, 5), closeMs: until };
-    const steps = hits.map((h) => ({ at: h.ts, broker: NOBODY, buyHit: h.buy, sellHit: h.sell, buyRest: 0, sellRest: 0, orders: 0, bigBuy: 0, bigSell: 0 }));
-    const all = reactions(day, { symbol, date, sure: 1, steps, sweeps: [] });
-    return all.slice(-SHOWN).reverse().map((r) => ({ ...r, name: KIND[r.kind][0], bet: KIND[r.kind][1] }));
   }
 
   private coverage(symbol: string, hits: Hit[], until: number): number | null {
@@ -154,3 +168,16 @@ export class Pressure {
     return total(hits.filter((h) => h.ts < last.ts + MINUTE), (h) => h.buy + h.sell) / traded;
   }
 }
+
+/** A day of the reader as the lab sees one, closed at the last data: what has not happened yet stays unknown. */
+function asDay(asset: Asset, symbol: string, hits: Hit[]): Parameters<typeof reactions> {
+  const [date, until] = [b3Date(hits[0]!.ts), hits.at(-1)!.ts + STEP_MS];
+  const ticks = { symbol, date, ts: Float64Array.from(hits, (h) => h.ts + STEP_MS / 2), price: Float64Array.from(hits, (h) => h.price), vol: Float64Array.from(hits, (h) => h.buy + h.sell + h.other) };
+  const steps = hits.map((h) => ({ at: h.ts, broker: NOBODY, buyHit: h.buy, sellHit: h.sell, buyRest: 0, sellRest: 0, orders: 0, bigBuy: 0, bigSell: 0 }));
+  return [{ ...fromTicks(ticks, asset, 5), closeMs: until }, { symbol, date, sure: 1, steps, sweeps: [] }];
+}
+
+export const scenesOf = (asset: Asset, symbol: string, hits: Hit[]) => scenes(...asDay(asset, symbol, hits), assetOf(asset).tickSize);
+
+const movesOf = (asset: Asset, symbol: string, hits: Hit[]): Move[] =>
+  reactions(...asDay(asset, symbol, hits)).slice(-SHOWN).reverse().map((r) => ({ ...r, name: KIND[r.kind][0], bet: KIND[r.kind][1] }));

@@ -1,5 +1,7 @@
 // The old days in charts: each with its numbers in a table under it. Nothing here is a signal.
 import { useState } from "react";
+import type { BrokersView } from "../../src/b3/stats/brokers.js";
+import type { SceneOdds } from "../../src/b3/stats/scenes.js";
 import { net } from "./B3Bars";
 import type { AbroadSide, After, OutlookView, Share } from "./B3Feed";
 import { chance, Choice, date, digits, hour, Num, number, pct, signed, Table, type Asset } from "./B3Shell";
@@ -35,8 +37,9 @@ export interface Report {
   hours: Array<{ hour: number; low: number; middle: number; high: number }>;
   gaps: Array<{ upTo: number | null; share: Share }>;
   odds: { source: "diario" | "dezembro"; sessions: number; cost: number; rows: Array<{ kind: string; name: string; bet: "a favor" | "contra"; n: number; after: Record<After, Odd | null> }> };
+  scenes: SceneOdds;
   readings: { sessions: number; enough: number; since: string | null; cost: number; rows: Array<Omit<OddRow, "expects">> };
-  brokers: { sessions: number; last: string; rows: Array<{ code: number; name: string; share: number; perOrder: number; big: number; net: number }> } | null;
+  brokers: BrokersView | null;
 }
 
 const AFTER = [1, 5, 15, 30] as const;

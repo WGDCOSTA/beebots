@@ -1,5 +1,6 @@
 // The pages of #/b3, and #/b3/dados: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
+import { B3Aggressors } from "./B3Aggressors";
 import { useEffect, useState } from "react";
 import { B3Care } from "./B3Care";
 import { B3Daily } from "./B3Daily";
@@ -69,7 +70,7 @@ function Row({ a, now }: { a: AssetView; now: number }) {
 
 const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
 
-/** #/b3 shows the team; #/b3/noticias, #/b3/exterior, #/b3/ouro and #/b3/forex, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/estatisticas, what happened in similar days; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
+/** #/b3 shows the team; #/b3/noticias, #/b3/exterior, #/b3/ouro and #/b3/forex, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/estatisticas, what happened in similar days; #/b3/agressores, who hits the market in the two minis and the patterns under way; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
 export function B3Page() {
   const [tab, setTab] = useState(readTab);
   useEffect(() => {
@@ -85,6 +86,7 @@ export function B3Page() {
   if (name === "mercados") return <B3Markets />;
   if (name === "evolucao") return <B3Evolution />;
   if (name === "estatisticas") return <B3Stats />;
+  if (name === "agressores") return <B3Aggressors />;
   if (name === "noticias" || name === "exterior" || name === "ouro" || name === "forex") return <B3More name={name} />;
   return name === "dados" ? <LiveData /> : <B3Home />;
 }

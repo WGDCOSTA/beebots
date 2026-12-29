@@ -13,6 +13,8 @@ import { Tape, type TapeView } from "../src/b3/stats/tape.js";
 import { ABROAD, DAY } from "../src/b3/stats/tables.js";
 import { B3Store } from "../src/b3/store.js";
 import type { Hit } from "../src/b3/types.js";
+import type { Episode } from "../src/b3/scalp/reactions.js";
+import { countScenes, sceneOdds, SceneBook } from "../src/b3/stats/scenes.js";
 
 const DATE = "2027-01-12";
 const at = (time: string) => b3Time(DATE, time);
@@ -105,6 +107,29 @@ describe("who hits, live", () => {
     now = at("12:09") + 3000;
     expect(view().moves.find((m) => m.at === first.at && m.kind === "impulso")!.after[5]).toBeGreaterThan(0);
   });
+  it("follows a pattern as it forms, with a made-up trade once it is complete", () => {
+    const form = () => new Pressure(store, () => now).forming("WIN", "WING27", null);
+    now = at("12:05");
+    expect(form()).toMatchObject({ until: null, now: null, episodes: [] });
+    feed("12:05");
+    const v = form();
+    expect(v).toMatchObject({ gray: null, until: at("12:05") });
+    expect(v.now!.find((s) => s.kind === "impulso")).toMatchObject({ side: 1, state: "completo" });
+    expect(v.episodes.find((e) => e.kind === "impulso" && e.at > at("12:00"))).toMatchObject({ side: 1, doneAt: expect.any(Number) });
+    // What was forming says nothing once the data stop.
+    now = at("12:07");
+    expect(form()).toMatchObject({ gray: "Agressão parada", now: null });
+  });
+  it("counts its own past sessions, but not one that it saw in part, nor today", async () => {
+    now = at("18:00") + 86_400_000;
+    const odds = () => new SceneBook(store, () => now).odds("WIN");
+    feed("12:05");
+    expect(await odds()).toMatchObject({ source: "dezembro", own: 0, need: 19 });
+    feed("18:00");
+    expect(await odds()).toMatchObject({ source: "dezembro", own: 1 });
+    now = at("18:20");
+    expect(await odds()).toMatchObject({ own: 0 });
+  });
   it("only shows the kinds that totals can tell", () => {
     feed("17:00");
     now = at("17:00") + 3000;
@@ -155,6 +180,24 @@ describe("who hits, live", () => {
   });
 });
 
+describe("how the patterns ended", () => {
+  const e = (kind: Episode["kind"], at: number, doneAt: number | null, points: number | null = null): Episode => ({ kind, side: 1, at, doneAt, trade: doneAt === null ? null : { price: 1, size: 300, end: points === null ? null : "alvo", endAt: null, points } });
+  it("counts first signs, the wait until complete, and the trades that ended", () => {
+    const c = countScenes([e("impulso", 0, 20_000, 300), e("impulso", 0, 40_000, -300), e("impulso", 0, null), e("impulso", 5, 5, 200), e("impulso", 0, 60_000)]);
+    expect(c.impulso).toEqual([4, 3, 40, 3, 2, 200]);
+    expect(c.absorcao).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+  it("uses the owner's sessions once there are as many as in December, and takes the cost off", () => {
+    expect(sceneOdds("WIN", []).rows[0]).toMatchObject({ kind: "impulso", name: "Impulso", trades: 213, won: 108, beyondLuck: false });
+    const own = sceneOdds("WIN", Array.from({ length: 19 }, () => [e("impulso", 0, 20_000, 300)]));
+    expect(own).toMatchObject({ source: "seus", sessions: 19 });
+    expect(own.rows[0]).toMatchObject({ trades: 19, won: 19, beyondLuck: true, net: 300 - own.cost });
+  });
+  it("none of December's leaves the range of luck", () => {
+    for (const a of ["WIN", "WDO"] as const) expect(sceneOdds(a, []).rows.some((r) => r.beyondLuck)).toBe(false);
+  });
+});
+
 describe("the brokers behind the orders", () => {
   let dir: string;
   const step = (broker: number, x: Partial<Step>): Step => ({ at: open, broker, buyHit: 0, sellHit: 0, buyRest: 0, sellRest: 0, orders: 0, bigBuy: 0, bigSell: 0, ...x });
@@ -171,10 +214,20 @@ describe("the brokers behind the orders", () => {
     save("2027-01-11", [step(85, { buyHit: 500, orders: 1 })], "WDOG27");
     const r = (await new Brokers(dir).of("WIN"))!;
     expect(r).toMatchObject({ sessions: 2, last: "2027-01-11" });
-    expect(r.rows).toEqual([
+    expect(r.rows).toMatchObject([
       { code: 3, name: "XP", share: 100 / 140, perOrder: 5, big: 0, net: -20 },
       { code: 8, name: "UBS", share: 40 / 140, perOrder: 20, big: 1, net: 0 },
     ]);
+  });
+  it("have hours, and insist on a side or go back on it", async () => {
+    const later = (min: number, x: Partial<Step>) => step(3, { at: open + min * 60_000, orders: 1, ...x });
+    save(DATE, [later(0, { buyHit: 30 }), later(5, { buyHit: 30 }), later(10, { sellHit: 20 }), later(65, { buyHit: 20, bigBuy: 20 })]);
+    const r = (await new Brokers(dir).of("WIN"))!;
+    // After 9:10 it stopped until 10:05: that is no pair.
+    expect(r.rows[0]).toMatchObject({ again: { n: 2, k: 1 }, lean: 0.6 });
+    expect(r.rows[0]!.hours.slice(0, 3)).toEqual([0.8, 0.2, 0]);
+    expect(r).toMatchObject({ from: 9 });
+    expect(r.hours.slice(0, 3)).toEqual([{ contracts: 80, big: 0 }, { contracts: 20, big: 1 }, { contracts: 0, big: 0 }]);
   });
   it("are unknown before the first night, and a broken file is left out", async () => {
     expect(await new Brokers(join(dir, "nada")).of("WIN")).toBeNull();

@@ -64,7 +64,7 @@ function Now() {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "evolucao" | "estatisticas" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "evolucao" | "estatisticas" | "agressores" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -85,6 +85,9 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "
         </a>
         <a href="#/b3/estatisticas" aria-current={tab === "estatisticas" ? "page" : undefined}>
           Estatísticas
+        </a>
+        <a href="#/b3/agressores" aria-current={tab === "agressores" ? "page" : undefined}>
+          Agressores
         </a>
         <a href="#/b3/indicadores" aria-current={tab === "indicadores" ? "page" : undefined}>
           Indicadores

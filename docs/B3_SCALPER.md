@@ -150,6 +150,27 @@ As leituras descrevem o momento, e nenhuma abelha as usa. **Cada uma é gravada 
 
 **De onde vêm as contas antigas:** mini índice de dez/2010 a 2014 e de 2021 a 2023; mini dólar de 2017 a jan/2021. A página mostra quanto cada número muda entre as duas épocas. São dias passados: o mercado de hoje pode ser diferente.
 
+### A página dos agressores
+
+`#/b3/agressores` acompanha, no mini índice e no mini dólar, quem agride o mercado. Precisa do MetaTrader 5 ou da ProfitDLL. Sem eles, mostra só as estatísticas.
+
+- **Cenários agora:** cinco cenários conhecidos (impulso, absorção, absorção no topo ou fundo, exaustão e divergência), com cada condição, quanto falta e desde quando. "Montando" é quando todas as condições foram atingidas ou estão perto. Os totais ao vivo não dizem a corretora, então as outras três reações do diário ficam de fora.
+- **Sinal em observação:** quando um cenário fica completo, a página abre uma operação fictícia 10 segundos depois. Stop e alvo ficam à mesma distância, 2 vezes o que o preço costuma andar em 5 minutos, e ela sai sozinha em 30 minutos. Mostra pontos, reais e contratos para arriscar até R$ 500, com no máximo 5 contratos. Nenhuma abelha usa esses sinais e nenhuma ordem é enviada. Com o som ligado, a página toca quando surge um.
+- **O dia deles:** saldo minuto a minuto com os cenários marcados, contratos por preço, fita, corretoras ao vivo (só ProfitDLL) e o resultado de cada cenário de hoje.
+- **Como eles se comportam:** no que cada cenário deu, o hábito de cada corretora e as horas de mais agressão. "Insiste no lado" e "troca de lado" só aparecem quando a diferença passa do acaso.
+
+**O que os pregões de 27/11 a 23/12/2026 mostraram** (19 do mini índice, 16 do mini dólar):
+
+| Cenário | WIN: completou | WIN: ganhas | WIN: média com custo | WDO: completou | WDO: ganhas | WDO: média com custo |
+|---|---|---|---|---|---|---|
+| Impulso | 34% | 51% de 213 | −16 pontos | 43% | 50% de 125 | −1,5 |
+| Absorção | 6% | 61% de 31 | +125 | 20% | 47% de 104 | −1,8 |
+| Absorção no topo ou fundo | 18% | 52% de 82 | −12 | 24% | 52% de 97 | −1,6 |
+| Exaustão | 33% | 52% de 203 | −12 | 39% | 51% de 115 | −1,5 |
+| Divergência | 16% | 35% de 34 | −83 | 39% | 48% de 109 | −1,8 |
+
+Nenhum sai da faixa do acaso. A absorção no mini índice é a mais promissora, mas 31 casos são poucos. Os pregões gravados pelo leitor entram no lugar destes quando chegarem ao mesmo número. Só contam os vistos quase inteiros.
+
 ### A página de indicadores
 
 `#/b3/indicadores` lê **42 indicadores** do mini índice, do mini dólar e do ouro (33 no ouro), em candles de 1, 5, 15, 30 e 60 minutos. No lugar de uma "confiança", cada um mostra **quantas vezes a mesma leitura deu certo em dias antigos**.

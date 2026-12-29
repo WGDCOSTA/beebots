@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromTicks, type Day } from "../src/b3/scalp/candles.js";
 import type { Flow, Step, Sweep } from "../src/b3/scalp/flow.js";
-import { KINDS, reactions, type Reaction } from "../src/b3/scalp/reactions.js";
+import { KINDS, LIVE, reactions, sceneAt, scenes, type LiveKind, type Reaction } from "../src/b3/scalp/reactions.js";
 
 const DATE = "2026-12-22";
 const OPEN = b3Time(DATE, "09:00");
@@ -131,5 +131,96 @@ describe("reactions to who hits", () => {
     const before = (r: Reaction[]) => plain(r.filter((x) => x.at <= OPEN + until * 10_000));
     expect(before(play(p, until))).toEqual(before(whole));
     expect(new Set(whole.map((r) => r.kind)).size).toBe(KINDS.length - 1); // one broker cannot be both waves
+  });
+});
+
+describe("the patterns as they form", () => {
+  const strongDays = () => {
+    const p = push(quiet(), AT, 30, 100, 10);
+    for (let k = AT + 30; k < AT + 90; k++) p.net[k] = -40;
+    const flat = push(quiet(), AT, 30, -100, 0);
+    const top = push(quiet(), AT, 20, 100, 20);
+    for (let k = AT + 20; k < AT + 40; k++) top.net[k] = 100;
+    for (let k = AT + 18; k < N; k++) top.price[k] = 100400;
+    return [p, flat, top];
+  };
+
+  it("are complete exactly where a reaction is found", () => {
+    const met = new Set<LiveKind>();
+    for (const p of strongDays()) {
+      const { day, flow } = build(p);
+      const at = sceneAt(day, flow);
+      const found = reactions(day, flow);
+      for (const [k, kind] of LIVE.entries()) {
+        // Found again only five minutes later: what the steps in between say is left out.
+        const steps: Array<[number, 1 | -1]> = [];
+        for (let i = at.from; i < at.end; i++) {
+          const s = at.of(i)?.[k];
+          if (s?.state === "completo" && i - (steps.at(-1)?.[0] ?? -Infinity) >= 30) steps.push([i, s.side]);
+        }
+        expect(steps.map(([i, side]) => [at.open + (i + 1) * 10_000, side]), kind).toEqual(of(found, kind).map((r) => [r.at, r.side]));
+        if (steps.length) met.add(kind);
+      }
+    }
+    expect([...met].sort()).toEqual([...LIVE].sort());
+  });
+
+  /** As the live reader has it: closed at the last data. */
+  const soFar = (p: Play, until: number) => {
+    const { day, flow } = build(p, until);
+    return { day: { ...day, closeMs: OPEN + until * 10_000 }, flow };
+  };
+
+  it("are done, as episodes, at the same moments as the reactions", () => {
+    for (const p of strongDays()) {
+      const { day, flow } = build(p);
+      const done = scenes(day, flow, 5).episodes.filter((e) => e.doneAt).map((e) => `${e.kind} ${e.doneAt} ${e.side}`);
+      expect(done.sort()).toEqual(reactions(day, flow).filter((r) => (LIVE as readonly string[]).includes(r.kind)).map((r) => `${r.kind} ${r.at} ${r.side}`).sort());
+    }
+  });
+
+  it("tell what is there, what is missing and since when", () => {
+    const { day, flow } = soFar(push(quiet(), AT, 30, 100, 10), AT + 20);
+    const [impulse, absorption] = scenes(day, flow, 5).now!;
+    expect(impulse).toMatchObject({ kind: "impulso", side: 1, state: "completo" });
+    expect(impulse!.parts.every((x) => x.state === "sim")).toBe(true);
+    expect(impulse!.since).toBeGreaterThan(OPEN + AT * 10_000);
+    expect(impulse!.since).toBeLessThanOrEqual(day.closeMs);
+    // The same buyers, but the price went with them.
+    expect(absorption).toMatchObject({ side: -1, state: "longe", parts: [{ state: "sim" }, { state: "nao" }] });
+  });
+
+  it("come before the reaction, as something under way", () => {
+    // The balance is there; the price has made three quarters of the way and more.
+    const states = Array.from({ length: 30 }, (_, k) => soFar(push(quiet(), AT, 30, 100, 1), AT + k + 1)).map(({ day, flow }) => scenes(day, flow, 5).now![0]!.state);
+    expect(states[0]).toBe("longe");
+    expect(states).toContain("montando");
+  });
+
+  it("are not looked for early, late or in an empty day", () => {
+    for (const t of ["09:20", "17:45"]) {
+      const { day, flow } = soFar(quiet(), clock(t));
+      expect(scenes(day, flow, 5).now).toBeNull();
+    }
+    const { day, flow } = soFar(quiet(), 1);
+    expect(scenes(day, flow, 5).now).toBeNull();
+  });
+
+  it("make one episode, with a made-up trade that ends at its target, at its stop or never", () => {
+    const trade = (after: number, until = N) => {
+      const p = push(quiet(), AT, 30, 100, 10);
+      for (let k = AT + 31; k < N; k++) p.price[k]! += after;
+      const { day, flow } = soFar(p, until);
+      return scenes(day, flow, 5).episodes.filter((e) => e.kind === "impulso" && e.at > OPEN + AT * 10_000 && e.at <= OPEN + (AT + 30) * 10_000);
+    };
+    const [won, ...more] = trade(400);
+    expect(more).toEqual([]);
+    expect(won!.doneAt).toBeGreaterThanOrEqual(won!.at);
+    expect(won!.trade).toMatchObject({ end: "alvo" });
+    expect(won!.trade!.size % 5).toBe(0);
+    expect(won!.trade!.points).toBeGreaterThanOrEqual(won!.trade!.size);
+    expect(trade(-900)[0]!.trade!.end).not.toBeNull();
+    // What has not happened yet stays unknown.
+    expect(trade(0, AT + 3)[0]?.trade?.points ?? null).toBeNull();
   });
 });

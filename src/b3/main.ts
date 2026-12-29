@@ -32,6 +32,7 @@ import { startB3Server } from "./server.js";
 import { Brokers } from "./stats/brokers.js";
 import { Pressure } from "./stats/pressure.js";
 import { Readings } from "./stats/readings.js";
+import { SceneBook } from "./stats/scenes.js";
 import { Tape } from "./stats/tape.js";
 import { B3Store } from "./store.js";
 import { ASSETS } from "./types.js";
@@ -128,7 +129,7 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at) ?? newsroom.pause(at, "WDO"), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, night, newsroom, newsKey, critic, claudeKey, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, night, newsroom, newsKey, critic, claudeKey, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();

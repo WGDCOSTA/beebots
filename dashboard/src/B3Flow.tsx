@@ -50,7 +50,13 @@ export function ticks(lo: number, hi: number, n: number): number[] {
   return out;
 }
 
-export function DayFlow({ f, asset }: { f: Flow; asset: Asset }) {
+/** Something that was seen at a moment, with the side that it points to. */
+export interface Mark {
+  at: number;
+  side: 1 | -1;
+}
+
+export function DayFlow({ f, asset, marks = [] }: { f: Flow; asset: Asset; marks?: Mark[] }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -105,6 +111,7 @@ export function DayFlow({ f, asset }: { f: Flow; asset: Asset }) {
           <li>
             Saldo do dia <strong>{net(last[2])}</strong>
           </li>
+          {marks.length > 0 && <li>▲ ▼ Cenário completo, para o lado da aposta</li>}
         </ul>
       </figcaption>
       <div
@@ -157,6 +164,11 @@ export function DayFlow({ f, asset }: { f: Flow; asset: Asset }) {
             <g className="b3-s-price">
               <polyline points={line((p) => y(p[1]))} />
             </g>
+            {marks.flatMap((k) => {
+              const p = m.findLast((q) => q[0] <= k.at) ?? m[0]!;
+              const [cx, cy] = [x(k.at), y(p[1]) + 12 * k.side];
+              return <path key={`${k.at}${k.side}`} d={`M${cx - 5},${cy + 4 * k.side} h10 l-5,${-8 * k.side} z`} className={k.side > 0 ? "b3-ag-up" : "b3-ag-down"} />;
+            })}
             {(["over", "under"] as const).map((side) => (
               <g key={side} className={side === "over" ? "b3-buy" : "b3-sell"} clipPath={`url(#b3-${side})`}>
                 <polygon points={`${x(from)},${z(0)} ${line((p) => z(p[2]))} ${x(last[0])},${z(0)}`} />

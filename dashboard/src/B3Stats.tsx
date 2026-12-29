@@ -149,7 +149,7 @@ function Now({ s, live, asset, last, odds, kept }: { s: StatsView; live: B3Snaps
   );
 }
 
-const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
+export const Panel = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="b3-panel">
     <h3>{title}</h3>
     {children}
@@ -172,7 +172,7 @@ function Split({ buy }: { buy: number }) {
   );
 }
 
-function Tiles({ s, d }: { s: StatsView; d: number }) {
+export function Tiles({ s, d }: { s: StatsView; d: number }) {
   const { outlook: o, pressure: p, tape: t } = s;
   const all = (x: { buy: number; sell: number }) => x.buy + x.sell;
   const tiles: Array<[string, ReactNode, string]> = [
