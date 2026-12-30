@@ -96,18 +96,40 @@ const TIMEOUT_MS = 90_000;
 const TOKENS = 16_000;
 /** Little thought for all four: the price does not wait. */
 const EFFORT = "low";
-const CLIENT: Record<Who, (key: string, model: string) => LlmClient> = {
+const CLIENT: Record<Who, (key: string, model: string, tokens: number) => LlmClient> = {
   claude: (key, model) => new ClaudeBrain({ apiKey: key }, model, EFFORT, TIMEOUT_MS),
   openai: (key, model) => new OpenAiBrain(key, model, TIMEOUT_MS, OPENAI_URL, EFFORT),
   // Left alone, these two think as much as they can.
-  kimi: (key, model) => new CompatBrain("kimi", key, model, KIMI_URL, "object", TIMEOUT_MS, { reasoning_effort: EFFORT, max_tokens: undefined, max_completion_tokens: TOKENS }),
+  kimi: (key, model, tokens) => new CompatBrain("kimi", key, model, KIMI_URL, "object", TIMEOUT_MS, { reasoning_effort: EFFORT, max_tokens: undefined, max_completion_tokens: tokens }),
   zai: (key, model) => new CompatBrain("zai", key, model, ZAI_BASE_URL, "object", TIMEOUT_MS, { reasoning_effort: EFFORT }),
 };
 
-export async function askBrain(who: Who, key: string, prompt: string): Promise<Said> {
+export interface Ask<T> {
+  system: string;
+  user: string;
+  schema: Record<string, unknown>;
+  name: string;
+  validate: z.ZodType<T, z.ZodTypeDef, unknown>;
+  tokens: number;
+}
+/** Any question to one of the four, with about what the answer cost. */
+export async function askWho<T>(who: Who, key: string, { tokens, ...ask }: Ask<T>): Promise<{ data: T; model: string; usd: number }> {
   const { model, price } = BRAIN[who];
-  const r = await CLIENT[who](key, model).json({ system: SYSTEM, user: prompt, schema: SCHEMA, name: "opinion", validate: ANSWER, maxTokens: TOKENS });
-  return { ...r.data, model: r.model, usd: (r.inputTokens * price[0] + r.outputTokens * price[1]) / 1e6 };
+  const r = await CLIENT[who](key, model, tokens).json({ ...ask, maxTokens: tokens });
+  return { data: r.data, model: r.model, usd: (r.inputTokens * price[0] + r.outputTokens * price[1]) / 1e6 };
+}
+/** What a question may cost at worst: ChatGPT's thinking comes on top of the answer, Kimi and GLM are asked again after a
+ * broken answer, and another model of Claude's may answer in its place. Counts two characters a token. */
+export function mostUsd(who: Who, ask: Pick<Ask<unknown>, "system" | "user" | "schema" | "tokens">): number {
+  const [into, out] = BRAIN[who].price;
+  const chars = ask.system.length + ask.user.length + JSON.stringify(ask.schema).length;
+  const times = who === "kimi" || who === "zai" ? 2 : who === "claude" ? 1.25 : 1;
+  return (times * ((chars / 2) * into + (ask.tokens + (who === "openai" ? 4_000 : 0)) * out)) / 1e6;
+}
+
+export async function askBrain(who: Who, key: string, prompt: string): Promise<Said> {
+  const { data, ...r } = await askWho(who, key, { system: SYSTEM, user: prompt, schema: SCHEMA, name: "opinion", validate: ANSWER, tokens: TOKENS });
+  return { ...data, ...r };
 }
 
 /** Tries a key: free, but for Z.ai, that only tells with a question of one word. The status that refused it, or null. */

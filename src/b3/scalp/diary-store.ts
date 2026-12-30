@@ -94,6 +94,9 @@ export class DiaryStore {
     return rows.map((r) => JSON.parse(r.body) as DiaryDay);
   }
 
+  /** Another one as soon as a day more was written. */
+  stamp = (): string => JSON.stringify(this.db.prepare("SELECT COUNT(*) AS n, MAX(written) AS last FROM days WHERE version = ?").get(this.version));
+
   /** What random entries would have made that day, for each rule that traded. */
   putDraws(asset: Asset, date: string, draws: Record<string, number[]>): void {
     this.db.prepare("INSERT OR IGNORE INTO draws VALUES (?, ?, ?, ?)").run(this.version, asset, date, JSON.stringify(draws));

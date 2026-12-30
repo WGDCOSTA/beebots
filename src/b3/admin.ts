@@ -7,6 +7,7 @@ import { flexStats } from "./flex/stats.js";
 import type { Workshop } from "./flex/workshop.js";
 import { fxMetrics, PERIODS, type Bee, type Deal, type Period } from "./fx-metrics.js";
 import type { GoldAgent } from "./gold/agent.js";
+import type { Hive } from "./hive/hive.js";
 import type { IndexAgent } from "./indices/agent.js";
 import type { Journal } from "./journal.js";
 import { b3Date, b3Time } from "./calendar.js";
@@ -52,6 +53,7 @@ export interface AdminDeps {
   night: NightAgent;
   critic: Critic;
   panel: Panel;
+  hive: Hive;
   claudeKey: NewsKey;
   phone: Phone;
   copier: Copier;
@@ -80,7 +82,7 @@ export async function adminView(d: AdminDeps, now: number) {
     health: { open: assets.some((a) => a.state !== "closed" && a.state !== "no_rule"), reader, latency, rejectsToday, trusted, warnings, copies: d.copier.view(), phone: { on: topic !== null, last }, journal: d.journal.view() },
     teams: TEAMS,
     agents: agentsOf(d),
-    brains: brains.map((b) => ({ ...b, spent: d.panel.spent(b.id) })),
+    brains: brains.map((b) => ({ ...b, spent: d.panel.spent(b.id), talk: d.hive.spent(b.id) })),
     analyses: { left, daily },
     note: { on: d.claudeKey.get() !== null, error: d.critic.view().error, spent: d.critic.spent() },
     controls: d.controls.view(),

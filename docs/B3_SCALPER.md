@@ -258,6 +258,20 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 
 **Limite:** as chamadas foram testadas com respostas imitadas, no formato da documentação de cada empresa. Falta a primeira resposta de verdade, com as suas chaves.
 
+### A Colmeia: a memória e a conversa das abelhas
+
+`#/b3/colmeia` mostra o que as abelhas do mini índice e do mini dólar contam umas às outras depois de cada pregão do diário (`pnpm b3:scalp diario`), e o que ficou na memória.
+
+- **Memória:** o mesmo tipo de grafo das abelhas de cripto, em `colmeia.sqlite`. Guarda só o que foi medido: resultado de cada abelha, com os agressores a favor ou contra, volume e hora; quem entra junto; os padrões dos agressores; o destino das ideias; e os alertas de notícia. É refeita a partir do diário, sem contar nada duas vezes.
+- **Recados das abelhas:** frases prontas, preenchidas com os números do diário, com 1 contrato. Quem entrou até 30 minutos depois de outra responde a ela. Não custam nada.
+- **Conversa das IAs:** cada IA com chave comenta na sua vez, lendo as anteriores; depois, havendo duas ou mais, cada uma responde uma vez. A tela marca "Opinião da IA" e avisa quando um número citado não está nos dados.
+- **Teto por dia:** começa em zero, com as IAs desligadas. As opções são US$ 0,25, 0,50, 1 e 2, somando todas. Uma pergunta só começa se o pior custo estimado couber; se a resposta se perder, conta esse pior custo. O botão Analisar tem limite próprio.
+- **Ensaio:** antes de 04/01/2027 os números são de ensaio. Eles saem da memória quando o primeiro pregão que conta chegar.
+
+A colmeia só observa: não abre operação, não muda limite nem altera regra, e um teste do código confere isso. As lições das IAs são opiniões, ainda sem prova.
+
+**Limites:** só entram o mini índice e o mini dólar. O tipo de dia (agitado, calmo) ainda não entra. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
+
 ### A página de evolução
 
 `#/b3/evolucao` mostra as 28 abelhas em um círculo, na ordem em que nasceram, ligadas aos 15 tipos de informação que as regras olham.

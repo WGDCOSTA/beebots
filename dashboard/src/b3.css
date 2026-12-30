@@ -2608,3 +2608,77 @@ body:has(.b3),
   display: grid;
   gap: 4px;
 }
+
+/* #/b3/colmeia */
+.b3-colmeia h2 {
+  margin: 28px 0 4px;
+  font-size: 1.25em;
+}
+.b3-colmeia h3 {
+  margin: 0;
+  font-size: 1em;
+}
+.b3-colmeia-memory h3 {
+  margin: 24px 0 6px;
+}
+.b3-colmeia-day select {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+.b3-colmeia-talk {
+  display: grid;
+  gap: 14px;
+  max-width: 78ch;
+  margin: 16px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.b3-colmeia-talk li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.b3-colmeia-talk p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.b3-colmeia-talk .b3-colmeia-answer {
+  margin-left: 28px;
+}
+.b3-colmeia-talk .b3-colmeia-ai {
+  padding: 12px;
+  border: 1px dashed var(--axis);
+  border-radius: 12px;
+}
+.b3-colmeia-kind {
+  margin-left: 8px;
+  color: var(--text-2);
+  font-size: 0.8em;
+  font-weight: 400;
+}
+.b3-colmeia-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  font-weight: 700;
+}
+.b3-colmeia .b3-sub {
+  white-space: nowrap;
+}
+@media (min-width: 900px) {
+  .b3-colmeia-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 32px;
+    align-items: start;
+  }
+}

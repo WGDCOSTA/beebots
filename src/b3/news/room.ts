@@ -67,6 +67,8 @@ interface Row {
   after: string | null;
 }
 
+const alertOf = (r: Row): Alert => ({ ...(JSON.parse(r.body) as Kept), after: r.after === null ? null : (JSON.parse(r.after) as Alert["after"]) });
+
 interface Deps {
   path: string;
   fetch: typeof fetch;
@@ -89,7 +91,7 @@ const list = (a: string[]) => (a.length < 2 ? a.join("") : `${a.slice(0, -1).joi
 async function bodyOf(r: Response): Promise<string> {
   const text = new TextDecoder();
   let [out, size] = ["", 0];
-  for await (const part of (r.body ?? []) as AsyncIterable<Uint8Array>) {
+  for await (const part of (r.body ?? []) as unknown as AsyncIterable<Uint8Array>) {
     if ((size += part.length) > MAX_BODY) throw new Error("resposta grande demais");
     out += text.decode(part, { stream: true });
   }
@@ -259,7 +261,12 @@ export class Newsroom {
   /** The last few are enough: the ones of today are among them. */
   private rows = () => this.db.prepare("SELECT id, body, prices, after FROM alerts ORDER BY at DESC, id DESC LIMIT 20").all() as unknown as Row[];
   private read(): void {
-    this.alerts = this.rows().map((r) => ({ ...(JSON.parse(r.body) as Kept), after: r.after === null ? null : (JSON.parse(r.after) as Alert["after"]) }));
+    this.alerts = this.rows().map(alertOf);
+  }
+  /** All of them, the oldest first. */
+  past(): Alert[] {
+    const rows = this.db.prepare("SELECT id, body, prices, after FROM alerts ORDER BY at, id").all() as unknown as Row[];
+    return rows.map(alertOf);
   }
   private today(): Alert[] {
     const date = b3Date(this.now());

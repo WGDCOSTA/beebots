@@ -85,6 +85,9 @@ export class LearnStore {
   /** In the order of the calendar. */
   sessions = (id: string) => this.read<Session>("learn_days", id).sort((a, b) => (a.date < b.date ? -1 : 1));
 
+  /** Another one as soon as something more was written. */
+  stamp = (): string => JSON.stringify(this.db.prepare("SELECT (SELECT COUNT(*) FROM learn_events WHERE version = ?) AS events, (SELECT COUNT(*) FROM learn_days WHERE version = ?) AS days").get(LEARNING, LEARNING));
+
   week(monday: string, now: string): void {
     this.db.prepare("INSERT OR IGNORE INTO learn_weeks VALUES (?, ?, ?)").run(LEARNING, monday, now);
   }

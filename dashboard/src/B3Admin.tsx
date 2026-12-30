@@ -245,7 +245,7 @@ export function Limits({ v, act }: { v: AdminView; act: Act }) {
 }
 
 function Brains({ v }: { v: AdminView }) {
-  const rows = [...v.brains.map((b) => ({ ...b, use: "parecer" })), { id: "nota", label: "Claude", use: "nota de impacto das notícias", ...v.note }];
+  const rows = [...v.brains.map((b) => ({ ...b, use: "parecer" })), ...v.brains.map((b) => ({ ...b, use: "conversa da Colmeia", spent: b.talk })).filter((b) => b.spent.month.n > 0), { id: "nota", label: "Claude", use: "nota de impacto das notícias", ...v.note }];
   const total = (of: "today" | "month") => rows.reduce((t, r) => ({ n: t.n + r.spent[of].n, usd: t.usd + r.spent[of].usd }), { n: 0, usd: 0 });
   const line = (label: string, key: ReactNode, today: { n: number; usd: number }, month: { n: number; usd: number }, use?: string) => (
     <tr key={`${label}${use}`} className="b3-row">

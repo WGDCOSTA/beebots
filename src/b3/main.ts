@@ -14,6 +14,8 @@ import { loadB3Config } from "./config.js";
 import { NIGHT } from "./admin.js";
 import { Controls } from "./controls.js";
 import { CryptoBridge } from "./crypto-bridge.js";
+import { comment, mostOf } from "./hive/council.js";
+import { Hive } from "./hive/hive.js";
 import { Journal } from "./journal.js";
 import { Workshop } from "./flex/workshop.js";
 import { WorkshopStore } from "./flex/workshop-store.js";
@@ -35,6 +37,7 @@ import { Panel } from "./opinion/panel.js";
 import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
 import { LearnStore } from "./scalp/learn-store.js";
+import { FROZEN } from "./scalp/frozen.js";
 import { LiveStore } from "./scalp/live-store.js";
 import { LiveSignals } from "./scalp/live.js";
 import { Agenda } from "./scalp/news.js";
@@ -156,6 +159,22 @@ function main(): void {
       return first ? now / first.o - 1 : null;
     },
   });
+  // It reads what the nights wrote; nothing here reads it back.
+  const hive = new Hive({
+    path: join(cfg.dir, "colmeia.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), most: mostOf, ask: comment, log: (s) => log.warn(redactString(s)),
+    stamp: () => {
+      const diary = new DiaryStore(file, { readOnly: true });
+      try {
+        return [diary.stamp(), learned((x) => x.stamp()), live.retired().length, newsroom.past().filter((a) => a.after).length].join(" ");
+      } finally {
+        diary.close();
+      }
+    },
+    past: () => ({
+      ...learned((x) => ({ rules: [...FROZEN.rules, ...x.team().map((t) => t.rule)], ideas: x.ideas(), events: x.events() })),
+      days: nights(), retired: live.retired().map((r) => r.method), alerts: newsroom.past(),
+    }),
+  });
   const team = new Team({ limits, paused, live, born, days: nights, pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) });
   const operator = new OperatorLink({
     dir: cfg.dir, trades: team.trades, bees: () => team.working(), stopNow: signals.stopNow, log: (s) => log.warn(redactString(s)),
@@ -189,7 +208,7 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -226,6 +245,7 @@ function main(): void {
       newsroom.stop();
       critic.stop();
       panel.stop();
+      hive.stop();
       process.exit(0);
     });
     server.closeAllConnections();
