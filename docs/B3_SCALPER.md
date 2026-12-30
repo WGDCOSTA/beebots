@@ -217,6 +217,7 @@ Nenhum sai da faixa do acaso. A absorção no mini índice é a mais promissora,
 
 - Com mais de mil casos, o acerto ficou entre 43% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
 - Três pagaram, todas no mini índice: estocástico sobrecomprado em 5 minutos, 6 candles depois (52,9% de 4.716 casos); Ultimate sobrecomprado em 5 minutos, 3 candles depois (55,3% de 970); e SuperTrend virando para baixo em 30 minutos, 6 candles depois (61,1% de 252). Em 3.180 combinações, isso pode ser sorte. O estocástico está [em observação](#o-estocástico-em-observação) desde a versão 6 das regras.
+  **Correção de 30/12/2026:** a conta parte do fechamento do candle, um preço que não se consegue na prática. Com entrada na abertura do candle seguinte, o estocástico fica em −1,4 e +0,9 ponto por operação, e o Ultimate em −7,0 e −4,0. Só o SuperTrend se mantém (+145 e +219 pontos), com 253 casos e margem de erro maior que o ganho. A página ainda mostra os três como "pagou o custo".
 - No ouro, seguir a tendência costumou errar mais que o acaso, e apostar na volta acertou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,65 por onça.
 - O placar das famílias não acertou mais que o acaso no mini índice. Juntar indicadores não criou uma vantagem.
 - **O que funcionou foi medir a agitação:** com o ATR alto, o preço andou depois de 1,04 a 1,49 vez o comum, quase sempre acima de 1,15, nos três ativos. Isso ajuda no tamanho do stop, não no lado.
@@ -778,6 +779,35 @@ A pedido do dono, em 27/12/2026. **Nenhuma passou, e nenhuma regra mudou.** Crit
 
 Não testamos o que nossos dados não alcançam: livro de ofertas, juros (DI), cupom cambial, opções, títulos americanos, fusões e rebalanceamento de índice.
 A única ideia para rever é a do formador de mercado com ordens distantes: precisa de mais pregões negócio a negócio, que o `diario` guarda toda noite.
+
+## Bibliotecas de indicadores: o que testamos
+
+A pedido do dono, em 30/12/2026. **Nada foi importado, e nenhuma regra mudou.**
+
+| Biblioteca | Licença | O que concluímos |
+|---|---|---|
+| trading-signals 8.4.1 (TypeScript) | MIT | A melhor das seis para nós. Serviu para conferir as nossas contas. O REI dela guarda todos os candles e fica cada vez mais lento |
+| @junduck/trading-indi 0.999.0 (TypeScript) | MIT | Feita para tempo real. Não traz indicador de direção que mudasse o quadro; não foi medida |
+| lightweight-charts-indicators 0.30.0 | MIT só no código próprio | Dos ports da comunidade, 699 não têm licença declarada e 276 proíbem uso comercial. São 69 MB. Não usar sem olhar arquivo por arquivo |
+| TTI 0.2.2 (Python) | MIT | Última versão em dezembro de 2020 |
+| TA-Lib (C, com Python) | BSD | Referência confiável. Usada como juíza das contas e para os padrões de candle |
+| everget (Pine Script) | GPL 3 | Copiar o código obrigaria a abrir o nosso com a mesma licença. Serve para estudar |
+
+**As nossas contas estão certas.** De 28 linhas comparadas com a trading-signals em 17.525 candles do mini dólar, 23 são iguais. Em ADX, TRIX, Choppiness e IFR estocástico a diferença está nela ou na definição, e a nossa é igual à da TA-Lib.
+No SAR, 32 candles diferem; as três têm pequenas variações do método.
+
+**O acerto dos novos:** 66 indicadores da trading-signals e 54 padrões de candle da TA-Lib, com o ajuste de fábrica e a leitura da própria biblioteca, fixados antes de ver os resultados. Mesmos dados, prazos e critérios da
+[página de indicadores](#a-página-de-indicadores), sem o ouro em 1 minuto. Para saber o que a sorte daria, as mesmas entradas foram repetidas em outros dias.
+
+| 7.313 combinações | Encontradas | A sorte daria |
+|---|---|---|
+| Pagaram o custo | 2 | cerca de 2 |
+| Acertaram mais, sem pagar o custo | 64 | cerca de 3 |
+| Erraram mais que o acaso | 1.170 | cerca de 5 |
+| Pagariam ao contrário | 7 | cerca de 2 |
+
+- As duas que pagaram: a média ponderada em 60 minutos no mini índice, com 53 casos, e o Projection Oscillator em 30 minutos no mini dólar, com ganho de 1,4 e 2,6 pontos e margem de erro de cerca de 3.
+- As sete "ao contrário" sumiram com a entrada na abertura do candle seguinte: nenhuma ganha com clareza nas duas épocas. A mais tentadora era vender depois de um candle forte de alta no mini índice em 5 minutos, com mais de 8 mil casos.
 
 ## Mercado americano e commodities: o que medimos
 
