@@ -94,7 +94,7 @@ function Panel(look: Look) {
         <Card title="Ganho contra risco" sub="Cada ponto é uma candidata."><Risk bees={list.map((c) => ({ id: c.id, label: beeName(c.id), balance: c[source].total, fall: c[source].fall }))} /></Card>
         <Card title="Quadro das candidatas" sub="Toque em uma abelha para ver tudo dela, ou em uma coluna para ordenar. O anel enche conforme a prova avança." wide><Board {...look} /></Card>
         <Card title="Quantas passaram em cada prova" sub={`De ${list.length} candidatas, só com os pregões que contam.`}>
-          <HBars format={(x) => `${number(x)} de ${list.length}`} rows={list[0]!.proofs.map((p, i) => ({ label: PROOF[p.id].name, value: list.filter((c) => c.proofs[i]!.state === "passou").length, color: list.some((c) => c.proofs[i]!.state === "passou") ? undefined : "transparent", sub: p.id === "sorteio" ? "Ainda não é medida todas as noites" : undefined }))} />
+          <HBars format={(x) => `${number(x)} de ${list.length}`} rows={list[0]!.proofs.map((p, i) => ({ label: PROOF[p.id].name, value: list.filter((c) => c.proofs[i]!.state === "passou").length, color: list.some((c) => c.proofs[i]!.state === "passou") ? undefined : "transparent" }))} />
         </Card>
         <Card title="Resultado de cada pregão" sub="Todas somadas, em reais.">{v.dates[source].length ? <PnlBars x={stamps(v, source)} bucketMs={DAY} values={v.dates[source].map((_, i) => list.reduce((a, c) => a + c[source].days[i]!, 0))} format={gain} axis={axis} height={220} /> : <Nothing>{NO_DAYS}</Nothing>}</Card>
         {played && <Card title="Resultado de cada candidata" sub={`Em reais, ${where}.`}><HBars format={gain} rows={best.map((c) => ({ label: beeName(c.id), value: c[source].total, color: inkOf(c[source].total), sub: `${count(c[source].trades, "operação", "operações")}, ${hit(c[source])} com lucro` }))} /></Card>}
@@ -127,7 +127,7 @@ function Building({ v, list, onPick }: Look) {
                 ))}
               </div>
             )}
-            {!here.length && <p className="dim small">{built ? (v.earliest ? `Vazio. Ninguém chega aqui antes de ${br(v.earliest)}.` : "Vazio.") : "Em projeto: espera a sua aprovação. Nenhuma ordem é enviada hoje."}</p>}
+            {!here.length && <p className="dim small">{built ? (v.earliest ? `Vazio. Ninguém chega aqui antes de ${br(v.earliest)}.` : "Vazio.") : "Em projeto. Nenhuma ordem é enviada hoje."}</p>}
           </section>
         );
       })}
@@ -231,10 +231,10 @@ function People({ v, list, source, onPick, picked }: Look & { picked: string | n
 
 const Rules = ({ v }: { v: CareersView }) => (
   <div className="cx-grid">
-    <Card title="As 6 provas" sub="Proposta: esperam a sua aprovação.">
+    <Card title="As 6 provas" sub="Aprovadas por você em 30/12/2026.">
       <ol className="pr-rules">{v.candidates[0]!.proofs.map((p) => <li key={p.id}><strong>{PROOF[p.id].name}{p.id === "pregoes" || p.id === "operacoes" ? `: ${p.goal}` : ""}</strong><span className="dim">{PROOF[p.id].why}</span></li>)}</ol>
     </Card>
-    <Card title="Limites da casa com dinheiro real" sub="Proposta. Ainda não existem no programa.">
+    <Card title="Limites da casa com dinheiro real" sub="Aprovados por você em 30/12/2026. Ainda não existem no programa.">
       <ul className="pr-rules">
         <li><strong>Perda máxima do dia: R$ 500</strong><span className="dim">Para todas juntas. Se bater, tudo para.</span></li>
         <li><strong>Perda máxima do mês: R$ 2.000</strong><span className="dim">Se bater, a casa fecha até você reabrir.</span></li>

@@ -11,6 +11,7 @@ import { ASSETS, contractOn, days as savedDays, flowOf, gapBefore, lastReady, la
 import { FROZEN, type Rule } from "./frozen.js";
 import { MIN_BARS, type Candles, type ScalpReport, type Source } from "./lab.js";
 import { MARKERS, snapshot } from "./markers.js";
+import { chances } from "./judge.js";
 import { AFTER, KINDS, reactions, type Kind } from "./reactions.js";
 import { carry, COST, roundTrip, simulateDay } from "./sim.js";
 import { unpack } from "./trades.js";
@@ -29,6 +30,7 @@ export const BEFORE = 25;
 const USUAL = 20;
 const VERDICTS = [250, 500, 750] as const;
 
+export const seedOf = (s: string) => [...s].reduce((x, c) => (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0, 7);
 const otherOf = (a: Asset): Asset => (a === "WIN" ? "WDO" : "WIN");
 
 interface Deps {
@@ -102,12 +104,14 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
   const until = lastReady(d.now);
   const waiting: string[] = [];
   let added = 0;
+  /** December proves nothing, and is not compared with chance. */
+  const undrawn = (asset: Asset, date: string) => date >= FROZEN.from && !d.store.drawn(asset, date);
   for (const asset of ASSETS) {
     const dates: string[] = [];
     for (let date = savedDays(d.dir, asset)[0]?.date ?? FROZEN.from; date <= until; date = nextSession(date)) dates.push(date);
     const recent = (i: number) => dates.length - 1 - i <= WAIT;
     // What is written is not worked out again, except the last days, to find out if anything under them changed.
-    const missing = dates.findIndex((date) => !d.store.has(asset, date));
+    const missing = dates.findIndex((date) => !d.store.has(asset, date) || undrawn(asset, date));
     const start = Math.max(0, Math.min(missing < 0 ? Infinity : missing, dates.length - 1 - WAIT));
 
     const before: Day[] = [];
@@ -132,11 +136,13 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
       const full = i < start ? null : all.full(asset, date);
       if (i >= start && (full || !known)) {
         const day: DiaryDay = { asset, date, state: full ? "ok" : "sem dados", example: date < FROZEN.from, joined, source: full?.source ?? null, skippedCost: 0, entries: [], reactions: full?.source === "negocios" && flow ? reactions(full.day(MARKED), flow) : null };
+        const [draws, draw]: [Record<string, number[]>, boolean] = [{}, undrawn(asset, date)];
         const played = new Map(full ? sizes.map((m) => [m, full.day(m)]) : []);
         if (full)
           for (const rule of RULES.filter((r) => r.asset === asset)) {
             const run = simulateDay(methodOf(rule.method), played.get(rule.minutes)!, past.get(rule.minutes)!, rule.target);
             day.skippedCost += run.skippedCost;
+            if (draw && run.trades.length) draws[rule.method] = chances(run, played.get(rule.minutes)!, rule.target, seedOf(`${rule.method} ${date}`));
             for (const trade of run.trades) {
               const signalAt = closeBefore(trade.in, rule.minutes);
               const markers = snapshot(asset, signalAt, trade.side, { past: past.get(MARKED)!, day: played.get(MARKED)!, flow, usual: usualVolume(signalAt, date, before), other: all.candles(otherOf(asset), date) });
@@ -145,12 +151,15 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
           }
         day.entries.sort((a, b) => a.signalAt - b.signalAt);
         const answer = d.store.put(day, new Date(d.now).toISOString());
+        if (draw) d.store.putDraws(asset, date, draws);
         if (answer === "new") {
           added++;
           d.log(`${asset} ${date}: ${full ? `${day.entries.length} operações, ${day.reactions?.length ?? "sem"} reações` : "sem dados"}`);
         }
         if (answer === "different") d.log(`${asset} ${date}: refeito, deu outro resultado. O primeiro continua valendo, e a diferença ficou anotada.`);
       }
+      // Its trades never came: without this, every night would start again from here.
+      if (i >= start && known && !full && undrawn(asset, date)) d.store.putDraws(asset, date, {});
       if (!light) continue;
       cut.push(new Map(sizes.map((m) => {
         const { candles } = all.candles(asset, date, m)!;

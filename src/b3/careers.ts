@@ -7,9 +7,9 @@ import type { DiaryDay } from "./scalp/diary-store.js";
 import { largestFall } from "./scalp/diary.js";
 import { nextSession, type Asset } from "./scalp/download.js";
 import { FROZEN, type Rule } from "./scalp/frozen.js";
-import { MIN_CONTROL } from "./scalp/judge.js";
+import { beatsAll, MIN_CONTROL } from "./scalp/judge.js";
 
-/** What the owner was asked to approve. */
+/** Approved by the owner on 30 December 2026. */
 export const NEED = { sessions: 40, trades: 30, control: MIN_CONTROL } as const;
 /** Beyond this many sessions no date is given. */
 const FAR = 250;
@@ -35,6 +35,8 @@ export interface Record {
   loss: number | null;
   /** Reais of each date of `dates`. */
   days: number[];
+  /** Share of the random entries that it beats. Null until every day with trades was compared. */
+  beats: number | null;
 }
 export interface Candidate {
   id: string;
@@ -60,19 +62,23 @@ interface Deps {
   retired: string[];
   /** Null: that vault was not opened. */
   vault(method: string, asset: Asset): boolean | null;
+  /** What random entries would have made, by date: only the days when the rule traded. */
+  draws(method: string): ReadonlyMap<string, number[]>;
 }
 
 const sum = (xs: number[]) => Math.round(100 * xs.reduce((a, b) => a + b, 0)) / 100;
 const mean = (xs: number[]) => (xs.length ? sum(xs) / xs.length : null);
 
-function recordOf(rule: Deps["rules"][number], days: DiaryDay[], dates: string[]): Record {
+function recordOf(rule: Deps["rules"][number], days: DiaryDay[], dates: string[], draws: ReadonlyMap<string, number[]>): Record {
   const mine = days.filter((d) => d.asset === rule.asset && (!rule.after || d.date > rule.after));
   const entries = mine.flatMap((d) => d.entries.filter((e) => e.method === rule.method).map((e) => ({ ...e, date: d.date })));
   const reais = entries.map((e) => e.trade.reais);
+  const traded = [...new Set(entries.map((e) => e.date))].flatMap((date) => [draws.get(date) ?? []]);
   const [up, down] = [reais.filter((x) => x > 0), reais.filter((x) => x <= 0)];
   return {
     sessions: mine.length, trades: reais.length, wins: up.length, total: sum(reais), total2x: sum(entries.map((e) => e.reais2x)), fall: largestFall(reais), gain: mean(up), loss: mean(down),
     days: dates.map((date) => sum(entries.filter((e) => e.date === date).map((e) => e.trade.reais))),
+    beats: traded.every((x) => x.length) ? beatsAll(sum(reais), traded) : null,
   };
 }
 
@@ -82,8 +88,7 @@ function proofsOf(r: Record, limit: number, vault: boolean | null): Proof[] {
     { id: "pregoes", state: r.sessions >= NEED.sessions ? "passou" : "falta", value: r.sessions, goal: NEED.sessions },
     { id: "operacoes", state: r.trades >= NEED.trades ? "passou" : "falta", value: r.trades, goal: NEED.trades },
     { id: "custo", state: !enough ? "espera" : r.total2x > 0 ? "passou" : "reprovou", value: r.trades ? r.total2x : null, goal: 0 },
-    // The nights do not keep the random versions of these rules yet.
-    { id: "sorteio", state: "espera", value: null, goal: NEED.control },
+    { id: "sorteio", state: !enough || r.beats === null ? "espera" : r.beats >= NEED.control ? "passou" : "reprovou", value: r.beats, goal: NEED.control },
     { id: "queda", state: r.trades && r.fall >= limit ? "reprovou" : enough ? "passou" : "espera", value: r.trades ? r.fall : null, goal: limit },
     { id: "cofre", state: vault === null ? "espera" : vault ? "passou" : "reprovou", value: null, goal: null },
   ];
@@ -102,8 +107,9 @@ export function careersView(d: Deps, now: number) {
     for (let i = 1; i < n; i++) date = nextSession(date);
     return date;
   };
+  const none: ReadonlyMap<string, number[]> = new Map();
   const candidates = d.rules.map((rule): Candidate => {
-    const [counting, rehearsal] = [recordOf(rule, counted, dates.counting), recordOf(rule, seen, dates.rehearsal)];
+    const [counting, rehearsal] = [recordOf(rule, counted, dates.counting, d.draws(rule.method)), recordOf(rule, seen, dates.rehearsal, none)];
     const proofs = proofsOf(counting, rule.fall, d.vault(rule.method, rule.asset));
     const passed = proofs.filter((p) => p.state === "passou").length;
     const out = d.retired.includes(rule.method);

@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromTicks } from "../src/b3/scalp/candles.js";
@@ -93,6 +94,40 @@ describe("the nightly diary", () => {
     for (const d of BEFORE) run(dir, d, store);
     expect(store.days()).toEqual(all.store.days());
     expect(store.corrections()).toEqual([]);
+  });
+
+  it("keeps what random entries would have made in the days that count, and fills the nights that did not", () => {
+    const dates = sessions(FROZEN.from, 11);
+    const d = folder(dates);
+    const { store } = run(d, dates.at(-1)!);
+    const lists = store.draws();
+    let seen = 0;
+    for (const day of store.days())
+      for (const { method } of FROZEN.rules.filter((r) => r.asset === day.asset)) {
+        const list = lists.get(method)?.get(day.date);
+        const traded = day.entries.some((e) => e.method === method);
+        expect(list?.length, `${method} ${day.date}`).toBe(traded ? 200 : undefined);
+        seen += Number(traded);
+      }
+    expect(seen).toBeGreaterThan(5);
+
+    // Written by a program from before the draws: the next night works them out, and touches nothing else.
+    const older = new DiaryStore(":memory:");
+    for (const day of store.days()) older.put(day, "2027-01-20");
+    expect(older.draws().size).toBe(0);
+    expect(run(d, dates.at(-1)!, older).added).toBe(0);
+    expect(older.draws()).toEqual(lists);
+    expect([older.days(), older.corrections()]).toEqual([store.days(), []]);
+    // December proves nothing, so nobody spends time on it.
+    expect(all.store.draws().size).toBe(0);
+  });
+
+  it("opens a book that was made before the draws", () => {
+    const path = join(folder([]), "sinais.sqlite");
+    const db = new DatabaseSync(path);
+    db.exec("CREATE TABLE days (version INTEGER, asset TEXT, date TEXT, written TEXT, body TEXT)");
+    db.close();
+    expect(new DiaryStore(path, { readOnly: true }).draws().size).toBe(0);
   });
 
   it("waits for the night", () => {

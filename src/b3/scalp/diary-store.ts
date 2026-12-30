@@ -45,7 +45,9 @@ export const keep = (table: string) => ["UPDATE", "DELETE"].map((what) => `CREAT
 export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS days (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, written TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (version, asset, date));
 CREATE TABLE IF NOT EXISTS corrections (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, noted TEXT NOT NULL, was TEXT NOT NULL, now TEXT NOT NULL, UNIQUE (version, asset, date, now));
+CREATE TABLE IF NOT EXISTS draws (version INTEGER NOT NULL, asset TEXT NOT NULL, date TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (version, asset, date));
 ${keep("days")}
+${keep("draws")}
 ${keep("corrections")}
 `;
 
@@ -90,6 +92,21 @@ export class DiaryStore {
   days(): DiaryDay[] {
     const rows = this.db.prepare("SELECT body FROM days WHERE version = ? ORDER BY date, asset DESC").all(this.version) as unknown as Array<{ body: string }>;
     return rows.map((r) => JSON.parse(r.body) as DiaryDay);
+  }
+
+  /** What random entries would have made that day, for each rule that traded. */
+  putDraws(asset: Asset, date: string, draws: Record<string, number[]>): void {
+    this.db.prepare("INSERT OR IGNORE INTO draws VALUES (?, ?, ?, ?)").run(this.version, asset, date, JSON.stringify(draws));
+  }
+  drawn = (asset: Asset, date: string): boolean => this.db.prepare("SELECT 1 FROM draws WHERE version = ? AND asset = ? AND date = ?").get(this.version, asset, date) !== undefined;
+  /** By rule and date. */
+  draws(): Map<string, Map<string, number[]>> {
+    const out = new Map<string, Map<string, number[]>>();
+    // A book that only an older program wrote has no such table, and who only reads cannot make it.
+    if (!this.db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'draws'").get()) return out;
+    for (const r of this.db.prepare("SELECT date, body FROM draws WHERE version = ? ORDER BY date").all(this.version) as Array<{ date: string; body: string }>)
+      for (const [method, list] of Object.entries(JSON.parse(r.body) as Record<string, number[]>)) out.set(method, (out.get(method) ?? new Map<string, number[]>()).set(r.date, list));
+    return out;
   }
 
   corrections(): Correction[] {

@@ -6,10 +6,10 @@ import { luck } from "../daily/judge.js";
 import { fromBars, type C, type Day, type Minutes } from "./candles.js";
 import { childId, climateOf, labelOf, methodOf, type Change, type Climate } from "./change.js";
 import type { DiaryDay, Entry } from "./diary-store.js";
-import { BEFORE, closeBefore, Days, largestFall } from "./diary.js";
+import { BEFORE, closeBefore, Days, largestFall, seedOf } from "./diary.js";
 import { ASSETS, lastSession, type Asset } from "./download.js";
 import { FROZEN, type Rule } from "./frozen.js";
-import { chances, judgeOld, MIN_CONTROL, screen, stats } from "./judge.js";
+import { beatsAll, chances, judgeOld, MIN_CONTROL, screen, stats } from "./judge.js";
 import { inThePast, type Candles } from "./lab.js";
 import type { Happened, Idea, LearnStore, Session } from "./learn-store.js";
 import { Look } from "./look.js";
@@ -121,9 +121,7 @@ export function judgeStage(days: Session[]): Judged | null {
   const seen = days.slice(0, n);
   const entries = seen.flatMap((d) => d.entries);
   const [made, made2x] = [total(entries), sum(entries.map((e) => e.reais2x))];
-  const random = seen.map((d) => d.chance).filter((c) => c.length);
-  const versions = random[0]?.map((_, v) => sum(random.map((c) => c[v]!))) ?? [];
-  const beats = versions.length ? versions.filter((x) => made > x).length / versions.length : 0;
+  const beats = beatsAll(made, seen.map((d) => d.chance).filter((c) => c.length)) ?? 0;
   const reasons: string[] = [];
   if (trades < STAGE.trades) reasons.push(`só ${trades} operações em ${n} pregões (mínimo: ${STAGE.trades})`);
   else {
@@ -169,8 +167,6 @@ interface Deps {
   now: number;
   log(s: string): void;
 }
-
-const seedOf = (s: string) => [...s].reduce((x, c) => (Math.imul(x, 31) + c.charCodeAt(0)) >>> 0, 7);
 
 /** Played as the diary plays the frozen ones. */
 function played(id: string, asset: Asset, run: Run, day: Day, minutes: Minutes, target: Rule["target"]): Session {

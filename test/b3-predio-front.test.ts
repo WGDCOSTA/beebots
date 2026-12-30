@@ -3,7 +3,7 @@ import { ranked, running, said, share, startOf } from "../dashboard/src/predioMo
 import { careersView } from "../src/b3/careers.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 
-const v = careersView({ rules: FROZEN.rules, days: [], retired: [FROZEN.rules[0].method], vault: () => null }, Date.parse("2026-12-30T12:00:00Z"));
+const v = careersView({ rules: FROZEN.rules, days: [], retired: [FROZEN.rules[0].method], vault: () => null, draws: () => new Map() }, Date.parse("2026-12-30T12:00:00Z"));
 
 describe("the page O Prédio", () => {
   it("has words and a bar for every proof, before there is any number", () => {

@@ -86,6 +86,12 @@ export function beatsControl(run: Run, days: Day[], target: Target, seed: number
 /** For one session at a time, to add up later: what each random version made with its trades. Empty without trades. */
 export const chances = (run: Run, day: Day, target: Target, seed: number): number[] => versions(run, [day], target, seed).map((v) => Math.round(100 * v.reais) / 100);
 
+/** Share of the random versions that made less than `made`. `lists`: of `chances`, one for each session with trades. */
+export function beatsAll(made: number, lists: number[][]): number | null {
+  const all = lists[0]?.map((_, v) => lists.reduce((a, x) => a + x[v]!, 0));
+  return all?.length ? all.filter((x) => made > x).length / all.length : null;
+}
+
 const CONTROL = (c: number) => `ganha de só ${pct(c, 1)} das versões com entrada aleatória (mínimo: ${pct(MIN_CONTROL)})`;
 
 export function screen(s: Stats, control: number): { status: "Reprovado" | "Poucos dados" | "Promissor"; reasons: string[] } {

@@ -450,7 +450,10 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
         const v = lab?.vault(method, asset);
         return v ? v.verdict?.passed === true : null;
       };
-      return careersView({ rules: [...FROZEN.rules, ...learned], days: book.joined(diary.days()), retired: d.live.retired().map((r) => r.method), vault }, now());
+      const draws = diary.draws();
+      // The night keeps those of the learned ones with their sessions.
+      for (const { method } of learned) draws.set(method, new Map(book.sessions(method).map((s) => [s.date, s.chance])));
+      return careersView({ rules: [...FROZEN.rules, ...learned], days: book.joined(diary.days()), retired: d.live.retired().map((r) => r.method), vault, draws: (method) => draws.get(method) ?? new Map<string, number[]>() }, now());
     } finally {
       lab?.close();
       book.close();

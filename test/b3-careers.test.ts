@@ -15,7 +15,7 @@ function counting(n: number, reais: (i: number) => number): DiaryDay[] {
   for (let i = 0, d: string = FROZEN.from; i < n; i++, d = nextSession(d)) out.push(day(d, [entry(d, reais(i))]));
   return out;
 }
-const see = (days: DiaryDay[], over: Partial<Parameters<typeof careersView>[0]> = {}) => careersView({ rules: FROZEN.rules, days, retired: [], vault: () => null, ...over }, NOW);
+const see = (days: DiaryDay[], over: Partial<Parameters<typeof careersView>[0]> = {}) => careersView({ rules: FROZEN.rules, days, retired: [], vault: () => null, draws: () => new Map(), ...over }, NOW);
 const first = (days: DiaryDay[], over = {}) => see(days, over).candidates.find((c) => c.id === RULE.method)!;
 const states = (c: ReturnType<typeof first>) => Object.fromEntries(c.proofs.map((p) => [p.id, p.state]));
 
@@ -37,10 +37,22 @@ describe("the careers of the bees", () => {
     expect(see([]).earliest).toBe("2027-03-02");
   });
 
+  it("compares with the random entries, and only when every day with trades has them", () => {
+    const days = counting(NEED.sessions, () => 20);
+    // Of 100 versions, `n` made less in each day.
+    const draws = (n: number, dates = days.map((d) => d.date)) => ({ draws: () => new Map(dates.map((d) => [d, Array.from({ length: 100 }, (_, i) => (i < n ? 5 : 25))])), vault: () => true });
+    const proof = (over: object) => first(days, over).proofs.find((p) => p.id === "sorteio");
+    expect(proof(draws(97))).toMatchObject({ state: "passou", value: 0.97 });
+    expect(proof(draws(90))).toMatchObject({ state: "reprovou", value: 0.9 });
+    expect(proof(draws(97, days.slice(1).map((d) => d.date)))).toMatchObject({ state: "espera", value: null });
+    expect(first(days.slice(0, 5), draws(97)).proofs.find((p) => p.id === "sorteio")).toMatchObject({ state: "espera", value: 0.97 });
+    expect(first(days, draws(97))).toMatchObject({ passed: 6, floor: "entrevista" });
+  });
+
   it("passes or fails each proof by its own numbers", () => {
     const good = first(counting(NEED.sessions, () => 20), { vault: () => true });
     expect(states(good)).toEqual({ pregoes: "passou", operacoes: "passou", custo: "passou", sorteio: "espera", queda: "passou", cofre: "passou" });
-    // One proof is not measured yet: nobody leaves the school without it.
+    // One proof was not measured: nobody leaves the school without it.
     expect([good.passed, good.floor]).toEqual([5, "escola"]);
     expect(states(first(counting(NEED.sessions, () => 1), { vault: () => false }))).toMatchObject({ custo: "reprovou", cofre: "reprovou" });
     // Too deep a fall does not wait for the other proofs.

@@ -1,3 +1,12 @@
+---
+stale-refs:
+  - source: docs/B3_FASE1.md
+    changed_at: "2026-12-30T10:07:37"
+    sections_changed: []
+    summary: externally modified
+---
+
+
 # Laboratório scalper: mini índice e mini dólar
 
 Testa operações curtas, de segundos a minutos, com os negócios reais publicados pela B3. Reprova os métodos que perdem dinheiro depois
@@ -409,11 +418,13 @@ Fica no Painel geral, na aba **O Prédio** (`#/admin/predio`). Só mostra: ningu
   falta para cada uma.
 - **O Prédio**: em que andar está cada abelha. Estágio, experiência e contrato ainda são projeto.
 - **Candidatas**: uma a uma, com até 4 lado a lado.
-- **Regras**: as provas e os limites propostos.
+- **Regras**: as provas e os limites, aprovados pelo dono em 30/12/2026.
 
 As provas são 40 pregões que contam, 30 operações, lucro com o custo em dobro, ganhar de 95% das entradas sorteadas, queda
 dentro do histórico e a prova do cofre. Só valem pregões a partir de 04/01/2027; o que veio antes aparece como **ensaio**.
-A comparação com entradas sorteadas ainda não é medida todas as noites: até lá nenhuma abelha chega à Entrevista.
+A comparação com entradas sorteadas é feita pelo `pnpm b3:scalp diario`: para cada pregão que conta, 200 versões com o mesmo
+número de operações, stop e alvo, em horas e lados sorteados. Fica guardada ao lado do diário e não muda o que ele diz. Se faltar
+um pregão em que a abelha operou, a prova espera.
 
 ## O diário dos sinais
 
