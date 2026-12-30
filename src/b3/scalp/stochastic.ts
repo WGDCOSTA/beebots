@@ -1,7 +1,9 @@
-// The one reading of the page of indicators that beat luck and paid the costs in both old periods: the stochastic of the
+// A reading of the page of indicators that beat luck and seemed to pay the costs in both old periods: the stochastic of the
 // mini index entering overbought on candles of five minutes, six candles later. It was the best of 690 combinations looked
-// at, so it may well be luck: played one trade at a time, at the prices of those years, it lost. It is written down as it was measured: only the sale, no target, out by time. The stop is the
-// owner's and was not in the measure; it is so far away that it should seldom matter. Only watched.
+// at, measured from the close of the candle. From the open of the next one, the first price that can be had, it does not pay
+// in both periods, and played one trade at a time, at the prices of those years, it lost. It is written down as it was
+// measured: only the sale, no target, out by time. The stop is the owner's and was not in the measure; it is so far away that
+// it should seldom matter. Only watched.
 import { read } from "../indicators/calc.js";
 import type { C } from "./candles.js";
 import { COST, type Method } from "./sim.js";

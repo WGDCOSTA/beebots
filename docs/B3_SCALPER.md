@@ -199,7 +199,7 @@ Nenhum sai da faixa do acaso. A absorção no mini índice é a mais promissora,
 - Um stop longe demais fica fora do desenho, para não achatar os candles, mas vem escrito embaixo.
 - O desenho usa a biblioteca gratuita Lightweight Charts™, da TradingView. **Os preços são os do Beebots**, não os da TradingView.
 
-**Como foi contado:** um caso é o candle em que o indicador entra na leitura. O preço é seguido por 1, 3 e 6 candles, dentro do mesmo dia. O acerto é comparado com o de um candle qualquer. A faixa do acaso tem 3 desvios e considera que os casos de um mesmo dia andam juntos. Um ● pede sair dessa faixa e ficar do mesmo lado nas duas épocas. "Pagou o custo" pede também ganho médio maior que entrar e sair nas duas.
+**Como foi contado:** um caso é o candle em que o indicador entra na leitura. A entrada é na abertura do candle seguinte, e o preço é seguido até o fechamento do 1º, 3º e 6º candle, dentro do mesmo dia. O acerto é comparado com o de um candle qualquer. A faixa do acaso tem 3 desvios e considera que os casos de um mesmo dia andam juntos. Um ● pede sair dessa faixa e ficar do mesmo lado nas duas épocas. "Pagou o custo" pede também ganho médio maior que entrar e sair nas duas.
 
 | Ativo | 1 minuto | 5 minutos a 1 hora |
 |---|---|---|
@@ -211,16 +211,16 @@ Nenhum sai da faixa do acaso. A absorção no mini índice é a mais promissora,
 
 | Ativo | Combinações | No acaso | Acertou mais, sem pagar o custo | Errou mais | Pagou o custo |
 |---|---|---|---|---|---|
-| Mini índice | 1.140 | 1.100 | 18 | 19 | 3 |
-| Mini dólar | 1.140 | 1.110 | 13 | 17 | 0 |
-| Ouro | 900 | 314 | 190 | 396 | 0 |
+| Mini índice | 1.140 | 1.112 | 11 | 15 | 2 |
+| Mini dólar | 1.140 | 1.120 | 12 | 8 | 0 |
+| Ouro | 900 | 341 | 180 | 379 | 0 |
 
 - Com mais de mil casos, o acerto ficou entre 43% e 58%. Nenhuma leitura chega perto dos 85% que alguns aplicativos anunciam.
-- Três pagaram, todas no mini índice: estocástico sobrecomprado em 5 minutos, 6 candles depois (52,9% de 4.716 casos); Ultimate sobrecomprado em 5 minutos, 3 candles depois (55,3% de 970); e SuperTrend virando para baixo em 30 minutos, 6 candles depois (61,1% de 252). Em 3.180 combinações, isso pode ser sorte. O estocástico está [em observação](#o-estocástico-em-observação) desde a versão 6 das regras.
-  **Correção de 30/12/2026:** a conta parte do fechamento do candle, um preço que não se consegue na prática. Com entrada na abertura do candle seguinte, o estocástico fica em −1,4 e +0,9 ponto por operação, e o Ultimate em −7,0 e −4,0. Só o SuperTrend se mantém (+145 e +219 pontos), com 253 casos e margem de erro maior que o ganho. A página ainda mostra os três como "pagou o custo".
+- Duas pagaram, ambas no mini índice, 6 candles depois: SuperTrend virando para baixo em 30 minutos (61,1% de 252 casos) e ADX de alta em 60 minutos (64,9% de 94). São poucos casos, e em 3.180 combinações isso pode ser sorte.
+- **Medição refeita em 30/12/2026.** Antes a conta partia do fechamento do candle, um preço que não se consegue na prática. O estocástico e o Ultimate sobrecomprados em 5 minutos apareciam como "pagou o custo". Com a entrada na abertura do candle seguinte, o ganho médio deles fica em 16,1 e 18,4 pontos, e em 10,5 e 13,5, contra 17,5 de custo: não pagam nas duas épocas.
 - No ouro, seguir a tendência costumou errar mais que o acaso, e apostar na volta acertou um pouco mais, mas o ganho médio é menor que o custo de US$ 0,65 por onça.
 - O placar das famílias não acertou mais que o acaso no mini índice. Juntar indicadores não criou uma vantagem.
-- **O que funcionou foi medir a agitação:** com o ATR alto, o preço andou depois de 1,04 a 1,49 vez o comum, quase sempre acima de 1,15, nos três ativos. Isso ajuda no tamanho do stop, não no lado.
+- **O que funcionou foi medir a agitação:** com o ATR alto, o preço andou depois de 1,03 a 1,48 vez o comum, quase sempre acima de 1,15, nos três ativos. Isso ajuda no tamanho do stop, não no lado.
 
 **Correção:** no mini índice, os candles de 2010 a 2014 não trazem o volume de verdade. O MFI tinha sido medido com eles. Agora, tudo o que usa volume no mini índice, e também o placar, conta só de jun/2021 a out/2023, em duas metades.
 
@@ -738,7 +738,8 @@ originais ganharam R$ 4.691; as outras dezesseis perderam R$ 7.042.
 
 #### O estocástico em observação
 
-A única leitura da página de indicadores que pagou o custo virou a regra **Estocástico sobrecomprado, 30 minutos** (abelha Gangorra), para descobrir com dias novos se era sorte.
+Uma leitura da página de indicadores que parecia pagar o custo virou a regra **Estocástico sobrecomprado, 30 minutos** (abelha Gangorra), para descobrir com dias novos se era sorte.
+**Desde 30/12/2026 sabemos que ela não paga:** com a entrada na abertura do candle seguinte, o ganho médio não passa do custo nas duas épocas. Ela continua em treino, sem mudança.
 Vende 1 mini índice quando o estocástico de 5 minutos entra em 80 ou mais e sai 6 candles depois, sem alvo. O stop é de R$ 1.000 por contrato (5.000 pontos). Ele não fazia parte
 da medição e fica longe para quase nunca interferir.
 
@@ -797,7 +798,7 @@ A pedido do dono, em 30/12/2026. **Nada foi importado, e nenhuma regra mudou.**
 No SAR, 32 candles diferem; as três têm pequenas variações do método.
 
 **O acerto dos novos:** 66 indicadores da trading-signals e 54 padrões de candle da TA-Lib, com o ajuste de fábrica e a leitura da própria biblioteca, fixados antes de ver os resultados. Mesmos dados, prazos e critérios da
-[página de indicadores](#a-página-de-indicadores), sem o ouro em 1 minuto. Para saber o que a sorte daria, as mesmas entradas foram repetidas em outros dias.
+[página de indicadores](#a-página-de-indicadores), sem o ouro em 1 minuto. A entrada foi no fechamento do candle, como a página fazia até este estudo. Para saber o que a sorte daria, as mesmas entradas foram repetidas em outros dias.
 
 | 7.313 combinações | Encontradas | A sorte daria |
 |---|---|---|

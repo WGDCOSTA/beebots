@@ -1,5 +1,6 @@
 // How often each reading came true, counted once over the old years and kept in `counts.ts` (docs/B3_SCALPER.md, "A página de
-// indicadores"). A case is a candle that enters a reading; the price is followed for so many candles, within the same day.
+// indicadores"). A case is a candle that enters a reading; the price is followed from the open of the next candle, the first
+// price that can be had, to the close of so many candles later, within the same day.
 import type { Asset } from "../scalp/download.js";
 import { specOf, type Id } from "./calc.js";
 

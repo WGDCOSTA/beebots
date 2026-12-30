@@ -30,7 +30,7 @@ export const GENERATIONS: ReadonlyArray<{ id: GenerationId; name: string; date: 
   { id: "publicas", name: "Métodos públicos", date: "2026-12-27", about: "Como os autores descrevem. Ganharam em dezembro de 2026 e perdem nos anos antigos." },
   { id: "refeitas", name: "Refeitas aqui", date: "2026-12-27", about: "Os métodos públicos refeitos com outros filtros e saídas, em 8,75 milhões de versões por mercado." },
   { id: "ouro", name: "Ouro", date: "2026-12-27", about: "Saíram de cerca de 700 mil combinações. Têm conta e limites próprios." },
-  { id: "pagina", name: "Página Indicadores", date: "2026-12-28", about: "A única leitura daquela página que pagou o custo. Está aqui para descobrir se era sorte." },
+  { id: "pagina", name: "Página Indicadores", date: "2026-12-28", about: "Uma leitura daquela página que parecia pagar o custo. Medida de novo em 30/12/2026, com entrada na abertura do candle seguinte, não paga." },
   { id: "noite", name: "Bolsa americana", date: "2026-12-28", about: "Do estudo de quanto a noite nos Estados Unidos mexe com o mini dólar." },
   { id: "forex", name: "Forex", date: "2026-12-28", about: "Saíram de cerca de 8 milhões de testes em 10 pares de moedas. Têm conta e limites próprios." },
   { id: "indices", name: "EUA e índices", date: "2026-12-29", about: "Sobrou uma só, de uma busca em oito bolsas. Ganhou pouco em todos os períodos, também em 2001-2010, que a busca não viu. Dura dias e tem conta própria." },

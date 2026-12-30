@@ -186,7 +186,7 @@ function verdict(p: Past, b: Board, m: M): string {
 
 /** From 30% to 70%. */
 const place = (x: number) => `${Math.max(0, Math.min(100, ((x - 0.3) / 0.4) * 100))}%`;
-const KEY = "Bolinha: o acerto. Faixa cinza: o que o acaso daria. ●: saiu do acaso nas duas épocas. Linha do meio: 50%.";
+const KEY = "Entrada na abertura do candle seguinte. Bolinha: o acerto. Faixa cinza: o que o acaso daria. ●: saiu do acaso nas duas épocas. Linha do meio: 50%.";
 
 const Mark = ({ name, p }: { name: string; p: Past }) => (
   <li title={`${number(p.n)} casos`}>
@@ -413,7 +413,7 @@ export function Everything({ b }: { b: Board }) {
       <summary>Ver o acerto de todas as leituras, em candles de {sizeName(b.minutes)}</summary>
       <Table
         head={["Leitura", "Vezes", ...AFTER.map((n) => `${candles(n)} depois`)]}
-        caption={`Embaixo de cada acerto, a média em ${m.unit} de cada época, antes do custo de ${number(b.cost, m.points || 1)}. ▸ marca as leituras de agora. Todos os casos entram na conta; quem faz uma operação por vez pode ganhar menos. Os que não dizem o lado mostram quanto o preço andou: 1× é o comum.`}
+        caption={`A entrada é na abertura do candle seguinte à leitura. Embaixo de cada acerto, a média em ${m.unit} de cada época, antes do custo de ${number(b.cost, m.points || 1)}. ▸ marca as leituras de agora. Todos os casos entram na conta; quem faz uma operação por vez pode ganhar menos. Os que não dizem o lado mostram quanto o preço andou: 1× é o comum.`}
       >
         {rows.map((r) => (
           <tr key={`${r.i.id}${r.side}`} className="b3-row">
