@@ -109,6 +109,11 @@ const REASONS: Record<string, Reason> = {
     buy: "Esta regra só vende.",
     sell: "O estocástico de 14 candles acabou de passar de 80: preço perto da máxima recente. Sai em 30 minutos, com stop de R$ 1.000 por contrato e sem alvo.",
   },
+  "dia-decidido": {
+    from: 10, until: 16,
+    buy: "O dia se decidiu para cima. A soma de 13 leituras, como a alta desde a abertura, a distância do preço médio do dia, das médias de 21 e 200 e o IFR de 14, está entre as mais fortes. Depois de ontem estreito, ou à tarde, algumas pesam mais. Confere a cada meia hora, até 15h30, e fica até o fim do dia.",
+    sell: "O dia se decidiu para baixo. A soma de 13 leituras, como a queda desde a abertura, a distância do preço médio do dia, das médias de 21 e 200 e o IFR de 14, está entre as mais fortes. Depois de ontem estreito, ou à tarde, algumas pesam mais. Confere a cada meia hora, até 15h30, e fica até o fim do dia.",
+  },
   "vwap-macd": {
     buy: "O dia sobe, com o MACD para cima e as médias de 20 e 80 para baixo. O preço recuou de 1,5 desvio acima da VWAP: compra o recuo.",
     sell: "O dia cai, com o MACD para baixo e as médias de 20 e 80 para cima. O preço recuou de 1,5 desvio abaixo da VWAP: vende o repique.",

@@ -33,7 +33,7 @@ A página mostra, de cima para baixo:
 
 Um alerta da Gazeta e um erro do programa aparecem no alto. Os avisos de manutenção ficam juntos em uma linha.
 
-- São **25 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; dezenove estão **em treino**, e o dinheiro delas não entra na conta do time.
+- São **26 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; vinte estão **em treino**, e o dinheiro delas não entra na conta do time.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
@@ -91,7 +91,7 @@ Para funcionar, precisa de duas coisas:
 - Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
 - **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
 - O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As dezenove regras em observação ficam recolhidas, sem convite e sem som.
+- As vinte regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
@@ -424,7 +424,7 @@ Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regr
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras dezenove regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras vinte regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -442,7 +442,7 @@ São muitas medidas juntas, então algumas vão parecer boas por sorte. Só com 
 
 Os valores são de 1 contrato, depois dos custos e antes do imposto de renda.
 
-A lista mostra **o melhor teste de cada um dos 74 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
+A lista mostra **o melhor teste de cada um dos 75 métodos**. Isso favorece todos eles: cada um foi testado em 3 tempos e várias saídas, e
 aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 
 - **Acerto** e **Empata em** se leem juntos. Um método que acerta 60% parece bom, mas perde dinheiro se empata em 65%. O acerto precisa
@@ -462,7 +462,7 @@ aparece só a que deu mais certo. Toque em **Todos os testes** para ver o resto.
 |---|---|
 | · Poucos dados | Menos de 30 operações ou de 15 pregões. Lucro aqui não quer dizer nada |
 | ○ Reprovado | Perdeu dinheiro depois dos custos, não ganhou das entradas aleatórias, ou perdeu nos anos antigos |
-| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 3.108 testes, alguns passam só por sorte |
+| ◆ Promissor | Passou em um mês. **Isso não prova que funciona**: com 3.150 testes, alguns passam só por sorte |
 | ◆ Pronto para o cofre | Passou nas provas com 12 meses de candles |
 | ● Aprovado | Passou também no cofre. O próximo passo é acompanhar ao vivo, sem dinheiro |
 
@@ -768,6 +768,57 @@ nunca tinha usado, no máximo 5% de 10.000 sorteios de vendas nos mesmos horári
 
 **Não passou.** Ganhou nos anos em que foi encontrada e, nos seis anos que ela nunca tinha visto, foi igual a vender ao acaso. Não virou regra nem abelha. O ADX de 60 minutos, a outra leitura que pagou o custo, não foi testado como operação.
 Os preços do contrato cheio foram ajustados para o nível de hoje, e o começo da série tinha menos negócios.
+
+#### A prova de 2014 a 2018
+
+A pedido do dono, em 30/12/2026. O plano era usar 2004 a 2010 como prova extra, mas a maioria das regras em treino já tinha sido escolhida ou filtrada com parte desses anos.
+Usamos um período que **nenhuma busca nossa tinha visto**: mini índice de jul/2014 a out/2018 (1.020 pregões) e mini dólar de jan/2014 a mai/2017 (722 pregões).
+
+**De onde vêm os preços:** um arquivo público traz indicadores de cada minuto, sem os preços. Com o Momentum, o Bulls Power e o Bears Power dá para recuperar abertura, máxima, mínima e fechamento.
+No trecho em comum com outras fontes, a correlação entre os movimentos de 5 minutos foi de 0,95 no índice e 0,83 no dólar. No dólar, 86% dos fechamentos são idênticos, fora o ajuste do contrato. Dias com mais de 5% de minutos ruins saíram.
+
+**Critérios escritos antes:** lucro com custos, lucro com o dobro dos custos e, no máximo, 5% de 10.000 sorteios (mesmo lado e mesmos horários) iguais ou melhores. 1 contrato, com os preços do índice levados ao nível de hoje (× 2,5).
+
+| Mini índice | Fase | Operações | Acerto | Total | Dobro dos custos | Maior queda | Sorteios | Passou |
+|---|---|---|---|---|---|---|---|---|
+| Recuo à média de 21 | Time | 425 | 36,9% | +R$ 10.241 | +R$ 8.841 | R$ 1.628 | 1,6% | ✓ |
+| Engolfo da manhã | Time | 645 | 53,3% | +R$ 10.801 | +R$ 9.504 | R$ 3.742 | 0,6% | ✓ |
+| Varrida após queda | Time | 692 | 41,5% | +R$ 13.111 | +R$ 11.180 | R$ 2.357 | 0,0% | ✓ |
+| DI ao meio-dia | Treino | 288 | 43,8% | +R$ 9.372 | +R$ 8.364 | R$ 1.787 | 1,9% | ✓ |
+| Varrida, stop de R$ 1.000 | Treino | 500 | 60,0% | +R$ 13.769 | +R$ 12.279 | R$ 4.106 | 0,1% | ✓ |
+| IFR3 no topo | Treino | 485 | 42,9% | +R$ 5.586 | +R$ 4.184 | R$ 2.628 | 0,3% | ✓ |
+| Repique na média de 21 | Treino | 527 | 30,7% | +R$ 7.000 | +R$ 5.155 | R$ 2.699 | 11,8% | ✗ |
+| Contra a perda da VWAP | Treino | 472 | 38,6% | +R$ 2.259 | +R$ 475 | R$ 3.026 | 24,7% | ✗ |
+| Contra a virada do MACD | Treino | 585 | 46,2% | −R$ 1.517 | −R$ 3.565 | R$ 5.682 | 65,8% | ✗ |
+| Estocástico (Gangorra) | Treino | 3.370 | 47,1% | −R$ 11.847 | −R$ 23.642 | R$ 13.658 | 59,3% | ✗ |
+
+Com os preços da época, sem o ajuste, o ganho cai para cerca de um terço: as três do time e o DI continuam positivos com o dobro dos custos, e a varrida larga também; o IFR3 fica no zero.
+
+**No mini dólar, nenhuma das 11 regras de 5 minutos passou.** Todas perdem com o dobro dos custos. As três do time deram −R$ 1.497, −R$ 977 e +R$ 3.446. Elas nasceram de 2017 a 2019, e o ganho que mostravam ali pode ter sido sorte ou coisa daqueles anos.
+
+Nenhuma abelha saiu nem mudou de fase por causa desta prova: a decisão é do dono. O período agora foi visto e **não serve mais de prova** para regras novas.
+
+#### A estratégia própria: Dia decidido
+
+É a abelha **Timoneira**, em treino desde a versão 7 das regras (`src/b3/scalp/decided.ts`). A cada meia hora, das 10h às 15h30, soma 13 leituras do mini índice em candles de 5 minutos: a última meia hora e hora, a alta ou queda desde a abertura,
+o salto da abertura, o dia e a semana anteriores, o lugar no dia, a distância do preço médio do dia e das médias de 21 e 200, o IFR de 14 e as varridas de ontem. Algumas pesam mais depois de um dia estreito ou à tarde.
+Entra a mercado quando a soma está entre as 10% mais fortes, a favor dela, e fica até o fim do pregão. O stop é metade da amplitude de um dia comum, no máximo R$ 1.000 por contrato. O limite de queda é R$ 3.350.
+
+Os pesos foram aprendidos em 2004 a 2014 e 2021 a 2023. Testamos 12 versões por mercado, escolhemos uma e a congelamos **antes** de abrir 2014 a 2018. Como eram duas candidatas por mercado, o limite dos sorteios caiu para 2,5%.
+
+| Mini índice | Operações | Acerto | Total | Dobro dos custos | Maior queda |
+|---|---|---|---|---|---|
+| Out/2004 a jun/2014 (criação) | 989 | 54,6% | +R$ 31.445 | +R$ 27.983 | R$ 4.577 |
+| **Jul/2014 a out/2018 (prova)** | 418 | 54,1% | **+R$ 12.911** | +R$ 11.448 | R$ 1.742 |
+| Jun/2021 a out/2023 (criação) | 148 | 46,6% | **−R$ 1.927** | −R$ 2.445 | R$ 3.096 |
+| Dezembro de 2026, 19 pregões | 2 | 0% | −R$ 252 | −R$ 259 | R$ 252 |
+
+Na prova, 0,2% dos sorteios fizeram igual ou melhor. Entrando 5 minutos depois, ainda ganharia R$ 9.807. **Mas perdeu no período mais recente, mesmo tendo aprendido com ele**: das 12 versões, as 12 perderam ali. Pode ser que o mercado
+tenha mudado. Por isso só treina.
+
+- **No mini dólar** a mesma ideia não passou: 368 operações, −R$ 1.153.
+- **O Conselho** foi a segunda candidata: seguir uma regra só quando outra tinha entrado do mesmo lado na última hora. Passou no mini índice (+R$ 14.861, sorteios 0,4%), mas quase só repete as abelhas que já existem e rende menos por operação que
+  as boas entre elas. Com os preços da época e o dobro dos custos, perde. Não entrou. No mini dólar perdeu R$ 2.987.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado

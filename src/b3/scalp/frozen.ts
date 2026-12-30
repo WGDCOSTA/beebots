@@ -19,8 +19,8 @@ export interface Rule {
 const rule = (asset: Asset, method: string, target: Rule["target"], fall: number, watch = false, minutes: Minutes = 5): Rule => ({ asset, minutes, method, target, fall, watch });
 
 export const FROZEN = {
-  /** 2: four more to watch; 3: a fifth; 4: six more; 5: seven more, four of them on candles of 1 or 2 minutes; 6: one reading of the page of indicators. All before the first session that counts. The six are the same as in version 1. */
-  version: 6,
+  /** 2: four more to watch; 3: a fifth; 4: six more; 5: seven more, four of them on candles of 1 or 2 minutes; 6: one reading of the page of indicators; 7: one of our own that adds thirteen measures. All before the first session that counts. The six are the same as in version 1. */
+  version: 7,
   /** The first session that counts. December 2026 was already looked at while the rules were chosen. */
   from: "2027-01-04",
   rules: [
@@ -50,5 +50,6 @@ export const FROZEN = {
     rule("WDO", "vwap-topo", "curto", 3300, true),
     rule("WDO", "vwap-macd", "longo", 3700, true),
     rule("WIN", "estocastico-topo", "longo", 5500, true),
+    rule("WIN", "dia-decidido", "longo", 3350, true),
   ],
 } as const satisfies { version: number; from: string; rules: readonly Rule[] };

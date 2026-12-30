@@ -29,10 +29,10 @@ function play(id: string, rows: Row[], before: C[], from = "09:00", tick = 1, vo
 describe("methods made here", () => {
   it("are twenty-two, known to come from the old years, and held until their stop, target or the close", () => {
     expect(OWN).toHaveLength(22);
-    expect(METHODS).toHaveLength(74);
-    expect(new Set(METHODS.map((m) => m.id)).size).toBe(74);
+    expect(METHODS).toHaveLength(75);
+    expect(new Set(METHODS.map((m) => m.id)).size).toBe(75);
     expect(OWN.every((m) => m.fromOld && m.hold === Infinity)).toBe(true);
-    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(23);
+    expect(METHODS.filter((m) => m.fromOld)).toHaveLength(24);
   });
   it("wait for five sessions of the same contract", () => {
     const sweep: Row[] = [[9950, 9960, 9850, 9880], [9880, 9960, 9870, 9950]];

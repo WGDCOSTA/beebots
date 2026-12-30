@@ -334,7 +334,7 @@ function Practice({ t, s, owl, old }: { t: TeamView; s: Signals; owl: NightView[
       <details>
         <summary>De onde vieram as abelhas em treino</summary>
         <p className="b3-lead">
-          Seguem regras em observação: juntas, devem dar cerca de 14 operações por dia, além das 2 do time. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Gangorra segue uma leitura do estocástico achada na página Indicadores; medida de novo, com a entrada no candle seguinte, ela não paga o custo. A Coruja segue a noite do S&P 500 e tem conta e limite próprios.
+          Seguem regras em observação: juntas, devem dar cerca de 14 operações por dia, além das 2 do time. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Gangorra segue uma leitura do estocástico achada na página Indicadores; medida de novo, com a entrada no candle seguinte, ela não paga o custo. A Timoneira segue a nossa estratégia própria, que soma 13 leituras: ganhou de 2014 a 2018 e perdeu de 2021 a 2023. A Coruja segue a noite do S&P 500 e tem conta e limite próprios.
         </p>
       </details>
     </section>

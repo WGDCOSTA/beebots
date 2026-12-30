@@ -8,6 +8,7 @@ import { IDEAS } from "./ideas.js";
 import { OWN } from "./own.js";
 import { turned } from "./look.js";
 import type { Method, Order } from "./sim.js";
+import { decidedDay } from "./decided.js";
 import { stochasticTop } from "./stochastic.js";
 
 /** The order wanted at this close. `level` null = market. */
@@ -253,4 +254,4 @@ const vwapPullback = setup(
 );
 
 export const SETUPS: Method[] = [setup91, setup92, pontoContinuo, holyGrail, secondEntry, openingRange, vwapPullback];
-export const METHODS: Method[] = [classic, pcm, ...SETUPS, ...IDEAS, ...OWN, stochasticTop];
+export const METHODS: Method[] = [classic, pcm, ...SETUPS, ...IDEAS, ...OWN, stochasticTop, decidedDay];
