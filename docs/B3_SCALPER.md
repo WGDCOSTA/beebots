@@ -1,12 +1,3 @@
----
-stale-refs:
-  - source: docs/B3_FASE1.md
-    changed_at: "2026-12-30T17:32:01"
-    sections_changed: []
-    summary: externally modified
----
-
-
 # Laboratório scalper: mini índice e mini dólar
 
 Testa operações curtas, de segundos a minutos, com os negócios reais publicados pela B3. Reprova os métodos que perdem dinheiro depois
