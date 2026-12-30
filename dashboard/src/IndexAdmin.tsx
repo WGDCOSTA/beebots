@@ -67,7 +67,7 @@ function Abroad() {
   ];
   const famous = FAMOUS.flatMap((id) => w.markets.filter((x) => x.id === id && x.day !== null)).sort((a, b) => b.day! - a.day!);
   return (
-    <div className="cx-grid">
+    <>
       <Card title="Quem subiu e quem caiu" sub="Na última sessão de cada bolsa. Só para consulta: até 20 minutos de atraso." wide>
         <HBars format={(x) => move(x / 100)} rows={famous.map((x) => ({ label: x.name, value: 100 * x.day!, sub: x.phase ? STATES[x.phase.state] : undefined, color: x.day! >= 0 ? "var(--good)" : "var(--critical)" }))} />
       </Card>
@@ -79,7 +79,7 @@ function Abroad() {
       <p className="dim small">
         Os feriados, o mapa e os relógios estão em <a href="#/b3/mercados">Mercados do mundo</a>.
       </p>
-    </div>
+    </>
   );
 }
 
@@ -97,12 +97,12 @@ const marketOf = (m: IndicesView) => (
             { key: "above", label: "Média de 200 dias", value: (r) => (r.above === null ? "–" : r.above ? "▲ Acima: só compra" : "▼ Abaixo: só vende") },
             { key: "mean", label: "Média de 5 dias", num: true, value: (r) => r.reading?.mean5 ?? null, render: (r) => (r.reading ? priceOf(r.id, r.reading.mean5) : "–") },
             { key: "usual", label: "Anda num dia comum", num: true, value: (r) => r.reading?.usual ?? null, render: (r) => (r.reading ? `${number(r.reading.usual)} pontos` : "–") },
-            { key: "says", label: "O que a regra diz", value: saysOf },
+            { key: "says", label: "O que a regra espera", value: (r) => (!r.reading || r.next ? saysOf(r) : r.above ? "Queda forte: força abaixo de 20" : "Alta forte: força acima de 80") },
           ]}
         />
       </Card>
+      <Abroad />
     </div>
-    <Abroad />
   </>
 );
 

@@ -148,6 +148,11 @@ export function Card({ title, sub, wide, children }: { title: string; sub?: stri
 const used = (x: { room: number; limits: { day: number } }) => Math.max(0, x.limits.day - x.room);
 const openText = (t: FxMetrics["totals"]) => (!t.open ? "Nenhuma" : t.floating === null ? "Sem preço" : big(t.floating));
 
+const NONE = (
+  <div className="cx-empty" style={{ height: 220 }}>
+    A linha começa na primeira operação encerrada.
+  </div>
+);
 const Main: Part = ({ m, desk, span }) => {
   const { totals: t, series: s } = m;
   const halves = desk.halves(m);
@@ -183,17 +188,21 @@ const Main: Part = ({ m, desk, span }) => {
       </div>
       <div className="cx-grid">
         <Card title={desk.balanceTitle} sub={desk.balanceSub}>
-          <LineChart x={m.buckets} bucketMs={m.bucketMs} series={[{ id: "total", label: "Saldo", color: SERIES[0]!, values: s.total }]} format={gain} axis={axis} />
+          {t.ever ? (
+            <LineChart x={m.buckets} bucketMs={m.bucketMs} series={[{ id: "total", label: "Saldo", color: SERIES[0]!, values: s.total }]} format={gain} axis={axis} />
+          ) : (
+            NONE
+          )}
         </Card>
         {m.bees.length > 1 && (
           <Card title="Saldo de cada abelha" sub="Em reais. Toque em um nome para esconder ou mostrar.">
-            <LineChart x={m.buckets} bucketMs={m.bucketMs} series={m.bees.map((b) => ({ id: b.id, label: beeName(b.id), color: inkOf(m, b.id), values: s.byBee[b.id]! }))} format={gain} axis={axis} />
+            {t.ever ? <LineChart x={m.buckets} bucketMs={m.bucketMs} series={m.bees.map((b) => ({ id: b.id, label: beeName(b.id), color: inkOf(m, b.id), values: s.byBee[b.id]! }))} format={gain} axis={axis} /> : NONE}
           </Card>
         )}
         <Card title="Resultado por período" sub="O que fechou em cada coluna, com custos, em reais.">
           <PnlBars x={m.buckets} bucketMs={m.bucketMs} values={s.net} format={gain} axis={axis} />
         </Card>
-        <Card title="Sinais por período" sub="O que as abelhas fizeram com cada sinal da regra.">
+        <Card title="Sinais por período" sub="O que as abelhas fizeram com cada sinal da regra." wide={m.bees.length === 1}>
           <StackedBars x={m.buckets} bucketMs={m.bucketMs} format={(x) => number(x)} series={[{ id: "went", label: "Seguidos", color: SERIES[0]!, values: s.went }, { id: "out", label: "Deixados de fora", color: SERIES[1]!, values: s.out }]} />
         </Card>
         <Card title="Abelhas" sub={`Resultado de ${span}; saldo e maior queda desde o começo.`} wide>
