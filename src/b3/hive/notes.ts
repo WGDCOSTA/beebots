@@ -6,7 +6,7 @@ import type { DiaryDay, Entry } from "../scalp/diary-store.js";
 import type { Asset } from "../scalp/download.js";
 import type { Happened } from "../scalp/learn-store.js";
 import { COST, type Why } from "../scalp/sim.js";
-import { ENOUGH, factsOf, meetings, SIGHTS, type BeeFact, type Past } from "./facts.js";
+import { ENOUGH, factsOf, meetings, SIGHTS, type BeeFact, type Past, type SightId } from "./facts.js";
 
 export interface Note {
   /** The same for the same thing told again. */
@@ -31,18 +31,30 @@ const count = (n: number, one: string, many: string) => `${number(n)} ${n === 1 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 const percent = (x: number) => signed(x, `${number(Math.abs(100 * x), 2)}%`);
 
+/** "agitado", or "agitado em 2 de 3" when it was not always so. */
+const split = (of: boolean[], yes: string, no: string) => {
+  const n = of.filter(Boolean).length;
+  return n === of.length ? yes : n ? `${yes} em ${n} de ${of.length}` : no;
+};
+
 function bee(asset: Asset, entries: Entry[], known: BeeFact): string {
   const total = sum(entries.map((e) => e.trade.points));
   const said = [
     `Fiz ${count(entries.length, "operação", "operações")} no ${MARKET[asset]}, com 1 contrato: ${points(total)} pontos, ${reais(total * COST[asset].point)} brutos e ${reais(sum(entries.map((e) => e.trade.reais)))} com as taxas.`,
     `${entries.map((e) => `${e.trade.side > 0 ? "Compra" : "Venda"}, ${LEFT[e.trade.why]}: ${points(e.trade.points)}`).join(". ")}.`,
   ];
-  const flow = entries.map(SIGHTS[0].is).filter((x) => x !== null);
+  const seen = (id: SightId) => entries.map(SIGHTS.find((s) => s.id === id)!.is).filter((x) => x !== null);
+  const flow = seen("agressores");
   if (flow.length) said.push(`Os agressores estavam a meu favor em ${flow.filter(Boolean).length} de ${flow.length}.`);
+  const [busy, going] = [seen("agitado"), seen("tendencia")];
+  if (busy.length) said.push(`O mercado estava ${split(busy, "agitado", "calmo")} e ${split(going, "em tendência", "de lado")} quando entrei.`);
   if (known.trades > entries.length) {
     said.push(`Na memória tenho ${count(known.trades, "operação", "operações")}, ${count(known.won, "ganha", "ganhas")}: ${points(known.points)} pontos, ${reais(known.reais)} com as taxas.`);
-    const { yes, no } = known.sights.agressores;
-    if (yes.trades && no.trades) said.push(`Com os agressores a favor ganhei ${yes.won} de ${yes.trades}; contra, ${no.won} de ${no.trades}.`);
+    for (const [id, one, other] of [["agressores", "Com os agressores a favor", "contra"], ["agitado", "Com o mercado agitado", "calmo"], ["tendencia", "Com o mercado em tendência", "de lado"]] as const) {
+      const { yes, no } = known.sights[id];
+      // Few trades split in two say even less: the table on the page has them.
+      if (yes.trades && no.trades && (id === "agressores" || known.trades >= ENOUGH)) said.push(`${one} ganhei ${yes.won} de ${yes.trades}; ${other}, ${no.won} de ${no.trades}.`);
+    }
   }
   if (known.trades < ENOUGH) said.push("Ainda é pouco para concluir.");
   return said.join(" ");

@@ -3,6 +3,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { Climate } from "./change.js";
 import type { Asset } from "./download.js";
 import { FROZEN } from "./frozen.js";
 import type { Source } from "./lab.js";
@@ -17,6 +18,8 @@ export interface Entry {
   /** With twice the costs. */
   reais2x: number;
   markers: Record<string, number | null>;
+  /** What the market was like at that close, on the rule's own candles. Not there in what older programs wrote. */
+  climate?: Climate[];
 }
 export interface DiaryDay {
   asset: Asset;

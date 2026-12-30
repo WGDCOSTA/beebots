@@ -262,7 +262,7 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 
 `#/b3/colmeia` mostra o que as abelhas do mini índice e do mini dólar contam umas às outras depois de cada pregão do diário (`pnpm b3:scalp diario`), e o que ficou na memória.
 
-- **Memória:** o mesmo tipo de grafo das abelhas de cripto, em `colmeia.sqlite`. Guarda só o que foi medido: resultado de cada abelha, com os agressores a favor ou contra, volume e hora; quem entra junto; os padrões dos agressores; o destino das ideias; e os alertas de notícia. É refeita a partir do diário, sem contar nada duas vezes.
+- **Memória:** o mesmo tipo de grafo das abelhas de cripto, em `colmeia.sqlite`. Guarda só o que foi medido: resultado de cada abelha, com os agressores a favor ou contra, volume, hora e tipo de mercado; quem entra junto; os padrões dos agressores; o destino das ideias; e os alertas de notícia. É refeita a partir do diário, sem contar nada duas vezes.
 - **Recados das abelhas:** frases prontas, preenchidas com os números do diário, com 1 contrato. Quem entrou até 30 minutos depois de outra responde a ela. Não custam nada.
 - **Conversa das IAs:** cada IA com chave comenta na sua vez, lendo as anteriores; depois, havendo duas ou mais, cada uma responde uma vez. A tela marca "Opinião da IA" e avisa quando um número citado não está nos dados.
 - **Teto por dia:** começa em zero, com as IAs desligadas. As opções são US$ 0,25, 0,50, 1 e 2, somando todas. Uma pergunta só começa se o pior custo estimado couber; se a resposta se perder, conta esse pior custo. O botão Analisar tem limite próprio.
@@ -270,7 +270,11 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 
 A colmeia só observa: não abre operação, não muda limite nem altera regra, e um teste do código confere isso. As lições das IAs são opiniões, ainda sem prova.
 
-**Limites:** só entram o mini índice e o mini dólar. O tipo de dia (agitado, calmo) ainda não entra. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
+**Limites:** só entram o mini índice e o mini dólar. O tipo de mercado só existe nos pregões escritos a partir de 30/12/2026. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
+
+- **Tipo de mercado:** o diário guarda, para cada operação, se o mercado estava agitado ou calmo e em tendência ou de lado no fechamento que deu o sinal, nos candles da própria regra. É a mesma medida das ideias “só com mercado agitado”. Só observa: nenhuma regra muda por causa disso.
+
+`#/b3/colmeia/mapa` é o mapa ao vivo: o caminho de cada ideia por seis paradas (nasceu, passado, estágio, vaga, time e prova). Toque em uma ideia para ler o motivo, os números de cada parada e por que ela parou. A página se atualiza a cada 30 segundos, mas as ideias só andam quando o diário roda. A conversa ainda não cria ideias, e o mapa diz isso.
 
 ### O placar: você, o Claude e o contrário do Claude
 

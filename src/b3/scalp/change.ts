@@ -61,6 +61,13 @@ export function climateOf(x: Look): Climate[] {
   return [x.atr(14) >= x.mean(USUAL, 0, (c) => c.h - c.l) ? "agitado" : "calmo", x.choppiness(14) < SIDEWAYS ? "tendencia" : "lateral"];
 }
 
+/** The same at the close `at`, on the candles that a rule reads: what an idea "only in this market" would have seen there. */
+export function climateAt(at: number, day: C[], past: C[], tick: number): Climate[] {
+  const look = new Look(past, tick);
+  for (const c of day) if (c.end <= at) look.add(c);
+  return climateOf(look);
+}
+
 const hourOf = (ts: number) => ((ts - 3 * 3_600_000) % 86_400_000) / 3_600_000;
 
 function farther(o: Order, c: C, times: number): Order {

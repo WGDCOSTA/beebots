@@ -22,6 +22,17 @@ const STATE: Record<HiveView["ai"]["state"], string> = {
   pronta: "● A conversa do último pregão terminou.",
 };
 
+export const HiveNav = ({ at }: { at: "conversa" | "mapa" }) => (
+  <nav className="b3-colmeia-nav" aria-label="Colmeia">
+    <a href="#/b3/colmeia" aria-current={at === "conversa" ? "page" : undefined}>
+      Conversa e memória
+    </a>
+    <a href="#/b3/colmeia/mapa" aria-current={at === "mapa" ? "page" : undefined}>
+      Mapa ao vivo
+    </a>
+  </nav>
+);
+
 export function B3Hive() {
   const [view, setView] = useState<HiveView | "login" | null>(null);
   const [offline, setOffline] = useState(false);
@@ -57,6 +68,7 @@ export function B3Hive() {
   return (
     <main className="b3 b3-colmeia">
       <Head tab="colmeia" onLeft={view ? () => void ask() : undefined} />
+      <HiveNav at="conversa" />
       {offline && (
         <p className="b3-warning" role="alert">
           ■ Sem conexão com o Beebots B3. Abra o atalho Beebots B3.
@@ -168,6 +180,7 @@ function Memory({ view }: { view: HiveView }) {
   const { facts, lessons, enough } = view;
   const [asset, setAsset] = useState<Asset>("WIN");
   const bees = facts.bees.filter((b) => b.asset === asset && b.trades).sort((a, b) => b.trades - a.trades);
+  const climates = bees.filter((b) => b.sights.agitado.yes.trades + b.sights.agitado.no.trades);
   const patterns = facts.patterns.filter((p) => p.asset === asset);
   const pairs = facts.pairs.filter((p) => p.asset === asset).slice(0, 6);
   const part = (title: string, empty: boolean, body: ReactNode) => (
@@ -204,6 +217,22 @@ function Memory({ view }: { view: HiveView }) {
           ))}
         </Table>
       ))}
+      {part("Em que tipo de mercado", !climates.length, (
+        <Table head={["Abelha", "Agitado", "Calmo", "Em tendência", "De lado"]}>
+          {climates.map((b) => (
+            <tr key={b.method} className="b3-row">
+              <th scope="row" className="b3-name">{beeName(b.method)}</th>
+              {([["Agitado", b.sights.agitado.yes], ["Calmo", b.sights.agitado.no], ["Em tendência", b.sights.tendencia.yes], ["De lado", b.sights.tendencia.no]] as const).map(([label, t]) => (
+                <Num key={label} label={label}>
+                  {won(t)}
+                  {t.trades > 0 && <span className="b3-muted b3-sub">{signed(t.points, digits(asset))} pontos</span>}
+                </Num>
+              ))}
+            </tr>
+          ))}
+        </Table>
+      ))}
+      {climates.length > 0 && <p className="b3-muted">Operações ganhas em cada tipo de mercado, visto na hora do sinal. Agitado: os últimos 14 candles variam tanto ou mais que a média dos últimos 100. Em tendência: o preço andou para um lado, em vez de ir e voltar.</p>}
       {part("Quem entra junto", !pairs.length, (
         <ul className="b3-reasons">
           {pairs.map((p) => (

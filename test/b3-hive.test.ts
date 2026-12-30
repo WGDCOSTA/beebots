@@ -10,6 +10,7 @@ import { Hive } from "../src/b3/hive/hive.js";
 import { notesOf } from "../src/b3/hive/notes.js";
 import type { Who } from "../src/b3/opinion/brains.js";
 import type { DiaryDay, Entry } from "../src/b3/scalp/diary-store.js";
+import type { Climate } from "../src/b3/scalp/change.js";
 import type { Asset } from "../src/b3/scalp/download.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import type { Kind, Reaction } from "../src/b3/scalp/reactions.js";
@@ -70,6 +71,20 @@ describe("what the bees tell each other", () => {
     const [note] = notesOf(D1, past([day(D1, [entry(MOLA, D1, "10:00", 1, 200, { saldo5: 0.2 }), entry(MOLA, D1, "15:00", -1, -50, { saldo5: -0.2 })])]));
     expect(note).toMatchObject({ from: MOLA, to: null });
     expect(note!.text).toBe("Fiz 2 operações no mini índice, com 1 contrato: +150 pontos, +R$ 30,00 brutos e +R$ 29,00 com as taxas. Compra, saída no alvo: +200. Venda, saída no stop: −50. Os agressores estavam a meu favor em 1 de 2. Ainda é pouco para concluir.");
+  });
+
+  it("says what the market was like, and what each kind gave so far", () => {
+    const at = (date: string, time: string, points: number, climate?: Climate[]) => ({ ...entry(MOLA, date, time, 1, points), ...(climate && { climate }) });
+    const p = past([day(D1, [at(D1, "10:00", 100, ["agitado", "tendencia"]), at(D1, "15:00", -50, ["calmo", "tendencia"]), at(D1, "16:00", -50)]), day(D2, [at(D2, "10:00", 100, ["calmo", "lateral"])])]);
+    expect(notesOf(D1, p)[0]!.text).toContain("O mercado estava agitado em 1 de 2 e em tendência quando entrei.");
+    const text = notesOf(D2, p)[0]!.text;
+    expect(text).toContain("O mercado estava calmo e de lado quando entrei.");
+    expect(text).not.toContain("Com o mercado");
+    const many = past([day(D1, Array.from({ length: 29 }, () => at(D1, "10:00", 100, ["agitado", "tendencia"]))), p.days[1]!]);
+    expect(notesOf(D2, many)[0]!.text).toContain("Com o mercado agitado ganhei 29 de 29; calmo, 1 de 1. Com o mercado em tendência ganhei 29 de 29; de lado, 1 de 1.");
+    expect(factOf(p, MOLA).sights).toMatchObject({ agitado: { yes: { trades: 1 }, no: { trades: 2 } }, tendencia: { yes: { trades: 2, won: 1 }, no: { trades: 1 } } });
+    // The one from before this was written down says nothing about it.
+    expect(notesOf(D1, past([day(D1, [at(D1, "10:00", 100)])]))[0]!.text).not.toContain("O mercado estava");
   });
 
   it("answers the one that went in just before, and only it", () => {

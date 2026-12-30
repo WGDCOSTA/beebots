@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromBars, fromTicks } from "../src/b3/scalp/candles.js";
-import { childId, climateOf, labelOf, methodOf, parentOf, type Change } from "../src/b3/scalp/change.js";
+import { childId, climateAt, climateOf, labelOf, methodOf, parentOf, type Change } from "../src/b3/scalp/change.js";
 import { closeBefore } from "../src/b3/scalp/diary.js";
 import { reasonOf } from "../src/b3/scalp/reasons.js";
 import { Look } from "../src/b3/scalp/look.js";
@@ -50,6 +50,17 @@ describe("a rule with one piece changed", () => {
     const parts = (["agitado", "calmo"] as const).map((k) => run(`${BUSY}~m${k}`).trades.length);
     expect(Math.min(...parts)).toBeGreaterThan(2);
     expect(Math.max(...parts)).toBeLessThan(run(BUSY).trades.length);
+  });
+
+  it("at a time of a day: what was known at that close, and nothing that came later", () => {
+    const [past, day] = [DAYS.slice(0, 3).flatMap((d) => d.candles), DAYS[3]!.candles];
+    const look = new Look(past, 5);
+    for (const [i, c] of day.entries()) {
+      look.add(c);
+      expect(climateAt(c.end, day, past, 5)).toEqual(climateOf(look));
+      expect(climateAt(c.end, day.slice(0, i + 1), past, 5)).toEqual(climateOf(look));
+    }
+    expect(climateAt(day[0]!.end, day, [], 5)).toEqual([]);
   });
 
   it("stop: only its distance changes, not the target", () => {

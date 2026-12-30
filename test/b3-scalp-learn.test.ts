@@ -159,7 +159,7 @@ describe("up and down", () => {
     s.days(70);
     s.stage("engolfo-manha~s2", 70, () => [-10]);
     expect(s.night()).toEqual([expect.stringContaining("saiu do estágio: não deu lucro com o dobro dos custos")]);
-    expect(learnReport(s.store, s.diary, s.retired).ideas[0]).toMatchObject({ phase: "reprovada", trades: 70 });
+    expect(learnReport(s.store, s.diary, s.retired).ideas[0]).toMatchObject({ phase: "reprovada", trades: 70, path: [{ what: "triagem", passed: true }, { what: "estagio", passed: false, reasons: ["não deu lucro com o dobro dos custos", "ganhou de só 0% das entradas aleatórias (mínimo: 95%)"], numbers: { trades: 60 } }] });
   });
   it("in the team, only what it does after going in counts: for its fall and for its verdicts", () => {
     const s = new Scene();

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { b3Time } from "../calendar.js";
 import { fromBars, fromTicks, type C, type Day, type Minutes } from "./candles.js";
 import type { DiaryDay, DiaryStore, Entry } from "./diary-store.js";
-import { methodOf } from "./change.js";
+import { climateAt, methodOf } from "./change.js";
 import { ASSETS, contractOn, days as savedDays, flowOf, gapBefore, lastReady, lastSession, nextSession, type Asset } from "./download.js";
 import { ACTIVE, FROZEN } from "./frozen.js";
 import { MIN_BARS, type Candles, type ScalpReport, type Source } from "./lab.js";
@@ -146,7 +146,7 @@ export function updateDiary(d: Deps): { added: number; waiting: string[] } {
             for (const trade of run.trades) {
               const signalAt = closeBefore(trade.in, rule.minutes);
               const markers = snapshot(asset, signalAt, trade.side, { past: past.get(MARKED)!, day: played.get(MARKED)!, flow, usual: usualVolume(signalAt, date, before), other: all.candles(otherOf(asset), date) });
-              day.entries.push({ method: rule.method, signalAt, trade, reais2x: trade.reais - roundTrip(asset) * COST[asset].point, markers });
+              day.entries.push({ method: rule.method, signalAt, trade, reais2x: trade.reais - roundTrip(asset) * COST[asset].point, markers, climate: climateAt(signalAt, played.get(rule.minutes)!.candles, past.get(rule.minutes)!, COST[asset].tick) });
             }
           }
         day.entries.sort((a, b) => a.signalAt - b.signalAt);

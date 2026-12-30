@@ -74,6 +74,9 @@ describe("the nightly diary", () => {
         expect(e.trade.reais - e.reais2x).toBeCloseTo(d.asset === "WIN" ? 3.5 : 17.4);
         expect(Object.keys(e.markers)).toHaveLength(d.asset === "WIN" ? 12 : 16);
         expect(e.markers["saldo5"]).not.toBeNull();
+        // Nothing while there are fewer than a hundred candles.
+        expect([0, 2]).toContain(e.climate!.length);
+        if (own(e)) expect(e.climate).toHaveLength(2);
         // Fifteen minutes of the other market are needed first.
         expect(e.markers["outro"] === null).toBe(e.signalAt < b3Time(d.date, "09:20"));
         // It asks for five sessions, as our own rules do. The two public ones play from the second.

@@ -54,7 +54,7 @@ export function questionOf(who: Who, t: Topic): Ask<z.infer<typeof ANSWER>> {
     pregao: t.date, ensaio: facts.rehearsal, rodada: t.round,
     memoria: {
       pregoes: facts.sessions,
-      abelhas: facts.bees.filter((b) => b.trades).map((b) => ({ nome: beeName(b.method), ativo: b.asset, fase: b.phase, ...tally(b), quando: Object.fromEntries(SIGHTS.flatMap((s) => [[s.yes, tally(b.sights[s.id].yes)], [s.no, tally(b.sights[s.id].no)]])) })),
+      abelhas: facts.bees.filter((b) => b.trades).map((b) => ({ nome: beeName(b.method), ativo: b.asset, fase: b.phase, ...tally(b), quando: Object.fromEntries(SIGHTS.flatMap((s) => (b.sights[s.id].yes.trades + b.sights[s.id].no.trades ? [[s.yes, tally(b.sights[s.id].yes)], [s.no, tally(b.sights[s.id].no)]] : []))) })),
       agressores_15_minutos_depois: facts.patterns.map((p) => ({ padrao: p.name, ativo: p.asset, vezes: p.n, foi_para_o_lado_esperado: p.won })),
     },
     recados_de_hoje: t.notes.map((n) => ({ de: nameOf(n.from), ...(n.to && { para: nameOf(n.to) }), texto: n.text })),

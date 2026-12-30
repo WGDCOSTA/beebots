@@ -4,7 +4,7 @@
 import { b3Date, b3Time } from "../calendar.js";
 import { luck } from "../daily/judge.js";
 import { fromBars, type C, type Day, type Minutes } from "./candles.js";
-import { childId, climateOf, labelOf, methodOf, type Change, type Climate } from "./change.js";
+import { childId, climateAt, climateOf, labelOf, methodOf, type Change, type Climate } from "./change.js";
 import type { DiaryDay, Entry } from "./diary-store.js";
 import { BEFORE, closeBefore, Days, largestFall, seedOf } from "./diary.js";
 import { ASSETS, lastSession, type Asset } from "./download.js";
@@ -169,8 +169,11 @@ interface Deps {
 }
 
 /** Played as the diary plays the frozen ones. */
-function played(id: string, asset: Asset, run: Run, day: Day, minutes: Minutes, target: Rule["target"]): Session {
-  const entries = run.trades.map((trade): Entry => ({ method: id, signalAt: closeBefore(trade.in, minutes), trade, reais2x: trade.reais - roundTrip(asset) * COST[asset].point, markers: {} }));
+function played(id: string, asset: Asset, run: Run, day: Day, past: C[], minutes: Minutes, target: Rule["target"]): Session {
+  const entries = run.trades.map((trade): Entry => {
+    const signalAt = closeBefore(trade.in, minutes);
+    return { method: id, signalAt, trade, reais2x: trade.reais - roundTrip(asset) * COST[asset].point, markers: {}, climate: climateAt(signalAt, day.candles, past, COST[asset].tick) };
+  });
   return { date: day.date, entries, chance: chances(run, day, target, seedOf(`${id} ${day.date}`)) };
 }
 
@@ -195,7 +198,7 @@ const mondayOf = (date: string) => {
   return day.toISOString().slice(0, 10);
 };
 
-type Phase = "triagem" | "reprovada" | "estagio" | "fila" | "time" | "comprovada" | "aposentada";
+export type Phase = "triagem" | "reprovada" | "estagio" | "fila" | "time" | "comprovada" | "aposentada";
 interface Standing extends Idea {
   phase: Phase;
   events: Happened[];
@@ -233,8 +236,8 @@ function play(d: Deps, all: Days, stamp: string): void {
       const full = missing.length ? all.full(asset, date) : null;
       if (!full) continue;
       for (const x of missing) {
-        const day = full.day(x.minutes);
-        d.store.play(x.id, played(x.id, asset, simulateDay(methodOf(x.id), day, pastOf(all, asset, date, x.minutes), x.target), day, x.minutes, x.target), stamp);
+        const [day, past] = [full.day(x.minutes), pastOf(all, asset, date, x.minutes)];
+        d.store.play(x.id, played(x.id, asset, simulateDay(methodOf(x.id), day, past, x.target), day, past, x.minutes, x.target), stamp);
       }
     }
   }
@@ -358,7 +361,8 @@ function think(d: Deps, all: Days, until: string, stamp: string): string[] {
     for (const date of recent(x.asset).filter((r) => r <= x.seen)) {
       const day = all.full(x.asset, date)?.day(x.minutes);
       if (!day) continue;
-      days.push(played(x.id, x.asset, simulateDay(m, day, pastOf(all, x.asset, date, x.minutes), x.target), day, x.minutes, x.target));
+      const past = pastOf(all, x.asset, date, x.minutes);
+      days.push(played(x.id, x.asset, simulateDay(m, day, past, x.target), day, past, x.minutes, x.target));
       light.push(fromBars(day.symbol, day.date, day.candles.map((c) => ({ ...c, trades: 0 })), x.asset, x.minutes, x.minutes));
     }
     const trades = days.flatMap((s) => s.entries.map((e) => e.trade));
@@ -396,6 +400,8 @@ export interface LearnReport {
   needs: typeof STAGE;
   ideas: Array<{
     id: string; name: string; parent: string; label: string; asset: Asset; why: string; week: string; phase: Phase; reasons: string[];
+    /** What happened to it, in order. */
+    path: Array<Pick<Happened, "what" | "date" | "passed" | "reasons" | "numbers">>;
     /** On the days after it was born. */
     sessions: number; trades: number; reais: number; reais2x: number;
     /** Sessions in the team, and what it has fallen in them. */
@@ -417,6 +423,7 @@ export function learnReport(store: LearnStore, diary: DiaryDay[], retired: strin
       const own = x.after === null ? [] : days.filter((s) => s.date > x.after!);
       return {
         id: x.id, name: methodOf(x.id).name, parent: x.parent, label: labelOf(x.change), asset: x.asset, why: x.why, week: x.week, phase: x.phase, reasons: x.events.at(-1)?.reasons ?? [],
+        path: x.events.map(({ what, date, passed, reasons, numbers }) => ({ what, date, passed, reasons, ...(numbers && { numbers }) })),
         sessions: days.length, trades: entries.length, reais: total(entries), reais2x: sum(entries.map((e) => e.reais2x)),
         inTeam: own.length, fall: x.fall === null ? null : { is: largestFall(own.flatMap((s) => s.entries.map((e) => e.trade.reais))), limit: x.fall },
       };

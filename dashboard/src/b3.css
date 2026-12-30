@@ -2683,6 +2683,217 @@ body:has(.b3),
   }
 }
 
+.b3-colmeia-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.b3-colmeia-nav a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  color: inherit;
+  text-decoration: none;
+}
+.b3-colmeia-nav a[aria-current] {
+  border-color: var(--text);
+  background: var(--card);
+  font-weight: 700;
+}
+
+/* #/b3/colmeia/mapa */
+.b3-trilha-from,
+.b3-trilha-team {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin: 16px 0 28px;
+}
+.b3-trilha-from > section {
+  padding: 14px 16px;
+  border: 1px solid var(--axis);
+  border-radius: 12px;
+}
+.b3-trilha-from > .b3-trilha-off {
+  border-style: dashed;
+}
+.b3-trilha-from p {
+  margin: 6px 0 0;
+}
+.b3-trilha-stops,
+.b3-trilha-line {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+.b3-trilha-stops {
+  margin: 20px 0 6px;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 0.85em;
+  text-align: center;
+  list-style: none;
+}
+.b3-trilha-stops strong {
+  display: block;
+  color: var(--text);
+  font-size: 1.35em;
+}
+.b3-trilha {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.b3-trilha > li {
+  border-top: 1px solid var(--line);
+}
+.b3 .b3-trilha > li > button {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.b3-trilha-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.b3-colmeia .b3-trilha-who .b3-sub {
+  white-space: normal;
+}
+.b3-trilha-line i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 24px;
+}
+.b3-trilha-line i:not(:last-child)::before,
+.b3-trilha-line u {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  height: 2px;
+  background: var(--axis);
+  content: "";
+}
+.b3-trilha-line i:not(:last-child)::before {
+  width: 100%;
+}
+.b3-trilha-line u {
+  height: 4px;
+  top: 10px;
+  background: #338ced;
+}
+.b3-trilha-line b {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--axis);
+  border-radius: 50%;
+  background: var(--page);
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+}
+.b3-trilha-line :is(.b3-done, .b3-here, .b3-end) b {
+  width: 22px;
+  height: 22px;
+  border-color: #338ced;
+}
+.b3-trilha-line .b3-here b {
+  background: #338ced;
+  box-shadow: 0 0 0 4px color-mix(in srgb, #338ced 30%, transparent);
+}
+.b3-trilha-line .b3-end b {
+  border-color: #e34948;
+  border-radius: 4px;
+  font-size: 16px;
+}
+.b3-trilha-now {
+  display: block;
+  margin-top: 6px;
+}
+.b3-trilha-now em {
+  color: var(--text-2);
+  font-style: normal;
+}
+.b3-trilha-story {
+  display: grid;
+  gap: 12px;
+  max-width: 78ch;
+  margin: 0 0 18px;
+  padding: 0 0 0 18px;
+  border-left: 2px solid var(--axis);
+  list-style: none;
+}
+.b3-trilha-story p {
+  margin: 2px 0 0;
+}
+.b3-colmeia .b3-trilha-over {
+  margin: 28px 0 8px;
+}
+.b3-trilha-team ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.b3-trilha-team li {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  min-width: 64px;
+}
+.b3-trilha-free {
+  width: 48px;
+  height: 48px;
+  border: 2px dashed var(--axis);
+  border-radius: 28%;
+}
+@media (min-width: 900px) {
+  .b3-trilha-stops {
+    margin-left: 320px;
+  }
+  .b3 .b3-trilha > li > button {
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+  }
+  .b3-trilha-now {
+    text-align: center;
+  }
+  .b3-trilha-story {
+    margin-left: 18px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .b3-trilha-line .b3-here b {
+    animation: b3-trilha-here 2.4s ease-out infinite;
+  }
+}
+@keyframes b3-trilha-here {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, #338ced 70%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+
 /* #/b3/placar */
 .b3-placar h2 {
   margin: 0 0 4px;

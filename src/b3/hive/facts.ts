@@ -1,6 +1,7 @@
 // What the hive remembers of the mini index and the mini dollar: only things that were measured, added up from the diary,
 // the ideas and the news stops. Nothing here is an opinion, and no bee reads it.
 import type { Alert } from "../news/room.js";
+import type { Climate } from "../scalp/change.js";
 import { KIND } from "../scalp/diary.js";
 import type { DiaryDay, Entry } from "../scalp/diary-store.js";
 import type { Asset } from "../scalp/download.js";
@@ -29,9 +30,12 @@ export interface Past {
 export const SIGHTS = [
   { id: "agressores", yes: "com os agressores a favor", no: "com os agressores contra", is: (e: Entry) => signOf(e.markers["saldo5"], 0) },
   { id: "volume", yes: "com volume acima do comum", no: "com volume abaixo do comum", is: (e: Entry) => signOf(e.markers["volume-hora"], 1) },
+  { id: "agitado", yes: "com o mercado agitado", no: "com o mercado calmo", is: (e: Entry) => among(e.climate, "agitado", "calmo") },
+  { id: "tendencia", yes: "com o mercado em tendência", no: "com o mercado de lado", is: (e: Entry) => among(e.climate, "tendencia", "lateral") },
   { id: "hora", yes: "até o meio-dia de Brasília", no: "depois do meio-dia de Brasília", is: (e: Entry) => hourOf(e.signalAt) < NOON },
 ] as const;
 export type SightId = (typeof SIGHTS)[number]["id"];
+const among = (all: Climate[] | undefined, yes: Climate, no: Climate): boolean | null => (all?.includes(yes) ? true : all?.includes(no) ? false : null);
 const signOf = (x: number | null | undefined, middle: number): boolean | null => (x === null || x === undefined || x === middle ? null : x > middle);
 const hourOf = (ts: number) => ((ts - 3 * 3_600_000) % 86_400_000) / 3_600_000;
 
