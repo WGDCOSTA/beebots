@@ -5,7 +5,7 @@ import { dirname, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { b3Date, b3Time } from "./calendar.js";
 
-const DAILY = ["b3", "sinais", "ouro", "forex", "indices", "fora", "oficina", "alertas", "pareceres", "colmeia"].map((n) => `${n}.sqlite`);
+const DAILY = ["b3", "sinais", "ouro", "forex", "indices", "fora", "oficina", "alertas", "pareceres", "colmeia", "placar"].map((n) => `${n}.sqlite`);
 const LABS = ["scalp", "diario"].map((n) => `${n}.sqlite`);
 const FOLDERS = ["negocios", "agressao", "emendas", "regras"];
 const FILES = ["ajustes.csv", "noticias.json", "controles.json"];

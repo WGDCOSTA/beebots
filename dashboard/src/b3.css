@@ -2682,3 +2682,30 @@ body:has(.b3),
     align-items: start;
   }
 }
+
+/* #/b3/placar */
+.b3-placar h2 {
+  margin: 0 0 4px;
+  font-size: 1.25em;
+}
+.b3-placar h3 {
+  margin: 28px 0 6px;
+  font-size: 1em;
+}
+.b3-placar form {
+  align-items: end;
+}
+.b3-placar form button {
+  min-height: 44px;
+}
+.b3-placar form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+.b3-placar form label {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 700px) {
+  .b3-placar .b3-row td {
+    white-space: normal;
+  }
+}

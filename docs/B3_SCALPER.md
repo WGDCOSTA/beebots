@@ -272,6 +272,19 @@ A colmeia só observa: não abre operação, não muda limite nem altera regra, 
 
 **Limites:** só entram o mini índice e o mini dólar. O tipo de dia (agitado, calmo) ainda não entra. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
 
+### O placar: você, o Claude e o contrário do Claude
+
+`#/b3/placar` compara, por contrato e com os custos, as operações do dono, os sinais do Claude e o que daria fazer o contrário deles.
+
+- **Suas operações** são anotadas à mão, já encerradas: lado, contratos, preços médios, hora da entrada e se você seguiu o Claude, fez o contrário ou operou por conta própria. Ficam em `placar.sqlite`, só neste computador.
+- **Os sinais do Claude** do botão Analisar entram sozinhos quando tocam a região e terminam. Os dados em conversa são anotados à mão. Sinal que não tocou a região não conta.
+- **O contrário** usa a mesma entrada e a mesma saída com o lado trocado, e também paga os custos. Por isso os dois podem perder.
+- **Custos:** das suas operações sai só a taxa, porque os preços já são os conseguidos. Dos sinais sai o custo completo do simulador (R$ 3,50 no mini índice e R$ 17,40 no mini dólar).
+- **Conclusão:** uma vez para cada um, com as primeiras 50 operações a partir de 04/01/2027. A média precisa ficar 2,13 erros-padrão acima de zero, o que a sorte faria cerca de 1 vez em 20, somando os três.
+- **O que veio antes de 04/01/2027 é ensaio:** a ideia de fazer o contrário nasceu desses dias, então eles não podem prová-la.
+
+**Limites:** o programa não confere as anotações com a corretora. Deixar perdas de fora engana o placar; as apagadas são contadas na tela.
+
 ### A página de evolução
 
 `#/b3/evolucao` mostra as 28 abelhas em um círculo, na ordem em que nasceram, ligadas aos 15 tipos de informação que as regras olham.

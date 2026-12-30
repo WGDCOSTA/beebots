@@ -43,6 +43,7 @@ import { MINUTES } from "./indicators/past.js";
 import { why } from "./indicators/why.js";
 import { WHO, type Who } from "./opinion/brains.js";
 import { PRESS, type OperatorLink } from "./operator.js";
+import type { Duel } from "./duel.js";
 import type { Hive } from "./hive/hive.js";
 import type { Panel } from "./opinion/panel.js";
 import { brasilia, pictureOf, type Seen } from "./opinion/picture.js";
@@ -84,7 +85,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -208,6 +209,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/parecer/sinal":
       case "GET /b3/colmeia":
       case "POST /b3/colmeia":
+      case "GET /b3/placar":
+      case "POST /b3/placar":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -235,6 +238,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);
     if (path === "/b3/colmeia") return req.method === "GET" ? send(res, 200, d.hive.view()) : talk(req, res);
+    if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -359,6 +363,13 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (body?.tentar === true) d.hive.retry();
     else if (!d.hive.setCeiling(body?.teto)) return send(res, 400, { error: "invalid body" });
     send(res, 200, d.hive.view());
+  }
+
+  /** The owner writes a trade down, or takes one out. */
+  async function note(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = (await readJson(req, 1024).catch(() => null)) as { apagar?: unknown } | null;
+    const no = body?.apagar === undefined ? d.duel.add(body) : d.duel.remove(body.apagar) ? null : "Esta operação não está no placar.";
+    send(res, no ? 400 : 200, no ? { error: no } : d.duel.view());
   }
 
   /** The owner wants to be warned of a signal, or no longer. */

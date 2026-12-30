@@ -223,6 +223,7 @@ export class Panel {
   }
   accept = (id: number, yes: boolean): string | null => this.book.accept(id, yes);
   followed = (): Suggestion[] => this.book.followed();
+  ran = (w: Who) => this.book.ran(w);
   signals = () => ({ ...this.book.counts(), score: this.book.score() });
   /** Answers and about how many dollars, today and in the last thirty days. One that failed has no known cost. */
   spent(w: Who): Record<"today" | "month", Spent> {

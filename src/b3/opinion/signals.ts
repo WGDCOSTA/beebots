@@ -200,17 +200,21 @@ export class SignalBook {
     return { written: this.rows.length, accepted: this.rows.filter((r) => r.accepted !== null).length, running: this.rows.filter((r) => !r.endWhy).length };
   }
 
+  /** Those that went in and ended, never without prices, and one at a time. */
+  ran(brain: Who): Array<{ market: Market; at: number; side: 1 | -1; entry: number; exit: number; cost: number; why: Ending }> {
+    let free = -Infinity;
+    return this.rows.filter((r) => r.brain === brain && r.version === VERSION && r.touchedAt !== null && !r.gap && r.endPrice !== null).sort((a, b) => a.touchedAt! - b.touchedAt! || a.id - b.id).flatMap((r) => {
+      // Two that ran at the same time saw the same movement: one case.
+      if (r.touchedAt! < free) return [];
+      free = r.endAt!;
+      return [{ market: r.market, at: r.touchedAt!, side: r.side, entry: r.touchedPrice!, exit: r.endPrice!, cost: r.cost, why: r.endWhy! }];
+    });
+  }
+
   score(): SignalScore[] {
     return WHO.map((id) => {
       const mine = this.rows.filter((r) => r.brain === id && r.version === VERSION);
-      let free = -Infinity;
-      const ran: Array<{ net: number; why: Ending }> = [];
-      for (const r of mine.filter((x) => x.touchedAt !== null && !x.gap && x.endPrice !== null).sort((a, b) => a.touchedAt! - b.touchedAt! || a.id - b.id)) {
-        // Two that ran at the same time saw the same movement: one case.
-        if (r.touchedAt! < free) continue;
-        free = r.endAt!;
-        ran.push({ net: ((r.endPrice! - r.touchedPrice!) * r.side - r.cost) / r.touchedPrice!, why: r.endWhy! });
-      }
+      const ran = this.ran(id).map((x) => ({ net: ((x.exit - x.entry) * x.side - x.cost) / x.entry, why: x.why }));
       const count = (why: Ending) => ran.filter((x) => x.why === why).length;
       const first = ran.slice(0, ENOUGH).map((x) => x.net);
       const [mean, spread] = [average(first), Math.sqrt(first.reduce((a, x) => a + (x - average(first)) ** 2, 0) / Math.max(1, first.length - 1))];

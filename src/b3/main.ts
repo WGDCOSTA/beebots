@@ -16,6 +16,7 @@ import { Controls } from "./controls.js";
 import { CryptoBridge } from "./crypto-bridge.js";
 import { comment, mostOf } from "./hive/council.js";
 import { Hive } from "./hive/hive.js";
+import { Duel } from "./duel.js";
 import { Journal } from "./journal.js";
 import { Workshop } from "./flex/workshop.js";
 import { WorkshopStore } from "./flex/workshop-store.js";
@@ -175,6 +176,7 @@ function main(): void {
       days: nights(), retired: live.retired().map((r) => r.method), alerts: newsroom.past(),
     }),
   });
+  const duel = new Duel({ path: join(cfg.dir, "placar.sqlite"), signals: () => panel.ran("claude").flatMap((s) => (s.market === "XAU" ? [] : [{ asset: s.market, at: s.at, side: s.side, entry: s.entry, exit: s.exit }])) });
   const team = new Team({ limits, paused, live, born, days: nights, pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) });
   const operator = new OperatorLink({
     dir: cfg.dir, trades: team.trades, bees: () => team.working(), stopNow: signals.stopNow, log: (s) => log.warn(redactString(s)),
@@ -208,7 +210,7 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, duel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -246,6 +248,7 @@ function main(): void {
       critic.stop();
       panel.stop();
       hive.stop();
+      duel.stop();
       process.exit(0);
     });
     server.closeAllConnections();
