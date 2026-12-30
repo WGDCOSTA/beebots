@@ -5,6 +5,7 @@
 import { b3Date } from "../calendar.js";
 import { DEFAULTS, PAUSED, type Limits } from "../controls.js";
 import { methodOf } from "./change.js";
+import type { Deal } from "../fx-metrics.js";
 import type { DiaryDay } from "./diary-store.js";
 import { largestFall } from "./diary.js";
 import type { Asset } from "./download.js";
@@ -82,6 +83,8 @@ interface Deps {
   live: LiveStore;
   /** The rules that were born from others and are in the team since before a day. */
   born?(date: string): Rule[];
+  /** In place of the frozen ones and of those: the owner's own strategies, with an account apart. */
+  rules?(date: string): Rule[];
   /** What the nights wrote down. */
   days(): DiaryDay[];
   /** What the owner chose on the panel. */
@@ -104,13 +107,31 @@ export class Team {
   private ops = new Map<string, Op>();
   private date = "";
   private error: string | null = null;
-  private rules: readonly Rule[] = FROZEN.rules;
+  private rules: readonly Rule[];
   private orderOf = (method: string) => this.rules.findIndex((r) => r.method === method);
   private trains = (method: string) => this.rules[this.orderOf(method)]?.watch ?? true;
   private now: () => number;
 
   constructor(private d: Deps) {
     this.now = d.now ?? Date.now;
+    this.rules = d.rules ? [] : FROZEN.rules;
+  }
+  /** The rules changed. */
+  reload(): void {
+    this.date = "";
+  }
+
+  /** Every decision, for the owner's panel. `price`: what a trade of this side would leave at now. */
+  deals(price: (asset: Asset, side: 1 | -1) => number | null = () => null): Deal[] {
+    return [...this.ops.values()].map((o): Deal => {
+      const { signal: s, contracts, result } = o;
+      const out = o.taken && !result ? price(s.asset, s.side) : null;
+      return {
+        bee: s.method, market: s.asset, signalAt: s.signalAt, side: s.side, entry: s.entry, stop: s.stop, lots: contracts, cost: 2 * COST[s.asset].fee * contracts, atStop: o.taken ? -atStop(s) * contracts : 0, skipped: o.why,
+        now: out === null ? null : reaisAt(s.asset, s.side, s.entry!, out) * contracts,
+        result: o.taken && result ? { at: result.at, price: result.price, why: result.why, reais: reaisOf(o), counts: ended(o) } : null,
+      };
+    });
   }
 
   private limits = () => ({ ...LIMITS, ...this.d.limits?.() });
@@ -122,7 +143,7 @@ export class Team {
       const now = this.now();
       const date = b3Date(now);
       if (date !== this.date) {
-        this.rules = [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
+        this.rules = this.d.rules?.(date) ?? [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
         this.read();
         this.retire(date);
         this.date = date;

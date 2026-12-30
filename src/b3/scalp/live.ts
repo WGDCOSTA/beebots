@@ -140,6 +140,8 @@ interface Deps {
   live: LiveStore;
   /** The rules that were born from others and are in the team since before a day. */
   born?(date: string): Rule[];
+  /** In place of the frozen ones and of those: the owner's own strategies, which have a screen of their own. */
+  rules?(date: string): Rule[];
   /** What the owner chose on the panel. */
   limits?(): Limits;
   now?: () => number;
@@ -166,9 +168,14 @@ export class LiveSignals {
     return this.loading;
   }
 
+  /** The rules changed: today starts again, from what is written. */
+  reload(): void {
+    this.open(b3Date(this.now()));
+  }
+
   private open(date: string): void {
     this.date = date;
-    this.rules = [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
+    this.rules = this.d.rules?.(date) ?? [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
     this.days = new Days({ dir: this.d.dir, candles: fromStore(this.d.store) });
     this.sides = ASSETS.map((asset): Side => ({ asset, history: null, note: null, seen: "", signals: [], results: new Map(), held: new Map(), passed: new Set(), since: Infinity, until: -Infinity }));
     for (const s of this.d.live.signals(date)) {
@@ -186,6 +193,7 @@ export class LiveSignals {
     this.retryAt = this.now() + RETRY_MS;
     const work = async () => {
       for (const side of this.sides) {
+        if (!this.rules.some((r) => r.asset === side.asset)) continue;
         if ((side.history && "past" in side.history) || sessionOn(kindOf(side.asset), date).status !== "open") continue;
         const h = await history(days, side.asset, date);
         if (this.date !== date) return;
@@ -263,6 +271,19 @@ export class LiveSignals {
   earlier(asset: Asset): C[] {
     const { history } = this.sides.find((x) => x.asset === asset)!;
     return history && "past" in history ? (history.past.values().next().value ?? []) : [];
+  }
+
+  /** What a rule on candles of this size can see now. Null while the earlier sessions are missing. */
+  candles(asset: Asset, minutes: Minutes): { past: C[]; today: C[] } | null {
+    const { history } = this.sides.find((x) => x.asset === asset)!;
+    const past = history && "past" in history ? history.past.get(minutes) : undefined;
+    const session = sessionOn(kindOf(asset), this.date);
+    if (!past) return null;
+    if (session.status !== "open") return { past, today: [] };
+    const symbol = contractOn(asset, this.date);
+    const bars = this.d.store.bars(symbol, session.openMs, Math.min(this.now(), session.closeMs));
+    const end = bars.length ? closeBefore(bars.at(-1)!.ts + MINUTE, minutes) : 0;
+    return { past, today: fromBars(symbol, this.date, bars.filter((b) => b.ts < end), asset, minutes).candles };
   }
 
   private trusted(asset: Asset): { bid: number; ask: number } | null {

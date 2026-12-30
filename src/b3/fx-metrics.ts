@@ -10,7 +10,8 @@ export interface Deal {
   market: string;
   signalAt: number;
   side: 1 | -1;
-  entry: number;
+  /** Null when the price was not known in time. */
+  entry: number | null;
   stop: number;
   lots: number;
   /** In reais, both ends. */
@@ -25,7 +26,7 @@ export interface Deal {
 }
 export interface Bee {
   id: string;
-  team: "ouro" | "forex" | "indices";
+  team: "ouro" | "forex" | "indices" | "equipe" | "treino" | "minhas" | "fora";
   name: string;
   /** When its agent was first opened. */
   since: number | null;

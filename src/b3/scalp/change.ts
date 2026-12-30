@@ -90,6 +90,11 @@ function changed(m: Method, id: string, change: Change): Method {
 }
 
 const known = new Map<string, Method>(METHODS.map((m) => [m.id, m]));
+/** One that is not in the code: a strategy of the owner's. It cannot take the place of one that is. */
+export function teach(m: Method): void {
+  if (METHODS.some((x) => x.id === m.id) || m.id.includes("~")) throw new Error(`Este nome já é de uma regra: ${m.id}`);
+  known.set(m.id, m);
+}
 /** By id, born from another or not. Throws when nobody knows it. */
 export function methodOf(id: string): Method {
   const m = known.get(id);

@@ -9,7 +9,8 @@ import { ZodError } from "zod";
 import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
-import { adminView, fxView, indicesView, agentsOf } from "./admin.js";
+import { adminView, agentsOf, flexView, fxView, GROUPS, indicesView, SOURCES } from "./admin.js";
+import type { Workshop } from "./flex/workshop.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date, turnAhead } from "./calendar.js";
 import type { B3Config } from "./config.js";
@@ -78,7 +79,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -109,10 +110,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   /** The bees act on what the signals have just found. */
   const act = () => {
     const news = d.signals.tick();
-    const changed = [d.team.tick(), d.night.tick(), news].some(Boolean);
+    const changed = [d.team.tick(), d.night.tick(), d.workshop.tick(), news].some(Boolean);
     if (changed) {
       try {
         notices.tick(d.signals.view(), d.team.view());
+        notices.tick(d.workshop.signals.view(), d.workshop.team.view());
       } catch (err) {
         log.error("b3 notice failed", { err: safeError(err) });
       }
@@ -181,6 +183,14 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/admin":
       case "GET /b3/admin/ouro-forex":
       case "GET /b3/admin/indices":
+      case "GET /b3/admin/b3-flex":
+      case "GET /b3/admin/oficina":
+      case "GET /b3/admin/oficina/teste":
+      case "POST /b3/admin/oficina/testar":
+      case "POST /b3/admin/oficina/salvar":
+      case "POST /b3/admin/oficina/acompanhar":
+      case "POST /b3/admin/oficina/arquivar":
+      case "POST /b3/admin/oficina/pecas":
       case "POST /b3/admin/limites":
       case "POST /b3/admin/pausa":
       case "GET /b3/parecer":
@@ -201,6 +211,12 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const period = new URLSearchParams((req.url ?? "").split("?")[1]).get("periodo") ?? "7d";
       return isPeriod(period) ? send(res, 200, path.endsWith("indices") ? indicesView(d, period, now()) : fxView(d, period, now())) : send(res, 400, { error: "invalid period" });
     }
+    if (path === "/b3/admin/b3-flex") {
+      const q = new URLSearchParams((req.url ?? "").split("?")[1]);
+      const [period, group, source] = [q.get("periodo") ?? "7d", GROUPS.find((x) => x === (q.get("grupo") ?? "equipe")), SOURCES.find((x) => x === (q.get("fonte") ?? "vivo"))];
+      return isPeriod(period) && group && source ? send(res, 200, flexView({ ...d, diary }, { period, group, source }, now())) : send(res, 400, { error: "invalid query" });
+    }
+    if (path.startsWith("/b3/admin/oficina")) return workshop(path.split("/")[4], req, res);
     if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);
@@ -218,6 +234,41 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  const diary = () => {
+    const file = join(d.cfg.dir, "sinais.sqlite");
+    if (!existsSync(file)) return [];
+    const store = new DiaryStore(file, { readOnly: true });
+    try {
+      return store.days();
+    } finally {
+      store.close();
+    }
+  };
+
+  /** The owner's own strategies. */
+  async function workshop(what: string | undefined, req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const w = d.workshop;
+    if (what === "teste") {
+      const got = w.trial(new URLSearchParams((req.url ?? "").split("?")[1]).get("id") ?? "");
+      return got ? send(res, 200, got) : send(res, 404, { error: "Esta versão ainda não foi testada." });
+    }
+    if (what === undefined) return send(res, 200, w.view());
+    const body = (await readJson(req, 8192).catch(() => null)) as { id?: unknown; sim?: unknown } | null;
+    if (what === "pecas") {
+      const pieces = w.pieces(body, (r) => d.signals.candles(r.asset, r.minutes));
+      return typeof pieces === "string" ? send(res, 400, { error: pieces }) : send(res, 200, { pieces });
+    }
+    if (what === "salvar") {
+      const saved = w.save(body);
+      return typeof saved === "string" ? send(res, 400, { error: saved }) : send(res, 200, { ...w.view(), saved: saved.id });
+    }
+    let no: string | null;
+    if (what === "testar") no = w.test(body);
+    else if (typeof body?.id !== "string" || typeof body.sim !== "boolean") no = "Pedido incompleto.";
+    else no = what === "acompanhar" ? w.follow(body.id, body.sim) : w.archive(body.id, body.sim);
+    send(res, no ? 409 : 200, no ? { error: no } : w.view());
   }
 
   /** What only the owner changes: the limits, and who rests. */

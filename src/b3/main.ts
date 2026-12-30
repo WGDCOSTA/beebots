@@ -1,6 +1,6 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
 // It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent, a forex team, one of the indices and one of the night read public prices abroad, and one more reads the news. It cannot trade: there is no order code here or in the reader.
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -15,6 +15,10 @@ import { NIGHT } from "./admin.js";
 import { Controls } from "./controls.js";
 import { CryptoBridge } from "./crypto-bridge.js";
 import { Journal } from "./journal.js";
+import { Workshop } from "./flex/workshop.js";
+import { WorkshopStore } from "./flex/workshop-store.js";
+import type { Recipe } from "./flex/recipe.js";
+import type { Trial } from "./flex/trial.js";
 import { ForexAgent } from "./forex/agent.js";
 import { GoldAgent } from "./gold/agent.js";
 import { IndexAgent } from "./indices/agent.js";
@@ -51,7 +55,30 @@ const DAY_MS = 86_400_000;
 const MOVE_MS = 10 * 60_000;
 const COPY_CHECK_MS = 60_000;
 const COPY_TIMEOUT_MS = 10 * 60_000;
-const CLI = fileURLToPath(new URL(`../tools/b3${import.meta.url.endsWith(".ts") ? ".ts" : ".js"}`, import.meta.url));
+const toolAt = (name: string) => fileURLToPath(new URL(`../tools/${name}${import.meta.url.endsWith(".ts") ? ".ts" : ".js"}`, import.meta.url));
+const CLI = toolAt("b3");
+const TRIAL_TIMEOUT_MS = 3 * 60_000;
+
+/** Tests a strategy in a process of its own, so that the prices keep arriving here. */
+function runTrial(dir: string, recipe: Recipe): Promise<Trial> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [...process.execArgv, toolAt("b3-flex")], { env: { ...process.env, B3_DIR: dir }, timeout: TRIAL_TIMEOUT_MS, windowsHide: true });
+    let [out, said] = ["", ""];
+    child.stdout.setEncoding("utf8").on("data", (x: string) => (out += x));
+    child.stderr.setEncoding("utf8").on("data", (x: string) => (said = (said + x).slice(-4000)));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      try {
+        if (code !== 0) throw new Error(code === null ? "O teste demorou demais e foi interrompido." : redactString(said.trim().split("\n").at(-1) || "O teste não terminou."));
+        resolve(JSON.parse(out) as Trial);
+      } catch (err) {
+        reject(err as Error);
+      }
+    });
+    child.stdin.on("error", () => {});
+    child.stdin.end(JSON.stringify(recipe));
+  });
+}
 
 const errorText = (err: unknown) => redactString(err instanceof Error ? err.message : String(err));
 
@@ -144,7 +171,17 @@ function main(): void {
     path: join(cfg.dir, "fora.sqlite"), fetch, dollar: () => signals.dollar(), index: () => signals.index(), bars: (symbol, from, to) => store.bars(symbol, from, to),
     pause: (at) => agenda.pause(at) ?? newsroom.pause(at, "WDO"), log: (s) => log.warn(redactString(s)),
   });
-  const server = startB3Server({ cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  // The owner's own strategies: signals, account and file apart from the bees'.
+  const mine = join(cfg.dir, "oficina.sqlite");
+  const mineLive = new LiveStore(mine);
+  const workshop = new Workshop({
+    store: new WorkshopStore(mine), run: (recipe) => runTrial(cfg.dir, recipe), log: (s) => log.warn(redactString(s)),
+    live: (rules, stopped) => ({
+      signals: new LiveSignals({ limits, dir: cfg.dir, store, market, live: mineLive, rules, log: (s) => log.warn(redactString(s)) }),
+      team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
+    }),
+  });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -172,6 +209,8 @@ function main(): void {
     server.close(() => {
       store.close();
       live.stop();
+      workshop.stop();
+      mineLive.stop();
       gold.stop();
       forex.stop();
       indices.stop();

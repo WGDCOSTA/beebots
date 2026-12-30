@@ -25,6 +25,9 @@ import { KEY, type Who } from "../src/b3/opinion/brains.js";
 import { Panel } from "../src/b3/opinion/panel.js";
 import { contractOn } from "../src/b3/scalp/download.js";
 import { Newsroom } from "../src/b3/news/room.js";
+import { BLANK } from "../src/b3/flex/recipe.js";
+import { WorkshopStore } from "../src/b3/flex/workshop-store.js";
+import { Workshop } from "../src/b3/flex/workshop.js";
 import { World } from "../src/b3/world/markets.js";
 import { NightAgent } from "../src/b3/night/agent.js";
 import { Ingest } from "../src/b3/ingest.js";
@@ -63,6 +66,7 @@ describe("B3 server", () => {
   let posted: Array<Record<string, unknown>>;
   let prompts: Array<[Who, string]>;
   let copies: number;
+  let tried: string[];
   let controls: Controls;
   const cryptoUrl = "http://127.0.0.1:9";
 
@@ -112,7 +116,14 @@ describe("B3 server", () => {
     } });
     const critic = new Critic({ path: ":memory:", key: claudeKey.get, price: () => null, ask: async () => { throw new Error("sem internet"); }, check: async () => null, now: clock, log: () => {} });
     controls = new Controls(dir, clock);
-    server = startB3Server({ cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    tried = [];
+    const own = new LiveStore(":memory:");
+    const workshop = new Workshop({
+      store: new WorkshopStore(":memory:"), now: clock, log: () => {},
+      run: (r) => (tried.push(r.name), Promise.reject(new Error("sem pregões guardados"))),
+      live: (rules, stopped) => ({ signals: new LiveSignals({ dir, store, market, live: own, rules, now: clock, log: () => {} }), team: new Team({ limits: controls.limits, paused: stopped, live: own, rules, days: () => [], pause: () => null, now: clock, log: () => {} }) }),
+    });
+    server = startB3Server({ workshop, cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -130,6 +141,33 @@ describe("B3 server", () => {
     const ok = await call("POST", "/b3/ingest", bearer(), status());
     expect([ok.status, JSON.parse(ok.body)]).toEqual([200, { ok: true, duplicate: false, rejected: 0 }]);
     expect(JSON.parse((await call("GET", "/b3/ingest/state", bearer())).body)).toEqual({ active: {}, lastBar: {}, lastHit: {} });
+  });
+
+  it("shows the B3-flex panel, and lets the owner make, test and follow strategies", async () => {
+    const posts = ["testar", "salvar", "acompanhar", "arquivar", "pecas"].map((x) => ["POST", `/b3/admin/oficina/${x}`] as const);
+    for (const [m, p] of [["GET", "/b3/admin/b3-flex"], ["GET", "/b3/admin/oficina"], ["GET", "/b3/admin/oficina/teste?id=minha-1"], ...posts] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status, p).toBe(401);
+    const s = await session();
+    const panel = async (q: string) => JSON.parse((await call("GET", `/b3/admin/b3-flex?${q}`, s)).body) as { bees: Array<{ id: string; name: string }>; rehearsal: boolean; source: string };
+    expect(await panel("periodo=30d")).toMatchObject({ rehearsal: true, group: "equipe", totals: { trades: 0 }, bees: { length: 6 } });
+    expect((await panel("grupo=treino")).bees.some((b) => b.id === "noite-sp500")).toBe(true);
+    expect(await panel("fonte=diario")).toMatchObject({ source: "diario", rehearsal: false });
+    for (const q of ["periodo=9d", "grupo=x", "fonte=x"]) expect((await call("GET", `/b3/admin/b3-flex?${q}`, s)).status, q).toBe(400);
+
+    const receita = { ...BLANK, name: "Do dono" };
+    expect((await call("POST", "/b3/admin/oficina/salvar", s, JSON.stringify({ receita: { ...receita, most: 0 } }))).status).toBe(400);
+    expect((await call("POST", "/b3/admin/oficina/salvar", s, "nada")).status).toBe(400);
+    const saved = JSON.parse((await call("POST", "/b3/admin/oficina/salvar", s, JSON.stringify({ receita }))).body) as { saved: string };
+    expect(saved.saved).toBe("minha-1");
+    const follow = await call("POST", "/b3/admin/oficina/acompanhar", s, '{"id":"minha-1","sim":true}');
+    expect(JSON.parse(follow.body)).toMatchObject({ strategies: [{ id: "minha-1", from: expect.any(String), until: null }] });
+    expect((await call("POST", "/b3/admin/oficina/arquivar", s, '{"id":"minha-1","sim":true}')).status).toBe(409);
+    expect((await call("POST", "/b3/admin/oficina/acompanhar", s, '{"id":"minha-1"}')).status).toBe(409);
+    expect((await panel("grupo=minhas")).bees).toMatchObject([{ id: "minha-1", name: "Do dono" }]);
+    expect(JSON.parse((await call("POST", "/b3/admin/oficina/pecas", s, JSON.stringify({ receita }))).body)).toEqual({ pieces: [] });
+    expect((await call("GET", "/b3/admin/oficina/teste?id=minha-1", s)).status).toBe(404);
+    expect((await call("POST", "/b3/admin/oficina/testar", s, JSON.stringify({ receita }))).status).toBe(200);
+    await vi.waitFor(async () => expect(JSON.parse((await call("GET", "/b3/admin/oficina", s)).body)).toMatchObject({ running: null, last: { error: "sem pregões guardados" } }));
+    expect(tried).toEqual(["Do dono"]);
   });
 
   it("needs a session to read", async () => {

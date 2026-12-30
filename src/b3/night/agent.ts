@@ -8,6 +8,7 @@ import { askOkx } from "../okx.js";
 import { lastSession } from "../scalp/download.js";
 import { contractsFor, Follow, reaisAt, type Exit } from "../scalp/follow.js";
 import { COST, EXIT_TICKS, flatAt, onTick } from "../scalp/sim.js";
+import type { Deal } from "../fx-metrics.js";
 import type { Bar } from "../types.js";
 import { clockHere } from "../here.js";
 
@@ -202,6 +203,8 @@ function nightsBefore(date: string): Array<{ from: number; to: number }> {
   return out;
 }
 
+/** The bee of this agent, on the panels. */
+export const NIGHT = "noite-sp500";
 const lossOf = (d: Decision) => (d.entry === null || d.stop === null ? 0 : d.contracts * reaisAt(DOLLAR, d.side, d.entry, d.stop - d.side * EXIT_TICKS * TICK));
 
 export class NightAgent {
@@ -386,6 +389,16 @@ export class NightAgent {
       fall = Math.max(fall, peak - sum);
     }
     return fall > FALL;
+  }
+
+  /** Every decision, for the owner's panel. */
+  deals(): Deal[] {
+    const quote = this.d.dollar().quote;
+    return this.rows().map((r): Deal => ({
+      bee: NIGHT, market: DOLLAR, signalAt: r.signalAt, side: r.side, entry: r.entry, stop: r.stop ?? r.entry ?? 0, lots: r.contracts, cost: 2 * COST[DOLLAR].fee * r.contracts, atStop: r.skipped ? 0 : lossOf(r), skipped: r.skipped,
+      now: r.skipped || r.result || !quote ? null : r.contracts * reaisAt(DOLLAR, r.side, r.entry!, r.side > 0 ? quote.bid : quote.ask),
+      result: r.result && { at: r.result.at, price: r.result.price, why: r.result.why, reais: r.result.reais, counts: r.result.why !== "sem dados" },
+    }));
   }
 
   view(): NightView {

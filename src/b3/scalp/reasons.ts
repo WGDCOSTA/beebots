@@ -115,7 +115,13 @@ const REASONS: Record<string, Reason> = {
   },
 };
 
+const TOLD = new Map<string, Reason>();
+/** Of a strategy of the owner's. */
+export const explain = (id: string, reason: Reason): void => void TOLD.set(id, reason);
+
 export function reasonOf(method: string): Reason {
+  const told = TOLD.get(method);
+  if (told) return told;
   const born = parentOf(method);
   if (!born) return REASONS[method]!;
   const parent = REASONS[born.parent]!;
