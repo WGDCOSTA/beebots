@@ -1,7 +1,8 @@
 // #/admin/predio: every bee of the mini index and the mini dollar as a candidate to work with real money, laid out like the
-// crypto panel. It only shows: nobody goes up a floor here, and nothing here, or behind it, sends an order.
+// crypto panel. Nobody goes up a floor here. The only buttons are those of the pretend operator, which has no way to a broker.
 import { useState, type ReactNode } from "react";
 import type { Candidate, CareersView, Proof } from "../../src/b3/careers.js";
+import type { OperatorView } from "../../src/b3/operator.js";
 import { BeeFace, beeName } from "./B3Bee";
 import { number } from "./B3Shell";
 import { HERE } from "./b3Time";
@@ -9,6 +10,7 @@ import { DataTable, HBars, LineChart, PnlBars, SERIES, Spark, Words, type Col } 
 import { axis, big, Card, count, gain, Kpi, nameOf, plain, SideNav, tone, useDesk, whole, WORDS, type Nav } from "./Desk";
 import "./flex.css";
 import { Risk } from "./FlexCharts";
+import { OperatorBar, OperatorPart } from "./Operador";
 import "./predio.css";
 import { FLOORS, PROOF, ranked, running, said, share, startOf, STATE, type Source } from "./predioModel";
 
@@ -22,7 +24,7 @@ const waitOf = (c: Candidate) => (c.floor === "fora" ? "aposentada" : c.left ===
 const Nothing = ({ children }: { children: ReactNode }) => <div className="cx-empty" style={{ height: 160 }}>{children}</div>;
 const NO_DAYS = "Nenhum pregão ainda. A contagem começa em 04/01/2027.";
 
-const NAV: Nav = [["Acompanhar", [["painel", "◧", "Painel"], ["predio", "▥", "O Prédio"], ["candidatas", "✿", "Candidatas"]]], ["Entender", [["regras", "⚖", "Regras"]]]];
+const NAV: Nav = [["Acompanhar", [["painel", "◧", "Painel"], ["predio", "▥", "O Prédio"], ["candidatas", "✿", "Candidatas"], ["operador", "⇄", "Operador"]]], ["Entender", [["regras", "⚖", "Regras"]]]];
 const MARKETS = [["todas", "Todas"], ["WIN", "Mini índice"], ["WDO", "Mini dólar"], ["equipe", "Só a equipe"]] as const;
 type Which = (typeof MARKETS)[number][0];
 interface Look {
@@ -127,7 +129,7 @@ function Building({ v, list, onPick }: Look) {
                 ))}
               </div>
             )}
-            {!here.length && <p className="dim small">{built ? (v.earliest ? `Vazio. Ninguém chega aqui antes de ${br(v.earliest)}.` : "Vazio.") : "Em projeto. Nenhuma ordem é enviada hoje."}</p>}
+            {!here.length && <p className="dim small">{built ? (v.earliest ? `Vazio. Ninguém chega aqui antes de ${br(v.earliest)}.` : "Vazio.") : "Em projeto. Nenhuma ordem vai para a corretora hoje."}</p>}
           </section>
         );
       })}
@@ -234,7 +236,7 @@ const Rules = ({ v }: { v: CareersView }) => (
     <Card title="As 6 provas" sub="Aprovadas por você em 30/12/2026.">
       <ol className="pr-rules">{v.candidates[0]!.proofs.map((p) => <li key={p.id}><strong>{PROOF[p.id].name}{p.id === "pregoes" || p.id === "operacoes" ? `: ${p.goal}` : ""}</strong><span className="dim">{PROOF[p.id].why}</span></li>)}</ol>
     </Card>
-    <Card title="Limites da casa com dinheiro real" sub="Aprovados por você em 30/12/2026. Ainda não existem no programa.">
+    <Card title="Limites da casa com dinheiro real" sub="Aprovados por você em 30/12/2026. O operador simulado já obedece aos dois primeiros e usa 1 contrato.">
       <ul className="pr-rules">
         <li><strong>Perda máxima do dia: R$ 500</strong><span className="dim">Para todas juntas. Se bater, tudo para.</span></li>
         <li><strong>Perda máxima do mês: R$ 2.000</strong><span className="dim">Se bater, a casa fecha até você reabrir.</span></li>
@@ -259,6 +261,9 @@ export function PredioAdmin({ onOut }: { onOut: () => void }) {
   const [which, setWhich] = useState<Which>("todas");
   const [picked, setPicked] = useState<string | null>(null);
   const { m: v, error, loading, load } = useDesk<CareersView>("predio", "30d", true, onOut, { every: 60 });
+  const op = useDesk<OperatorView>("operador", "30d", true, onOut, { every: 3 });
+  // The proofs and their sessions; the operator and the rules have none.
+  const proofs = part !== "regras" && part !== "operador";
   const source = chosen ?? (v ? startOf(v) : "rehearsal");
   const list = v ? ranked(v.candidates.filter((c) => which === "todas" || c.asset === which || (which === "equipe" && c.titular)), source) : [];
   const one = v?.candidates.find((c) => c.id === picked);
@@ -275,7 +280,8 @@ export function PredioAdmin({ onOut }: { onOut: () => void }) {
           <div className="cx-shell">
             <SideNav title="O Prédio" nav={NAV} part={part} onPart={setPart} />
             <div className="cx-main">
-              {part !== "regras" && (
+              <OperatorBar v={op.m} error={op.error} reload={op.load} />
+              {proofs && (
                 <div className="cx-bar">
                   <div className="chips" role="group" aria-label="Quais candidatas">{MARKETS.map(([id, label]) => <button key={id} className={`chip ${which === id ? "on" : ""}`} aria-pressed={which === id} onClick={() => setWhich(id)}>{label}</button>)}</div>
                   <div className="chips" role="group" aria-label="De quais pregões">{([["counting", "Que contam"], ["rehearsal", "Ensaio"]] as const).map(([id, label]) => <button key={id} className={`chip ${source === id ? "on" : ""}`} aria-pressed={source === id} onClick={() => setSource(id)}>{label}</button>)}</div>
@@ -285,13 +291,14 @@ export function PredioAdmin({ onOut }: { onOut: () => void }) {
               )}
               {error && <div className="banner danger" role="alert">■ {error}</div>}
               {!v && !error && <p className="dim">Carregando…</p>}
-              {look && part !== "regras" && source === "rehearsal" && <p className="b3-warning">▲ Ensaio: {look.v.dates.rehearsal.length ? `pregões de ${br(look.v.dates.rehearsal[0]!)} a ${br(look.v.dates.rehearsal.at(-1)!)}, já vistos quando as regras foram escolhidas. Não valem` : "nenhum pregão guardado. Não vale"} para as provas, que começam em {br(look.v.from)}.</p>}
-              {look && one && part !== "regras" && <Detail c={one} v={look.v} source={source} onClose={() => setPicked(null)} />}
+              {look && proofs && source === "rehearsal" && <p className="b3-warning">▲ Ensaio: {look.v.dates.rehearsal.length ? `pregões de ${br(look.v.dates.rehearsal[0]!)} a ${br(look.v.dates.rehearsal.at(-1)!)}, já vistos quando as regras foram escolhidas. Não valem` : "nenhum pregão guardado. Não vale"} para as provas, que começam em {br(look.v.from)}.</p>}
+              {look && one && proofs && <Detail c={one} v={look.v} source={source} onClose={() => setPicked(null)} />}
               {look && part === "painel" && <Panel {...look} />}
               {look && part === "predio" && <Building {...look} />}
               {look && part === "candidatas" && <People {...look} picked={picked} />}
+              {part === "operador" && (op.m ? <OperatorPart v={op.m} /> : <p className="dim">{op.error || "Carregando…"}</p>)}
               {look && part === "regras" && <Rules v={look.v} />}
-              <p className="dim small">Tudo aqui é dinheiro fictício. O programa não envia ordens para a corretora.</p>
+              <p className="dim small">Tudo aqui é dinheiro fictício. Nenhuma ordem chega a uma corretora.</p>
             </div>
           </div>
         </div>

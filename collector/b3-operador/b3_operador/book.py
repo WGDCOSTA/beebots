@@ -65,6 +65,13 @@ class Book:
     def closed(self) -> list[dict]:
         return self._all("SELECT * FROM orders WHERE state = 'fechada' ORDER BY closed")
 
+    def last(self, n: int) -> list[dict]:
+        """Entries asked for, the newest first."""
+        return self._all("SELECT * FROM orders WHERE kind = 'entrar' ORDER BY at DESC, rowid DESC LIMIT ?", n)
+
+    def refusals(self) -> list[dict]:
+        return self._all("SELECT why, count(*) AS times FROM orders WHERE kind = 'entrar' AND state = 'recusada' GROUP BY why ORDER BY times DESC, why")
+
     def leaving(self, trade: str) -> bool:
         return bool(self._all("SELECT 1 FROM orders WHERE kind = 'sair' AND state = 'aceita' AND trade = ?", trade))
 

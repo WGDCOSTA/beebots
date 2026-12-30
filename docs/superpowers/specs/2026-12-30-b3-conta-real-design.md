@@ -84,7 +84,8 @@ Se a resposta 1 ou 2 for não, este projeto muda.
 ## 9. Etapas
 
 1. Provas e painel. **Prontos.**
-2. Operador com um MetaTrader de mentira, testando cada recusa da seção 4. **Pronto.**
+2. Operador com um MetaTrader de mentira, testando cada recusa da seção 4. **Pronto**, com um ensaio das abelhas da equipe
+   aos preços ao vivo, sem conta e sem dinheiro, que não conta para o Estágio.
 3. Operador na conta demonstração, com ordens só do dono, para testar.
 4. Estágio com abelhas. Só quando uma passar nas 6 provas.
 5. Conta real. **Outra aprovação do dono, em separado.**

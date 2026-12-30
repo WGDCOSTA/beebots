@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .book import Book
 from .hours import FLAT_MS, day_of, session
-from .rules import CONTRACTS, DAY_LOSS, MONTH_LOSS, SPEC, Enter, Leave, Move, Refused, View, money, on_tick, parse, reais, why_not
+from .rules import CONTRACTS, DAY_LOSS, FLOOR, MONTH_LOSS, SPEC, Enter, Leave, Move, Refused, View, br, money, on_tick, parse, reais, why_not
 from .terminal import MAGIC, Deal, Position, Request, Terminal, TerminalDown
 
 NO_ANSWER_MS = 60_000
@@ -35,9 +35,11 @@ class Look:
 
 
 class Operator:
-    def __init__(self, folder: Path, terminal: Terminal, book: Book, account: str, clock: Callable[[], int], say: Callable[[str], None] = print):
+    def __init__(self, folder: Path, terminal: Terminal, book: Book, account: str, clock: Callable[[], int], say: Callable[[str], None] = print, floor: str = FLOOR):
         self.folder, self.mt5, self.book, self.account, self.clock, self.say = folder, terminal, book, account, clock, say
-        self.max_contracts = CONTRACTS
+        self.max_contracts, self.floor = CONTRACTS, floor
+        self.blocked: str | None = None
+        self._told: dict[str, str] = {}
         self._tried: dict[str, int] = {}
         self._pressed = False
         self._problem: str | None = None
@@ -47,6 +49,9 @@ class Operator:
     def rearm(self) -> None:
         """After the button or a lock. The limits of the day and of the month are not lifted here."""
         (self.folder / "PARAR").unlink(missing_ok=True)
+        self._lift()
+
+    def _lift(self) -> None:
         self._pressed = False
         for kind in ("botao", "travado"):
             self.book.clear(kind)
@@ -62,6 +67,7 @@ class Operator:
     def tick(self) -> None:
         now = self.clock()
         try:
+            self._files()
             self._button()
             look = self._look(now)
             if look:
@@ -93,6 +99,17 @@ class Operator:
         self.book.stop(kind, self.clock())
         self._note("incidente" if incident else "parada", text)
 
+    def _files(self) -> None:
+        """What the owner asked for on the panel. The stop button pressed after it wins."""
+        again, month, stop = (self.folder / n for n in ("RELIGAR", "REABRIR", "PARAR"))
+        if again.exists():
+            if not stop.exists():
+                self._lift()
+            again.unlink()
+        if month.exists():
+            self.reopen_month()
+            month.unlink()
+
     def _button(self) -> None:
         if (self.folder / "PARAR").exists():
             self._pressed = True
@@ -102,21 +119,21 @@ class Operator:
 
     def _look(self, now: int) -> Look | None:
         """None when the account is not the one expected: then nothing in it is touched."""
-        self._blocked = "sem ligação com o terminal"
+        self.blocked = "sem ligação com o terminal"
         try:
             a = self.mt5.account()
             if a.id != self.account:
-                self._blocked = "o terminal está em outra conta"
+                self.blocked = "o terminal está em outra conta"
             elif not a.demo:
-                self._blocked = "a conta não é de demonstração"
+                self.blocked = "a conta não é de demonstração"
             else:
                 look = Look(now, self.mt5.positions(), self.mt5.deals(now - DEALS_MS))
-                self._blocked = None if a.trading else "a negociação automática está desligada no terminal"
-                self._trouble(self._blocked)
+                self.blocked = None if a.trading else "a negociação automática está desligada no terminal"
+                self._trouble(self.blocked)
                 return look
         except TerminalDown:
             pass
-        self._trouble(self._blocked)
+        self._trouble(self.blocked)
         return None
 
     # What became of what was sent.
@@ -129,7 +146,7 @@ class Operator:
                 volume = sum(d.volume for d in ins) or pos.volume
                 price = sum(d.price * d.volume for d in ins) / volume if ins else pos.price
                 self.book.set(o["id"], state="aberta", ticket=ins[0].position if ins else pos.ticket, volume=volume, price=price, filled=ins[0].at if ins else k.now)
-                self._note("entrada", f"{o['bee']} {'comprou' if o['side'] > 0 else 'vendeu'} {volume} {o['symbol']} a {price:g}, stop {o['stop']:g}")
+                self._note("entrada", f"{o['bee']} {'comprou' if o['side'] > 0 else 'vendeu'} {volume} {o['symbol']} a {br(price)}, stop {br(o['stop'])}")
             elif o["state"] == "enviando" and k.now - o["at"] >= NO_ANSWER_MS:
                 self.book.set(o["id"], state="duvida")
                 self._stop("travado", f"a ordem {o['id']} ficou sem resposta. Confira no terminal antes de religar", True)
@@ -157,7 +174,7 @@ class Operator:
     def _finish(self, o: dict, out: float, at: int) -> None:
         x = reais(o["asset"], o["side"], o["volume"], o["price"], out)
         self.book.set(o["id"], state="fechada", out=out, closed=at, reais=x)
-        self._note("saída", f"{o['bee']} saiu de {o['symbol']} a {out:g}: R$ {x:.2f}".replace(".", ","))
+        self._note("saída", f"{o['bee']} saiu de {o['symbol']} a {br(out)}: {'−' if x < 0 else ''}R$ {f'{abs(x):.2f}'.replace('.', ',')}")
 
     @staticmethod
     def _mine(o: dict, k: Look) -> Position | None:
@@ -172,16 +189,23 @@ class Operator:
 
     # Money.
 
-    def _open_result(self, o: dict, k: Look) -> float:
+    def _open_result(self, o: dict) -> float:
         q = self.mt5.quote(o["symbol"])
         return reais(o["asset"], o["side"], o["volume"], o["price"], (q.bid if o["side"] > 0 else q.ask) if q else o["stop"])
+
+    def loose(self) -> float:
+        """The result of what is open, at the price it could leave at. Zero while the terminal does not say."""
+        try:
+            return sum(self._open_result(o) for o in self.book.open())
+        except TerminalDown:
+            return 0.0
 
     def _limits(self, k: Look) -> None:
         stops = self.book.stops()
         if "dia" in stops and day_of(stops["dia"]) != day_of(k.now):
             self.book.clear("dia")
         day, month = self.book.result(k.now)
-        open_now = sum(self._open_result(o, k) for o in self.book.open())
+        open_now = sum(self._open_result(o) for o in self.book.open())
         if day + open_now <= -DAY_LOSS:
             self._stop("dia", f"{SAID['dia']}. Volta no próximo pregão")
         if month + open_now <= -MONTH_LOSS:
@@ -230,9 +254,15 @@ class Operator:
         try:
             done = self.mt5.close(pos.ticket, min(pos.volume, o["volume"] - self._gone(o, k)))
             if not done.ok:
-                self._note("aviso", f"a corretora não fechou {o['symbol']}: {done.text}. Tento de novo")
+                self._once(o["id"], f"a corretora não fechou {o['symbol']}: {done.text}. Continuo tentando")
         except TerminalDown:
-            self._note("aviso", f"sem resposta ao fechar {o['symbol']}. Confiro e tento de novo")
+            self._once(o["id"], f"sem resposta ao fechar {o['symbol']}. Confiro e tento de novo")
+
+    def _once(self, trade: str, text: str) -> None:
+        """It tries every few seconds; the same answer is written down only the first time."""
+        if self._told.get(trade) != text:
+            self._told[trade] = text
+            self._note("aviso", text)
 
     def _rescue(self) -> None:
         """The book cannot be written. With the button pressed, or late in the day, what is ours still goes out."""
@@ -279,7 +309,7 @@ class Operator:
     def _enter(self, o: Enter, now: int) -> None:
         # Looked at again for each one: the request before it may have changed everything.
         k = self._look(now)
-        why = self._blocked or self._why_not(o, k)
+        why = self.blocked or self._why_not(o, k)
         if why:
             self.book.refuse(o.id, "entrar", why, now)
             self.say(f"recusado: {o.id}, {why}")
@@ -305,7 +335,7 @@ class Operator:
         at_stop = sum(min(0.0, reais(m["asset"], m["side"], m["volume"], m["price"], m["stop"])) for m in mine)
         day, month = self.book.result(k.now)
         return why_not(o, View(
-            now=k.now, floor=self._floor(o.bee), stops={s: SAID[s] for s in self.book.stops()}, session=session(o.asset, day_of(k.now)), quote=self.mt5.quote(o.symbol),
+            now=k.now, floor=self._floor(o.bee), stops={s: SAID[s] for s in self.book.stops()}, needs=self.floor, session=session(o.asset, day_of(k.now)), quote=self.mt5.quote(o.symbol),
             busy=any(m["asset"] == o.asset for m in mine), foreign=foreign, unsure=any(u["state"] == "enviando" for u in self.book.unsure()),
             max_contracts=self.max_contracts, day=day + at_stop, month=month + at_stop))
 

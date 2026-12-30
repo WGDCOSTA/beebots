@@ -46,6 +46,7 @@ import { Readings } from "./stats/readings.js";
 import { SceneBook } from "./stats/scenes.js";
 import { Tape } from "./stats/tape.js";
 import { B3Store } from "./store.js";
+import { OperatorLink } from "./operator.js";
 import { ASSETS } from "./types.js";
 import { WarningWatch } from "./watch.js";
 import { World } from "./world/markets.js";
@@ -156,6 +157,13 @@ function main(): void {
     },
   });
   const team = new Team({ limits, paused, live, born, days: nights, pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) });
+  const operator = new OperatorLink({
+    dir: cfg.dir, trades: team.trades, bees: () => team.working(), stopNow: signals.stopNow, log: (s) => log.warn(redactString(s)),
+    quotes: () => Object.fromEntries((["WIN", "WDO"] as const).flatMap((a) => {
+      const [symbol, { quote }] = [signals.symbol(a), signals.level(a)];
+      return symbol && quote ? [[symbol, quote]] : [];
+    })),
+  });
   // Gold moves with the American numbers; Brazil's do not matter to it.
   const abroad = (at: number) => {
     const news = agenda.pause(at);
@@ -181,7 +189,7 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();

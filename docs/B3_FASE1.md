@@ -39,8 +39,8 @@ Ele avisa se faltar algum programa, pede uma senha para a tela (**use uma difere
 
 ## Use no dia a dia
 1. Abra o MT5 e confira o login.
-2. Abra o atalho **Beebots B3**. Surgem duas janelas minimizadas (motor e leitor) e a tela no navegador. As cotações ficam na aba **Dados**.
-3. Para desligar, feche as duas janelas.
+2. Abra o atalho **Beebots B3**. Surgem três janelas minimizadas (motor, leitor e [operador simulado](B3_OPERADOR.md)) e a tela no navegador. As cotações ficam na aba **Dados**.
+3. Para desligar, feche as três janelas.
 
 ### Avisos no celular
 Na aba **Dados**, em **Avisos no celular**, clique em **Ligar avisos** e siga os três passos: instalar o aplicativo grátis

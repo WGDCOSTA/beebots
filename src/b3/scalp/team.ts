@@ -134,6 +134,14 @@ export class Team {
     });
   }
 
+  /** What the bees of the team did, those in training apart. */
+  trades = () => [...this.ops.values()].filter((o) => o.taken && !this.trains(o.signal.method)).map(({ signal, result }) => ({ signal, result }));
+  /** Those of the team that may still go in. */
+  working(): string[] {
+    const retired = new Set(this.d.live.retired().map((r) => r.method));
+    return this.rules.filter((r) => !r.watch && !retired.has(r.method) && !this.d.paused?.(r.method)).map((r) => r.method);
+  }
+
   private limits = () => ({ ...LIMITS, ...this.d.limits?.() });
 
   /** After the signals were looked at. True when a bee went in, came out or refused. Never throws. */

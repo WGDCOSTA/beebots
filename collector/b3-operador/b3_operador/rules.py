@@ -11,6 +11,7 @@ from .terminal import Quote
 DAY_LOSS = 500.0
 MONTH_LOSS = 2000.0
 FLOOR = "estagio"
+FLOORS = {"estagio": "no Estágio", "ensaio": "no ensaio"}
 CONTRACTS = 1
 QUOTE_MS = 5_000
 VALID_MS = 60_000
@@ -123,6 +124,12 @@ def money(x: float) -> str:
     return f"R$ {x:,.0f}".replace(",", ".")
 
 
+def br(x: float) -> str:
+    """As it is written in Brazil: 170.505 and 5.693,5."""
+    text = f"{abs(x):,.2f}" if round(x, 1) != round(x, 2) else f"{abs(x):,.1f}".removesuffix(".0")
+    return ("−" if x < 0 else "") + text.translate(str.maketrans(",.", ".,"))
+
+
 @dataclass(frozen=True)
 class View:
     """The house, at the moment of deciding."""
@@ -138,6 +145,8 @@ class View:
     # Closed today and this month, with what the open ones lose at their stops.
     day: float
     month: float
+    # The floor that may go in here.
+    needs: str = FLOOR
 
 
 def why_not(o: Enter, v: View) -> str | None:
@@ -148,8 +157,8 @@ def why_not(o: Enter, v: View) -> str | None:
         return f"há uma posição de {v.foreign} que eu não abri"
     if v.unsure:
         return "há uma ordem sem resposta da corretora"
-    if v.floor != FLOOR:
-        return "a abelha não está no Estágio"
+    if v.floor != v.needs:
+        return f"a abelha não está {FLOORS[v.needs]}"
     if o.made > v.now + AHEAD_MS:
         return "o pedido diz que foi feito no futuro"
     if v.now >= o.until or o.until - v.now > VALID_MS:

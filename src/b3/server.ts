@@ -42,6 +42,7 @@ import { idsIn, settingsIn, type Board, type BoardView } from "./indicators/boar
 import { MINUTES } from "./indicators/past.js";
 import { why } from "./indicators/why.js";
 import { WHO, type Who } from "./opinion/brains.js";
+import { PRESS, type OperatorLink } from "./operator.js";
 import type { Panel } from "./opinion/panel.js";
 import { brasilia, pictureOf, type Seen } from "./opinion/picture.js";
 import type { Brokers } from "./stats/brokers.js";
@@ -82,7 +83,7 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -114,6 +115,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   const act = () => {
     const news = d.signals.tick();
     const changed = [d.team.tick(), d.night.tick(), d.workshop.tick(), news].some(Boolean);
+    d.operator.tick();
     if (changed) {
       try {
         notices.tick(d.signals.view(), d.team.view());
@@ -188,6 +190,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/admin/indices":
       case "GET /b3/admin/b3-flex":
       case "GET /b3/admin/predio":
+      case "GET /b3/admin/operador":
+      case "POST /b3/admin/operador":
       case "GET /b3/admin/oficina":
       case "GET /b3/admin/oficina/teste":
       case "GET /b3/admin/oficina/catalogo":
@@ -222,6 +226,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       return isPeriod(period) && group && source ? send(res, 200, flexView({ ...d, diary }, { period, group, source }, now())) : send(res, 400, { error: "invalid query" });
     }
     if (path === "/b3/admin/predio") return send(res, 200, careers());
+    if (path === "/b3/admin/operador") return req.method === "GET" ? send(res, 200, d.operator.view()) : press(req, res);
     if (path.startsWith("/b3/admin/oficina")) return workshop(path.split("/")[4], req, res);
     if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
@@ -276,6 +281,20 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     else if (typeof body?.id !== "string" || typeof body.sim !== "boolean") no = "Pedido incompleto.";
     else no = what === "acompanhar" ? w.follow(body.id, body.sim) : w.archive(body.id, body.sim);
     send(res, no ? 409 : 200, no ? { error: no } : w.view());
+  }
+
+  /** The buttons of the pretend operator. */
+  async function press(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const what = ((await readJson(req, 1024).catch(() => null)) as { acao?: unknown } | null)?.acao;
+    const button = PRESS.find((p) => p === what);
+    if (!button) return send(res, 400, { error: "invalid body" });
+    try {
+      d.operator.press(button);
+    } catch (err) {
+      log.error("b3 operator button failed", { err: safeError(err) });
+      return send(res, 500, { error: "O botão não funcionou: não consegui gravar na pasta do operador. Feche a janela do operador." });
+    }
+    send(res, 200, d.operator.view());
   }
 
   /** What only the owner changes: the limits, and who rests. */

@@ -267,6 +267,9 @@ export class LiveSignals {
     return { quote: this.trusted(asset), close: this.earlier(asset).at(-1)?.c ?? null };
   }
 
+  /** Where the stop of a signal is now. Null when it is not being followed. */
+  stopNow = (s: LiveSignal): number | null => this.sides.find((x) => x.asset === s.asset)?.held.get(keyOf(s))?.quotes.stop ?? null;
+
   /** The candles before today, at the prices of today's contract. */
   earlier(asset: Asset): C[] {
     const { history } = this.sides.find((x) => x.asset === asset)!;

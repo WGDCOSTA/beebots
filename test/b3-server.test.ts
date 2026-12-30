@@ -42,6 +42,7 @@ import { Pressure } from "../src/b3/stats/pressure.js";
 import { Readings } from "../src/b3/stats/readings.js";
 import { SceneBook } from "../src/b3/stats/scenes.js";
 import { Tape } from "../src/b3/stats/tape.js";
+import { OperatorLink } from "../src/b3/operator.js";
 import { startB3Server } from "../src/b3/server.js";
 import { B3Store } from "../src/b3/store.js";
 import { WarningWatch } from "../src/b3/watch.js";
@@ -123,7 +124,8 @@ describe("B3 server", () => {
       run: (r) => (tried.push(r.name), Promise.reject(new Error("sem pregões guardados"))),
       live: (rules, stopped) => ({ signals: new LiveSignals({ dir, store, market, live: own, rules, now: clock, log: () => {} }), team: new Team({ limits: controls.limits, paused: stopped, live: own, rules, days: () => [], pause: () => null, now: clock, log: () => {} }) }),
     });
-    server = startB3Server({ workshop, cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    const operator = new OperatorLink({ dir, trades: () => [], bees: () => [], quotes: () => ({}), stopNow: () => null, now: clock, log: () => {} });
+    server = startB3Server({ workshop, cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, operator, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -170,6 +172,21 @@ describe("B3 server", () => {
     expect((await call("POST", "/b3/admin/oficina/testar", s, JSON.stringify({ receita }))).status).toBe(200);
     await vi.waitFor(async () => expect(JSON.parse((await call("GET", "/b3/admin/oficina", s)).body)).toMatchObject({ running: null, last: { error: "sem pregões guardados" } }));
     expect(tried).toEqual(["Do dono"]);
+  });
+
+  it("has the buttons of the pretend operator, for the owner only", async () => {
+    for (const m of ["GET", "POST"]) expect((await call(m, "/b3/admin/operador", {}, m === "POST" ? '{"acao":"parar"}' : undefined)).status).toBe(401);
+    const s = await session();
+    const press = (body: string, more = {}) => call("POST", "/b3/admin/operador", { ...s, ...more }, body);
+    expect(JSON.parse((await call("GET", "/b3/admin/operador", s)).body)).toMatchObject({ on: false, pressed: false, state: null });
+    for (const bad of ["", "{}", '{"acao":"comprar"}']) expect((await press(bad)).status, bad).toBe(400);
+    expect((await press('{"acao":"parar"}', { origin: "http://outro.example" })).status).toBe(403);
+    expect(JSON.parse((await press('{"acao":"parar"}')).body)).toMatchObject({ pressed: true });
+    expect(JSON.parse((await press('{"acao":"religar"}')).body)).toMatchObject({ pressed: false });
+    rmSync(join(dir, "operador-ensaio"), { recursive: true });
+    writeFileSync(join(dir, "operador-ensaio"), "");
+    const failed = await press('{"acao":"parar"}');
+    expect([failed.status, failed.body]).toEqual([500, expect.stringContaining("não funcionou")]);
   });
 
   it("shows how far each bee is from leaving the school, for the owner only", async () => {
