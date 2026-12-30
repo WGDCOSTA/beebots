@@ -145,7 +145,7 @@ describe("B3 server", () => {
 
   it("shows the B3-flex panel, and lets the owner make, test and follow strategies", async () => {
     const posts = ["testar", "salvar", "acompanhar", "arquivar", "pecas"].map((x) => ["POST", `/b3/admin/oficina/${x}`] as const);
-    for (const [m, p] of [["GET", "/b3/admin/b3-flex"], ["GET", "/b3/admin/oficina"], ["GET", "/b3/admin/oficina/teste?id=minha-1"], ...posts] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status, p).toBe(401);
+    for (const [m, p] of [["GET", "/b3/admin/b3-flex"], ["GET", "/b3/admin/oficina"], ["GET", "/b3/admin/oficina/catalogo"], ["GET", "/b3/admin/oficina/teste?id=minha-1"], ...posts] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status, p).toBe(401);
     const s = await session();
     const panel = async (q: string) => JSON.parse((await call("GET", `/b3/admin/b3-flex?${q}`, s)).body) as { bees: Array<{ id: string; name: string }>; rehearsal: boolean; source: string };
     expect(await panel("periodo=30d")).toMatchObject({ rehearsal: true, group: "equipe", totals: { trades: 0 }, bees: { length: 6 } });
@@ -153,6 +153,8 @@ describe("B3 server", () => {
     expect(await panel("fonte=diario")).toMatchObject({ source: "diario", rehearsal: false });
     for (const q of ["periodo=9d", "grupo=x", "fonte=x"]) expect((await call("GET", `/b3/admin/b3-flex?${q}`, s)).status, q).toBe(400);
 
+    const pieces = JSON.parse((await call("GET", "/b3/admin/oficina/catalogo", s)).body) as { rules: unknown[]; blocks: Array<{ kind: string }> };
+    expect([pieces.rules.length, pieces.blocks.filter((b) => b.kind === "gatilho").length]).toEqual([25, 12]);
     const receita = { ...BLANK, name: "Do dono" };
     expect((await call("POST", "/b3/admin/oficina/salvar", s, JSON.stringify({ receita: { ...receita, most: 0 } }))).status).toBe(400);
     expect((await call("POST", "/b3/admin/oficina/salvar", s, "nada")).status).toBe(400);

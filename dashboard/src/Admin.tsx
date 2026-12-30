@@ -8,6 +8,7 @@ import { CryptoAdmin } from "./AdminPage";
 import { B3Admin } from "./B3Admin";
 import { money, number } from "./B3Shell";
 import "./b3.css";
+import { FlexAdmin, FlexCard } from "./FlexAdmin";
 import { FxAdmin, FxCard } from "./FxAdmin";
 import { IndexAdmin, IndexCard } from "./IndexAdmin";
 import { healthOf } from "./engineHealth";
@@ -57,7 +58,7 @@ function useDirect(): Health | null {
   return got;
 }
 
-const readSection = () => /^#\/?admin\/(brasil|forex|indices|cripto)/.exec(location.hash)?.[1] ?? "geral";
+const readSection = () => /^#\/?admin\/(brasil|b3-flex|forex|indices|cripto)/.exec(location.hash)?.[1] ?? "geral";
 
 export function Admin() {
   const [brazil, reload, setBrazil] = useBrazil();
@@ -118,7 +119,7 @@ export function Admin() {
           <h1>Painel geral</h1>
           {inside && (
             <nav className="b3-tabs" aria-label="Partes do painel">
-              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["forex", "#/admin/forex", "Forex e ouro"], ["indices", "#/admin/indices", "EUA e índices"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
+              {([["geral", "#/admin", "Visão geral"], ["brasil", "#/admin/brasil", "Brasil (B3)"], ["b3-flex", "#/admin/b3-flex", "B3-flex"], ["forex", "#/admin/forex", "Forex e ouro"], ["indices", "#/admin/indices", "EUA e índices"], ["cripto", "#/admin/cripto", "Cripto"]] as const).map(([id, href, label]) => (
                 <a key={id} href={href} aria-current={section === id ? "page" : undefined}>
                   {label}
                 </a>
@@ -145,15 +146,17 @@ export function Admin() {
         {inside && section === "geral" && (
           <div className="adm-two">
             <BrazilCard b={brazil} />
+            <TradesCard b={brazil} title="B3-flex" at="b3-flex" card={FlexCard} />
             <TradesCard b={brazil} title="Forex e ouro" at="forex" card={FxCard} />
             <TradesCard b={brazil} title="EUA e índices" at="indices" card={IndexCard} />
             <CryptoCard c={crypto} h={other} />
           </div>
         )}
         {inside && section === "brasil" && brazil.kind === "ok" && <B3Admin v={brazil.data} late={brazil.late} onView={setBrazil} />}
-        {inside && (section === "brasil" || section === "forex" || section === "indices") && brazil.kind !== "ok" && (brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
+        {inside && (section === "brasil" || section === "b3-flex" || section === "forex" || section === "indices") && brazil.kind !== "ok" && (brazil.kind === "login" ? <Enter title="Entrar no Beebots B3" onEnter={enter} /> : <NoBrazil />)}
         {inside && section === "cripto" && !crypto && (other?.reachable && !other.setup ? <Enter title="Entrar no motor de cripto" note="É a senha do dono que você escolheu na instalação do motor de cripto." onEnter={enter} /> : <NoCrypto h={other} />)}
       </div>
+      {section === "b3-flex" && brazil.kind === "ok" && <FlexAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
       {section === "forex" && brazil.kind === "ok" && <FxAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
       {section === "indices" && brazil.kind === "ok" && <IndexAdmin v={brazil.data} onView={setBrazil} onOut={() => void reload()} />}
       {crypto && section === "cripto" && <CryptoAdmin pw={crypto.pw} s={crypto.s} setS={setS} onOut={cryptoOut} />}

@@ -202,6 +202,15 @@ export function learnIt(id: string, r: Recipe): void {
   explain(id, tellOf(r));
 }
 
+/** What the page builds a strategy with. */
+export const catalog = () => ({
+  blocks: BLOCKS.map(({ id, kind, name, buy, sell, knob }) => ({ id, kind, name, buy, sell, knob })),
+  /** Each bee's rule, ready to be copied. */
+  rules: RULES.map((r) => ({ method: r.method, watch: r.watch, recipe: copyOf(r, methodOf(r.method).name), says: reasonOf(r.method) })),
+  sizes: SIZES, profits: [...PROFITS], mostFilters: MOST_FILTERS, blank: BLANK,
+});
+export type Catalog = ReturnType<typeof catalog>;
+
 export interface PieceNow {
   id: string;
   buy: boolean;

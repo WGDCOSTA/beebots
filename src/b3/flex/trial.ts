@@ -70,14 +70,17 @@ function sums<K extends string | number>(trades: Trade[], key: (t: Trade) => K):
   return [...out].sort((a, b) => (a[0] < b[0] ? -1 : 1));
 }
 
-/** One number at a time, a step to each side, where it still fits. */
+/** One number at a time, about 15% to each side and at least a step, where it still fits. */
 export function neighbours(r: Recipe): Array<{ what: string; recipe: Recipe }> {
   const out: Array<{ what: string; recipe: Recipe }> = [];
   const add = (what: string, recipe: unknown) => {
     const got = RECIPE.safeParse(recipe);
     if (got.success) out.push({ what, recipe: got.data });
   };
-  const near = (n: number, step: number) => [n - step, n + step].map((x) => Math.round(x * 100) / 100);
+  const near = (n: number, step: number) => {
+    const far = step * Math.max(1, Math.round((0.15 * n) / step));
+    return [n - far, n + far].map((x) => Math.round(x * 100) / 100);
+  };
   const pieces = [r.trigger, ...r.filters];
   pieces.forEach((p, i) => {
     const b = blockOf(p.id);

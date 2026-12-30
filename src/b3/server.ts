@@ -10,6 +10,7 @@ import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
 import { adminView, agentsOf, flexView, fxView, GROUPS, indicesView, SOURCES } from "./admin.js";
+import { catalog } from "./flex/recipe.js";
 import type { Workshop } from "./flex/workshop.js";
 import type { B3Auth } from "./auth.js";
 import { b3Date, turnAhead } from "./calendar.js";
@@ -186,6 +187,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/admin/b3-flex":
       case "GET /b3/admin/oficina":
       case "GET /b3/admin/oficina/teste":
+      case "GET /b3/admin/oficina/catalogo":
       case "POST /b3/admin/oficina/testar":
       case "POST /b3/admin/oficina/salvar":
       case "POST /b3/admin/oficina/acompanhar":
@@ -254,6 +256,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const got = w.trial(new URLSearchParams((req.url ?? "").split("?")[1]).get("id") ?? "");
       return got ? send(res, 200, got) : send(res, 404, { error: "Esta versão ainda não foi testada." });
     }
+    if (what === "catalogo") return send(res, 200, catalog());
     if (what === undefined) return send(res, 200, w.view());
     const body = (await readJson(req, 8192).catch(() => null)) as { id?: unknown; sim?: unknown } | null;
     if (what === "pecas") {

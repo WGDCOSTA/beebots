@@ -94,7 +94,7 @@ const DESK: Desk<FxView> = {
   waits: waitsOf,
   market: marketOf,
   system: systemOf,
-  extra: { id: "calculadora", icon: "∑", label: "Calculadora", view: (m) => <Sizer start="XAUUSD" live={m.live} /> },
+  extra: [{ id: "calculadora", icon: "∑", label: "Calculadora", group: "Ajustar", view: (m) => <div className="b3 adm-in"><Sizer start="XAUUSD" live={m.live} /></div> }],
 };
 
 export const FxAdmin = (p: { v: AdminView; onView: (v: AdminView) => void; onOut: () => void }) => <DeskAdmin desk={DESK} {...p} />;

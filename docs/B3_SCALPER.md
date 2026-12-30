@@ -374,6 +374,33 @@ esse arquivo estragar, todas as abelhas param até você salvar os limites de no
 A parte de cripto aparece quando o motor dela está aberto no mesmo computador, na porta 8080. Em outro endereço, use `B3_CRIPTO_URL` (veja `.env.example`); fora do computador ele
 precisa começar com `https://`, porque a senha do dono passa por ali. No endereço público da cripto, a parte do Brasil não aparece: ela só abre no seu computador.
 
+## O painel B3-flex
+
+Fica no Painel geral, na aba **B3-flex** (`#/admin/b3-flex`). Tudo é dinheiro fictício: nada ali envia ordens.
+
+- **Painel**: saldo, calendário dos pregões, resultado por hora e por dia da semana, cada abelha em cada hora, ganho contra
+  risco, tamanho dos resultados, distância do topo e acerto das últimas 20. No alto você escolhe o grupo (Equipe, Em
+  treino, Minhas versões, Todas) e de onde vêm os números: **Ao vivo** ou **Diário** (o que as regras teriam feito nos
+  pregões guardados, com 1 contrato).
+- **Colmeia**: o que cada abelha faz agora. Toque em uma para perguntar o que ela espera, por que entrou, como vai, o que
+  já foi provado e quanto pode perder. As respostas saem dos números dela, sem IA. Dá para pôr até 4 lado a lado.
+- **Mapa vivo**: os preços, as abelhas, os limites e as contas, ligados. As linhas andam quando uma abelha opera.
+- **Oficina**: monte uma estratégia com 1 gatilho e até 6 filtros, horário, stop e saída, ou comece pela cópia de uma
+  abelha.
+- **Aparência**: quais gráficos aparecem, em que ordem, quantos lado a lado, de quanto em quanto tempo atualiza e um som
+  quando uma abelha entra. Fica guardado no navegador.
+
+### O que a Oficina prova, e o que não prova
+
+O teste usa os pregões guardados e os anos antigos (`pnpm b3:scalp antigos`), com 1 contrato e custos. Nunca abre o cofre.
+Ele compara com entradas sorteadas, dobra o custo e muda cada número em cerca de 15%. O melhor resultado possível é "vale
+acompanhar sem dinheiro": mexer em uma estratégia olhando o passado é escolher pelo passado. A cada 100 ideias sem valor,
+umas 5 passam na prova do sorteio, e por isso o painel conta quantas versões você já testou.
+
+Salvar cria sempre uma versão nova; uma abelha nunca é alterada. **Acompanhar** faz a versão operar ao vivo com dinheiro
+fictício, em uma conta separada da equipe, com no máximo 8 de cada vez. Antes das 9:00 de Brasília ela começa no mesmo
+pregão; depois, no seguinte. Uma versão parada não volta: salve outra.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

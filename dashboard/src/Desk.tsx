@@ -1,7 +1,7 @@
 // What the owner's panels of made-up trades share, gold and forex's and the indices': the shell with its menu, the period, the
 // numbers every 15 s while live, the tables and the cards. The numbers come from the B3 engine (src/b3/fx-metrics.ts).
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import type { AdminView } from "../../src/b3/admin.js";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { AdminView, AgentRow } from "../../src/b3/admin.js";
 import type { Bee, Deal, FxMetrics, Period } from "../../src/b3/fx-metrics.js";
 import { indexOf, INDICES, type IndexId } from "../../src/b3/indices/markets.js";
 import { actOf, Agents, Limits } from "./B3Admin";
@@ -31,22 +31,25 @@ export const gain = (x: number) => (Math.abs(x) < 0.005 ? plain(0) : money(x));
 export const whole = (x: number) => `${x < 0 ? "−" : ""}R$\u00a0${number(Math.abs(x))}`;
 /** For the big numbers: the cents do not fit on a phone. */
 export const big = (x: number) => `${Math.round(x) > 0 ? "+" : ""}${whole(Math.round(x) || 0)}`;
-const axis = (x: number) => `${x < 0 ? "−" : ""}${Math.abs(x) >= 10_000 ? `${number(Math.abs(x) / 1000)} mil` : number(Math.abs(x))}`;
+export const axis = (x: number) => `${x < 0 ? "−" : ""}${Math.abs(x) >= 10_000 ? `${number(Math.abs(x) / 1000)} mil` : number(Math.abs(x))}`;
 export const count = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
 export const tone = (x: number | null) => (x === null || Math.abs(x) < 0.005 ? "" : x > 0 ? "good" : "bad");
-const rate = (x: { wins: number; trades: number }) => (x.trades ? `${number((100 * x.wins) / x.trades)}%` : "–");
+export const rate = (x: { wins: number; trades: number }) => (x.trades ? `${number((100 * x.wins) / x.trades)}%` : "–");
 const isIndex = (market: string): market is IndexId => INDICES.some((x) => x.id === market);
-export const nameOf = (market: string) => (isIndex(market) ? indexOf(market).name : market === "XAUUSD" ? "Ouro (XAUUSD)" : `${market.slice(0, 3)}/${market.slice(3)}`);
-export const priceOf = (market: string, x: number) => number(x, isIndex(market) ? indexOf(market).digits : market === "XAUUSD" ? 2 : market.endsWith("JPY") ? 3 : 5);
-const TEAM: Record<Bee["team"], string> = { ouro: "Ouro", forex: "Forex", indices: "EUA e índices" };
-const EXIT: Record<string, string> = { stop: "Stop", "fim do dia": "Fim do dia", "média": "Volta à média", prazo: "Depois de 10 dias" };
+const MINI: Record<string, string> = { WIN: "Mini índice", WDO: "Mini dólar" };
+export const nameOf = (market: string) => (isIndex(market) ? indexOf(market).name : market in MINI ? MINI[market]! : market === "XAUUSD" ? "Ouro (XAUUSD)" : `${market.slice(0, 3)}/${market.slice(3)}`);
+export const priceOf = (market: string, x: number) => number(x, isIndex(market) ? indexOf(market).digits : market === "WIN" ? 0 : market === "WDO" ? 1 : market === "XAUUSD" ? 2 : market.endsWith("JPY") ? 3 : 5);
+export const TEAM: Record<Bee["team"], string> = { ouro: "Ouro", forex: "Forex", indices: "EUA e índices", equipe: "Equipe", treino: "Em treino", minhas: "Minhas versões", fora: "Em treino" };
+const EXIT: Record<string, string> = { stop: "Stop", "fim do dia": "Fim do dia", "média": "Volta à média", prazo: "Depois de 10 dias", alvo: "Alvo", "stop móvel": "Stop móvel", "zero a zero": "Zero a zero", tempo: "Tempo esgotado", regra: "A regra mandou sair", fechamento: "Fim do pregão" };
+/** The owner's strategies have the names that he gave. */
+export const whoIn = (m: { bees: Array<{ id: string; name: string }> }, id: string) => (id.startsWith("minha-") ? m.bees.find((b) => b.id === id)?.name ?? id : beeName(id));
 export const ago = (from: number, now: number) => {
   const s = Math.max(0, Math.round((now - from) / 1000));
   return s < 90 ? `há ${s} s` : s < 5400 ? `há ${Math.round(s / 60)} min` : s < 172_800 ? `há ${Math.round(s / 3600)} h` : `há ${Math.round(s / 86_400)} dias`;
 };
 const inkOf = (m: FxMetrics, id: string) => SERIES[Math.max(0, m.bees.findIndex((b) => b.id === id))]!;
 
-export function useDesk<V extends FxMetrics>(path: string, period: Period, live: boolean, onOut?: () => void) {
+export function useDesk<V extends FxMetrics>(path: string, period: Period, live: boolean, onOut?: () => void, { query = "", every = 15 }: { query?: string; every?: number } = {}) {
   const [m, setM] = useState<V | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -57,7 +60,7 @@ export function useDesk<V extends FxMetrics>(path: string, period: Period, live:
     const mine = ++asked.current;
     setLoading(true);
     try {
-      const r = await fetch(`/b3/admin/${path}?periodo=${period}`, { cache: "no-store" });
+      const r = await fetch(`/b3/admin/${path}?periodo=${period}${query}`, { cache: "no-store" });
       if (r.status === 401) out.current?.();
       if (!r.ok) throw new Error(r.status === 401 ? "A sua entrada venceu." : "O Beebots B3 não mandou os números. Se você acabou de atualizar, feche e abra o programa.");
       const got = (await r.json()) as V;
@@ -68,13 +71,13 @@ export function useDesk<V extends FxMetrics>(path: string, period: Period, live:
     } finally {
       if (mine === asked.current) setLoading(false);
     }
-  }, [path, period]);
+  }, [path, period, query]);
   useEffect(() => {
     void load();
     if (!live) return;
-    const t = setInterval(() => void load(), 15_000);
+    const t = setInterval(() => void load(), every * 1000);
     return () => clearInterval(t);
-  }, [load, live]);
+  }, [load, live, every]);
   return { m, error, loading, load };
 }
 
@@ -111,18 +114,53 @@ export interface Desk<V extends FxMetrics> {
   lot: string;
   costs: string;
   exits: string;
-  teams: Bee["team"][];
+  teams: AgentRow["team"][];
   /** Above the first numbers. */
   top?(m: V): ReactNode;
   /** What each bee waits for, as items of a list. */
   waits(m: V): ReactNode;
   market(m: V): ReactNode;
   system(m: V): ReactNode;
-  /** More items of the menu, under Ajustar. */
-  extra?: { id: string; icon: string; label: string; view(m: V): ReactNode };
+  /** More items of the menu. */
+  extra?: Array<{ id: string; icon: string; label: string; group: "Acompanhar" | "Criar" | "Ajustar"; /** Shows the period and the button to update. */ bar?: boolean; view(m: V, tools: Tools): ReactNode }>;
+  /** More of what is asked for, beside the period. */
+  query?: string;
+  /** Beside the period. */
+  bar?: ReactNode;
+  /** Seconds between updates, and the period to start with. */
+  every?: number;
+  start?: Period;
+  /** More cards of the first part, and how the owner arranged them all. */
+  cards?(m: V): CardOf[];
+  layout?: Layout;
   /** Under the numbers. */
   note?: string;
 }
+export interface Tools {
+  act: ReturnType<typeof actOf>;
+  open(part: string): void;
+  reload(): void;
+  /** Of the engine's own panel: who is paused, the limits. */
+  v: AdminView;
+}
+export interface CardOf {
+  id: string;
+  title: string;
+  sub?: string;
+  wide?: boolean;
+  node: ReactNode;
+}
+export interface Layout {
+  /** Ids of cards; those not named come after, as they are. */
+  order: string[];
+  hidden: string[];
+  /** Side by side on a wide screen. */
+  columns: 1 | 2 | 3;
+}
+export const arranged = <T extends { id: string }>(cards: T[], { order, hidden }: Pick<Layout, "order" | "hidden">): T[] => {
+  const place = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length + cards.findIndex((c) => c.id === id));
+  return cards.filter((c) => !hidden.includes(c.id)).sort((a, b) => place(a.id) - place(b.id));
+};
 type Part = <V extends FxMetrics>(p: { m: V; desk: Desk<V>; span: string }) => ReactNode;
 
 export function Kpi({ label, value, mood = "", spark, color, children }: { label: string; value: string; mood?: string; spark?: Array<number | null>; color?: string; children?: ReactNode }) {
@@ -153,6 +191,25 @@ const NONE = (
     A linha começa na primeira operação encerrada.
   </div>
 );
+/** Lines in one chart. With more bees than colours, those whose balance is further from zero. */
+const MOST_LINES = SERIES.length;
+/** `ink`: by the place among all the bees, so that a bee keeps its colour when the others change. */
+function linesOf(m: FxMetrics) {
+  const few = m.bees.length <= MOST_LINES;
+  const shown = few ? m.bees : [...m.bees].filter((b) => b.trades || b.balance).sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance)).slice(0, MOST_LINES);
+  return shown.map((b, i) => ({ id: b.id, label: whoIn(m, b.id), color: few ? inkOf(m, b.id) : SERIES[i]!, values: m.series.byBee[b.id]! }));
+}
+function mainCards<V extends FxMetrics>(m: V, desk: Desk<V>, span: string): CardOf[] {
+  const { totals: t, series: s } = m;
+  return [
+    { id: "saldo", title: desk.balanceTitle, sub: desk.balanceSub, node: t.ever ? <LineChart x={m.buckets} bucketMs={m.bucketMs} series={[{ id: "total", label: "Saldo", color: SERIES[0]!, values: s.total }]} format={gain} axis={axis} /> : NONE },
+    ...(m.bees.length > 1 ? [{ id: "cada", title: "Saldo de cada abelha", sub: m.bees.length > MOST_LINES ? `Em reais. As ${MOST_LINES} mais longe do zero; as outras estão na tabela.` : "Em reais. Toque em um nome para esconder ou mostrar.", node: t.ever ? <LineChart x={m.buckets} bucketMs={m.bucketMs} series={linesOf(m)} format={gain} axis={axis} /> : NONE }] : []),
+    { id: "periodo", title: "Resultado por período", sub: "O que fechou em cada coluna, com custos, em reais.", node: <PnlBars x={m.buckets} bucketMs={m.bucketMs} values={s.net} format={gain} axis={axis} /> },
+    { id: "sinais", title: "Sinais por período", sub: "O que as abelhas fizeram com cada sinal da regra.", wide: m.bees.length === 1 && !desk.layout, node: <StackedBars x={m.buckets} bucketMs={m.bucketMs} format={(x) => number(x)} series={[{ id: "went", label: "Seguidos", color: SERIES[0]!, values: s.went }, { id: "out", label: "Deixados de fora", color: SERIES[1]!, values: s.out }]} /> },
+    { id: "abelhas", title: "Abelhas", sub: `Resultado de ${span}; saldo e maior queda desde o começo.`, wide: true, node: <BeeTable m={m} desk={desk} /> },
+    { id: "ultimas", title: "Últimas operações encerradas", wide: true, node: <Closed m={m} desk={desk} limit={10} /> },
+  ];
+}
 const Main: Part = ({ m, desk, span }) => {
   const { totals: t, series: s } = m;
   const halves = desk.halves(m);
@@ -186,31 +243,12 @@ const Main: Part = ({ m, desk, span }) => {
           {well.bad.length ? well.bad.map((h) => `${h.label}: ${h.error ?? h.gray}`).join(" ") : halves.map((h) => `${h.label}: ${h.shut ? "fechado" : "ao vivo"}`).join(" · ")}
         </Kpi>
       </div>
-      <div className="cx-grid">
-        <Card title={desk.balanceTitle} sub={desk.balanceSub}>
-          {t.ever ? (
-            <LineChart x={m.buckets} bucketMs={m.bucketMs} series={[{ id: "total", label: "Saldo", color: SERIES[0]!, values: s.total }]} format={gain} axis={axis} />
-          ) : (
-            NONE
-          )}
-        </Card>
-        {m.bees.length > 1 && (
-          <Card title="Saldo de cada abelha" sub="Em reais. Toque em um nome para esconder ou mostrar.">
-            {t.ever ? <LineChart x={m.buckets} bucketMs={m.bucketMs} series={m.bees.map((b) => ({ id: b.id, label: beeName(b.id), color: inkOf(m, b.id), values: s.byBee[b.id]! }))} format={gain} axis={axis} /> : NONE}
+      <div className="cx-grid" style={{ "--cols": desk.layout?.columns } as CSSProperties}>
+        {arranged([...mainCards(m, desk, span), ...(desk.cards?.(m) ?? [])], desk.layout ?? { order: [], hidden: [] }).map(({ id, node, ...c }) => (
+          <Card key={id} {...c}>
+            {node}
           </Card>
-        )}
-        <Card title="Resultado por período" sub="O que fechou em cada coluna, com custos, em reais.">
-          <PnlBars x={m.buckets} bucketMs={m.bucketMs} values={s.net} format={gain} axis={axis} />
-        </Card>
-        <Card title="Sinais por período" sub="O que as abelhas fizeram com cada sinal da regra." wide={m.bees.length === 1}>
-          <StackedBars x={m.buckets} bucketMs={m.bucketMs} format={(x) => number(x)} series={[{ id: "went", label: "Seguidos", color: SERIES[0]!, values: s.went }, { id: "out", label: "Deixados de fora", color: SERIES[1]!, values: s.out }]} />
-        </Card>
-        <Card title="Abelhas" sub={`Resultado de ${span}; saldo e maior queda desde o começo.`} wide>
-          <BeeTable m={m} desk={desk} />
-        </Card>
-        <Card title="Últimas operações encerradas" wide>
-          <Closed m={m} desk={desk} limit={10} />
-        </Card>
+        ))}
       </div>
     </>
   );
@@ -219,7 +257,7 @@ const Main: Part = ({ m, desk, span }) => {
 function BeeTable<V extends FxMetrics>({ m, desk }: { m: V; desk: Desk<V> }) {
   type Row = FxMetrics["bees"][number];
   const cols: Array<Col<Row>> = [
-    { key: "name", label: "Abelha", value: (b) => beeName(b.id), render: (b) => <span className="cx-face"><BeeFace method={b.id} size={28} />{beeName(b.id)}</span> },
+    { key: "name", label: "Abelha", value: (b) => whoIn(m, b.id), render: (b) => <span className="cx-face"><BeeFace method={b.id} size={28} />{whoIn(m, b.id)}</span> },
     { key: "team", label: "Equipe", value: (b) => TEAM[b.team] },
     { key: "balance", label: "Saldo", num: true, value: (b) => b.balance, render: (b) => <span className={tone(b.balance)}>{gain(b.balance)}</span> },
     { key: "net", label: "Resultado", num: true, value: (b) => b.net, render: (b) => <span className={tone(b.net)}>{gain(b.net)}</span> },
@@ -232,19 +270,19 @@ function BeeTable<V extends FxMetrics>({ m, desk }: { m: V; desk: Desk<V> }) {
   return <DataTable name={`abelhas-${desk.path}-${m.period}`} rows={m.bees} cols={cols} />;
 }
 
-const DEAL: Array<Col<Deal>> = [
-  { key: "bee", label: "Abelha", value: (d) => beeName(d.bee) },
+const dealOf = (m: FxMetrics): Array<Col<Deal>> => [
+  { key: "bee", label: "Abelha", value: (d) => whoIn(m, d.bee) },
   { key: "market", label: "Ativo", value: (d) => nameOf(d.market) },
   { key: "side", label: "Lado", value: (d) => (d.side > 0 ? "▲ Compra" : "▼ Venda") },
 ];
-const lotsOf = (label: string): Col<Deal> => ({ key: "lots", label, num: true, value: (d) => d.lots, render: (d) => number(d.lots, 2) });
-const ENTRY: Col<Deal> = { key: "entry", label: "Entrada", num: true, value: (d) => d.entry, render: (d) => priceOf(d.market, d.entry) };
+const lotsOf = (label: string): Col<Deal> => ({ key: "lots", label, num: true, value: (d) => d.lots, render: (d) => number(d.lots, d.market === "WIN" || d.market === "WDO" ? 0 : 2) });
+const ENTRY: Col<Deal> = { key: "entry", label: "Entrada", num: true, value: (d) => d.entry, render: (d) => (d.entry === null ? "–" : priceOf(d.market, d.entry)) };
 
 function Closed<V extends FxMetrics>({ m, desk, limit = 200 }: { m: V; desk: Desk<V>; limit?: number }) {
   type Row = FxMetrics["closed"][number];
   const cols: Array<Col<Row>> = [
     { key: "at", label: "Saída", value: (d) => d.result.at, render: (d) => at(d.result.at) },
-    ...DEAL,
+    ...dealOf(m),
     lotsOf(desk.lot),
     ENTRY,
     { key: "exit", label: "Preço de saída", num: true, value: (d) => d.result.price, render: (d) => priceOf(d.market, d.result.price) },
@@ -259,7 +297,7 @@ const Trades: Part = ({ m, desk, span }) => {
   const t = m.totals;
   const open: Array<Col<Deal>> = [
     { key: "at", label: "Entrada em", value: (d) => d.signalAt, render: (d) => at(d.signalAt) },
-    ...DEAL,
+    ...dealOf(m),
     lotsOf(desk.lot),
     ENTRY,
     { key: "stop", label: "Stop", num: true, value: (d) => d.stop, render: (d) => priceOf(d.market, d.stop) },
@@ -300,7 +338,7 @@ const Rank = ({ rows }: { rows: Array<{ label: string; net: number; trades: numb
 const Signals: Part = ({ m, desk, span }) => {
   const cols: Array<Col<Deal>> = [
     { key: "at", label: "Sinal", value: (d) => d.signalAt, render: (d) => at(d.signalAt) },
-    ...DEAL,
+    ...dealOf(m),
     ENTRY,
     { key: "did", label: "O que a abelha fez", value: (d) => (d.skipped ? `ficou de fora: ${d.skipped}` : "seguiu") },
     { key: "end", label: "Resultado", num: true, value: (d) => (d.result?.counts ? d.result.reais : null), render: (d) => (d.skipped ? "–" : !d.result ? "aberta" : !d.result.counts ? "sem dados do fim" : <span className={tone(d.result.reais)}>{gain(d.result.reais)}</span>) },
@@ -328,16 +366,19 @@ const TUNE: Array<[string, string, string]> = [["abelhas", "✿", "Abelhas"], ["
 
 export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { desk: Desk<V>; v: AdminView; onView: (v: AdminView) => void; onOut: () => void }) {
   const [part, setPart] = useState("painel");
-  const [period, setPeriod] = useState<Period>("7d");
+  const [period, setPeriod] = useState<Period>(desk.start ?? "7d");
   const [live, setLive] = useState(true);
-  const { m, error, loading, load } = useDesk<V>(desk.path, period, live, onOut);
+  const { m, error, loading, load } = useDesk<V>(desk.path, period, live, onOut, desk);
   const act = actOf((x) => {
     onView(x);
     void load();
   });
   const View = part in PARTS ? PARTS[part as keyof typeof PARTS] : null;
-  const { extra } = desk;
-  const nav: Array<[string, Array<[string, string, string]>]> = [["Acompanhar", MENU], ["Ajustar", extra ? [...TUNE, [extra.id, extra.icon, extra.label]] : TUNE]];
+  const extra = desk.extra ?? [];
+  const own = extra.find((x) => x.id === part);
+  const more = (group: string) => extra.filter((x) => x.group === group).map((x): [string, string, string] => [x.id, x.icon, x.label]);
+  const [first, ...others] = MENU;
+  const nav = ([["Acompanhar", [first!, ...more("Acompanhar"), ...others]], ["Criar", more("Criar")], ["Ajustar", [...TUNE, ...more("Ajustar")]]] as Array<[string, Array<[string, string, string]>]>).filter(([, items]) => items.length);
   return (
     <Words.Provider value={WORDS}>
       <div className="page adm-crypto">
@@ -365,9 +406,9 @@ export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { des
               ))}
             </nav>
             <div className="cx-main">
-              {MENU.some(([id]) => id === part) && (
+              {(MENU.some(([id]) => id === part) || own?.bar) && (
                 <div className="cx-bar">
-                  {View && (
+                  {(View || own?.bar) && (
                     <div className="chips" role="group" aria-label="Período">
                       {PERIOD.map(([id, label]) => (
                         <button key={id} className={`chip ${period === id ? "on" : ""}`} aria-pressed={period === id} onClick={() => setPeriod(id)}>
@@ -376,6 +417,7 @@ export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { des
                       ))}
                     </div>
                   )}
+                  {(View || own?.bar) && desk.bar}
                   <label className="cx-live">
                     <input type="checkbox" checked={live} onChange={(e) => setLive(e.target.checked)} /> Ao vivo
                     <span className={`cx-dot ${live ? "on" : ""}`} aria-hidden />
@@ -406,7 +448,7 @@ export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { des
                   <Limits v={v} act={act} />
                 </div>
               )}
-              {extra && part === extra.id && m && <div className="b3 adm-in">{extra.view(m)}</div>}
+              {own && m && own.view(m, { act, v, open: setPart, reload: () => void load() })}
             </div>
           </div>
         </div>

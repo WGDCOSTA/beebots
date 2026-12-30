@@ -50,12 +50,14 @@ const BEES: Record<string, Bee> = {
   "elastico-20h": { name: "Elástica", back: "#1d6f8f", brow: "calm", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M27 50c10-14 56-14 66 0v9c-14-10-52-10-66 0z" fill="#ff7bb0" /><path d="M36 26a7 7 0 1 1 1 1l45-8a7 7 0 1 1 1 3l-46 7z" fill="#7ee08a" /></g> },
   "elastico-4h": { name: "Bumerangue", back: "#8f4a1d", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M31 40C37 16 58 6 88 10c6 1 6 10 0 11-24 0-39 7-46 23-3 6-13 3-11-4z" fill="#e0a45c" /><path d="M46 21l8 9M70 10l1 11" stroke="#7a3b12" strokeWidth="4" /><path d="M96 28c6 5 7 12 4 18M104 22c9 8 10 19 5 28" fill="none" stroke="#fff" strokeLinecap="round" /></g> },
   "ifr2-diario": { name: "Trampolim", back: "#27497f", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M28 44c12-10 52-10 64 0v7c-14-8-50-8-64 0z" fill="#fff" /><path d="M36 38l48-8v7l-48 8z" fill="#ef4d5e" /><path d="M60 28V8" /><path d="M60 5l9 11H51z" fill="#7ee08a" /></g> },
+  /** Any strategy that the owner made. */
+  minha: { name: "Minha versão", back: "#2b5f8f", brow: "up", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M28 46a32 33 0 0 1 64 0z" fill="#ffd34d" /><path d="M22 45h76v7H22z" fill="#e8a91c" /><path d="M54 14h12v32H54z" fill="#e8a91c" /></g> },
   "vwap-macd": { name: "Pirata", back: "#7a2f2f", brow: "angry", wears: <g stroke={INK} strokeWidth="2.5" strokeLinejoin="round"><path d="M24 45c4-34 68-34 72 0-20-9-52-9-72 0z" fill="#2b2a38" stroke="#8a8894" /><circle cx="60" cy="27" r="6" fill="#fff" /><path d="M50 36l20-4M50 32l20 4" stroke="#fff" /><ellipse cx="75" cy="65" rx="12" ry="12" fill="#15141d" /></g> },
 };
 const BROW = { calm: "M36 52q8-5 15 0M69 52q7-5 15 0", up: "M35 50q8-9 16-3M69 47q8-6 16 3", angry: "M36 48l16 6M84 48l-16 6" };
 
 /** An idea born from a rule is its young: `parent~what changed`. */
-const parentOf = (method: string) => method.split("~")[0]!;
+const parentOf = (method: string) => (method.startsWith("minha-") ? "minha" : method.split("~")[0]!);
 export const beeName = (method: string) => {
   const name = BEES[parentOf(method)]?.name;
   return !name ? method : method.includes("~") ? `${name} · cria` : name;

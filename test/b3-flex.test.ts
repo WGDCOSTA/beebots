@@ -166,6 +166,8 @@ describe("the test of a strategy", () => {
 
   it("moves one number at a time, only to where it fits", () => {
     expect(neighbours(own({ trigger: { id: "recuo-media", n: 9 }, stop: { kind: "dia", n: 0.2 }, exit: { kind: "vezes", n: 2 } })).map((x) => x.what)).toEqual(["Recuo à média: 10", "Stop: 15% do dia", "Stop: 25% do dia", "Alvo: 1,5 vez(es) o risco", "Alvo: 2,5 vez(es) o risco"]);
+    // One candle more or less of 80 would be the same strategy: about 15% each way.
+    expect(neighbours(own({ trigger: { id: "recuo-media", n: 80 }, stop: { kind: "reais", n: 1000 } })).map((x) => x.what)).toEqual(expect.arrayContaining(["Recuo à média: 68", expect.stringMatching(/^Stop: .*850/), expect.stringMatching(/^Stop: .*1\.150/)]));
   });
 
   it("approves nothing, and says why it doubts", () => {

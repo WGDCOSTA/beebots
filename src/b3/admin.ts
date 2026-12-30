@@ -21,6 +21,7 @@ import type { DiaryDay } from "./scalp/diary-store.js";
 import type { Asset } from "./scalp/download.js";
 import { FROZEN } from "./scalp/frozen.js";
 import type { LiveSignals } from "./scalp/live.js";
+import { reasonOf } from "./scalp/reasons.js";
 import { COST } from "./scalp/sim.js";
 import type { Team } from "./scalp/team.js";
 
@@ -147,6 +148,8 @@ export function flexView(d: FlexDeps, { period, group, source }: { period: Perio
       const last = quote && (quote.bid + quote.ask) / 2;
       return { asset, price: last, change: last !== null && close ? last / close - 1 : null };
     }),
+    /** What makes each one buy and sell. */
+    says: Object.fromEntries([...signals.rules, ...d.workshop.signals.view().rules].map((r) => [r.method, reasonOf(r.method)])),
     today: b3Date(now),
   };
 }
