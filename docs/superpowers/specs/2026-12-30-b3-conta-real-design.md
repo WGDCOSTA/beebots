@@ -1,7 +1,7 @@
 # Da Escola à conta real: mini índice e mini dólar
 
 Data: 30/12/2026. O dono aprovou em 30/12/2026 a carreira, as 6 provas, os limites e o uso da **conta própria na Clear**.
-**O Estágio, descrito aqui, espera a aprovação dele. Nenhum código que envia ordens existe.**
+**O Estágio também foi aprovado em 30/12/2026. O [operador](../../B3_OPERADOR.md) está programado e só conhece um MetaTrader simulado: nada chega a uma corretora.**
 Com **[nossa]** está o que nós decidimos e o dono pode mudar.
 
 ## 1. O que é e por quê
@@ -84,7 +84,7 @@ Se a resposta 1 ou 2 for não, este projeto muda.
 ## 9. Etapas
 
 1. Provas e painel. **Prontos.**
-2. Operador com um MetaTrader de mentira, testando cada recusa da seção 4.
+2. Operador com um MetaTrader de mentira, testando cada recusa da seção 4. **Pronto.**
 3. Operador na conta demonstração, com ordens só do dono, para testar.
 4. Estágio com abelhas. Só quando uma passar nas 6 provas.
 5. Conta real. **Outra aprovação do dono, em separado.**
