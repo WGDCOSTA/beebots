@@ -5,10 +5,11 @@ import { DatabaseSync } from "node:sqlite";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { DiaryStore, type DiaryDay, type Entry } from "../src/b3/scalp/diary-store.js";
+import { codeOf, MENU } from "../src/b3/scalp/change.js";
 import { updateDiary } from "../src/b3/scalp/diary.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import { LearnStore, type Idea, type Session } from "../src/b3/scalp/learn-store.js";
-import { candidates, fallLimit, judgeStage, learn, learnReport, luckOf, weekly, type Seen } from "../src/b3/scalp/learn.js";
+import { candidates, fallLimit, heard, inTurn, judgeStage, learn, learnReport, luckOf, weekly, type Seen, type Suggestion } from "../src/b3/scalp/learn.js";
 import { pack } from "../src/b3/scalp/trades.js";
 import { sessions, ticks } from "./b3-scalp-walk.js";
 
@@ -105,6 +106,34 @@ describe("where ideas come from", () => {
     expect(new Set(first.slice(0, 3).map((x) => x.change.piece)).size).toBe(3);
     const second = weekly(seen, new Set(first.map((x) => x.id)));
     expect(second.some((x) => first.some((y) => y.id === x.id))).toBe(false);
+  });
+});
+
+describe("ideas from the talk", () => {
+  const say = (id: string, by = "Claude", date = "2027-01-05"): Suggestion => ({ id, by, date, why: "Ganhou mais assim." });
+  const ids = (all: Suggestion[], tried: string[] = []) => heard(all, new Set(tried), "2027-01-11").map((x) => x.id);
+
+  it("two at the most, one per rule: what more AIs suggested first, then what was said first", () => {
+    const all = [say("engolfo-manha~s2"), say("macd-manha~h9-11"), say("engolfo-manha~magitado"), say("varrida-queda~mcalmo"), say("varrida-queda~mcalmo", "GLM")];
+    expect(ids(all)).toEqual(["varrida-queda~mcalmo", "engolfo-manha~s2"]);
+    expect(heard(all, new Set(), "2027-01-11")[0]).toMatchObject({ why: "Claude, na conversa do pregão de 05/01/2027: “Ganhou mais assim.”", from: { by: ["Claude", "GLM"], date: "2027-01-05" } });
+  });
+  it("only what the search could try: known rules, listed pieces, another exit, never twice, and not for long", () => {
+    expect(ids([say("nada~s2"), say("engolfo-manha~s9"), say("engolfo-manha"), say("engolfo-manha~s2~s2"), say(`engolfo-manha~t${FROZEN.rules.find((r) => r.method === "engolfo-manha")!.target}`), say("macd-manha~s2", "Claude", "2026-12-20")])).toEqual([]);
+    expect(ids([say("engolfo-manha~s2")], ["engolfo-manha~s2"])).toEqual([]);
+  });
+  it("inside the five of the week, and the measured ones go first", () => {
+    const seen = new Map(FROZEN.rules.map((r) => [r.method as string, [...Array.from({ length: 60 }, (): Seen => ({ hour: 10, climate: [], reais: 20, why: "alvo" })), ...Array.from({ length: 60 }, (): Seen => ({ hour: 15, climate: [], reais: -30, why: "stop" }))]]));
+    const talked = heard([say("engolfo-manha~mcalmo"), say("macd-manha~mcalmo")], new Set(), "2027-01-11");
+    const found = weekly(seen, new Set(), talked);
+    expect(found).toHaveLength(3);
+    expect(found.some((x) => talked.some((y) => y.rule === x.rule))).toBe(false);
+    expect(inTurn(found, talked)).toEqual([found[0], talked[0], found[1], talked[1], found[2]]);
+  });
+  it("the search never makes a change that is not on the list", () => {
+    const codes = new Set(MENU.map(codeOf));
+    for (const why of ["stop", "alvo", "tempo"] as const) for (const r of FROZEN.rules)
+      for (const x of candidates(r, Array.from({ length: 120 }, (_, i): Seen => ({ hour: i % 2 ? 10 : 15, climate: i % 2 ? ["calmo", "lateral"] : ["agitado", "tendencia"], reais: i % 2 ? 20 : -30, why })))) expect(codes).toContain(codeOf(x.change));
   });
 });
 
@@ -278,6 +307,16 @@ describe("a night with B3's trades", () => {
     expect(mine.length).toBeGreaterThan(3);
     expect(mine.map((s) => s.entries.map((e) => [e.signalAt, e.trade]))).toEqual(counted.map((d) => d.entries.filter((e) => e.method === rule.method).map((e) => [e.signalAt, e.trade])));
     for (const s of mine) expect(s.chance).toHaveLength(s.entries.length ? 200 : 0);
+  });
+  it("tests what the talk suggested as any other idea: on the past first, and later only on sessions that came after", () => {
+    const store = new LearnStore(":memory:");
+    const id = "engolfo-manha~h9-14";
+    learn({ dir, diary, store, candles: null, retired: [], hidden: null, now: b3Time(DAYS.at(-1)!, "22:00"), log: () => {}, suggested: [{ id, by: "Claude", date: DAYS.at(-2)!, why: "Porque sim." }] });
+    expect(store.ideas().find((x) => x.id === id)).toMatchObject({ from: { by: ["Claude"], date: DAYS.at(-2) }, seen: diary.at(-1)!.date, why: expect.stringContaining("Porque sim.") as string });
+    expect(store.events().filter((e) => e.id === id)).toMatchObject([{ what: "triagem" }]);
+    expect(store.sessions(id)).toEqual([]);
+    expect(store.ideas().length).toBeLessThanOrEqual(5);
+    expect(learnReport(store, diary, []).ideas.find((x) => x.id === id)!.from).toEqual({ by: ["Claude"], date: DAYS.at(-2) });
   });
   it("looks for ideas once a week, writes the motive before the test, and keeps every attempt", () => {
     const store = new LearnStore(":memory:");

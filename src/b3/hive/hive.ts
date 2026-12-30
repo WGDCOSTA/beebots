@@ -1,7 +1,7 @@
 // The hive: what the bees of the mini index and the mini dollar remember, and what they tell each other after each session.
 // The memory is made of measured things only, on the graph that the crypto bees use. The bees' notes are filled in from it.
 // Then the AIs that have a key comment, one after the other, under the owner's daily ceiling. All of it is to be read: no
-// bee, order, limit or idea is touched from here.
+// bee, order or limit is touched from here. What they suggest testing goes out by ideas.ts alone.
 import { DatabaseSync } from "node:sqlite";
 import { BrainError } from "../../brains/llm.js";
 import { KnowledgeGraph, nodeId } from "../../graph/graph.js";
@@ -10,8 +10,10 @@ import { beeName } from "../names.js";
 import { BRAIN, reasonOf, WHO, type Who } from "../opinion/brains.js";
 import type { Spent } from "../opinion/panel.js";
 import { labelOf } from "../scalp/change.js";
-import { questionOf, strange, type Told, type Topic } from "./council.js";
+import { stillWaits } from "../scalp/learn.js";
+import { labelIdea, questionOf, strange, type Told, type Topic } from "./council.js";
 import { ENOUGH, factsOf, SIGHTS, type Facts, type Past } from "./facts.js";
+import type { Suggested } from "./ideas.js";
 import { notesOf, type Note } from "./notes.js";
 
 const MINUTE = 60_000;
@@ -31,6 +33,8 @@ export interface Message extends Pick<Note, "id" | "from" | "to" | "text"> {
   kind: "medido" | "opiniao";
   /** An opinion's: numbers that are not in what it was given. */
   strange: string[];
+  /** An opinion's: what it would test, and what became of it. "recusada": its motive has made-up numbers. */
+  idea: { label: string; why: string; state: "espera" | "virou ideia" | "recusada" | "venceu" } | null;
 }
 export interface HiveView {
   facts: Facts;
@@ -65,6 +69,7 @@ interface Body {
   text: string;
   lesson: string | null;
   strange: string[];
+  idea?: Suggested | null;
   model: string;
   error?: string;
 }
@@ -209,11 +214,25 @@ export class Hive {
       if (this.now() - b3Time(date, "18:30") > FRESH) return "antigo";
       const assets = new Set(this.past.days.filter((d) => d.date === date).map((d) => d.asset));
       if (assets.size < 2 && this.now() - this.changedAt < PATIENCE) return "esperando";
-      const topic: Topic = { date, facts: this.facts, notes: this.notes.get(date)!, lessons: this.lessons(), said: said.map(({ brain, to, text }) => ({ brain, to, text })), round };
+      const topic: Topic = { date, facts: this.facts, notes: this.notes.get(date)!, lessons: this.lessons(), said: said.map(({ brain, to, text, idea }) => ({ brain, to, text, idea: idea?.id ?? null })), round, open: this.open() };
       const most = this.d.most(who, topic);
       return this.held() + most > ceiling ? "teto" : { who, key: this.d.key(who)!, topic, most };
     }
     return "pronta";
+  }
+
+  /** What may be suggested today. */
+  private open(): Topic["open"] {
+    const exits = new Map(this.past.rules.map((r) => [r.method as string, r.target]));
+    return {
+      bees: this.facts.bees.filter((b) => b.trades >= ENOUGH && b.phase !== "aposentada" && !b.method.includes("~")).map((b) => ({ method: b.method, exit: exits.get(b.method)! })),
+      tried: this.past.ideas.map((x) => x.id),
+    };
+  }
+  private became(idea: Suggested, date: string): NonNullable<Message["idea"]>["state"] {
+    if (idea.strange.length) return "recusada";
+    if (this.past.ideas.some((x) => x.id === idea.id)) return "virou ideia";
+    return stillWaits(date, this.newest() ?? date) ? "espera" : "venceu";
   }
 
   private talk(): void {
@@ -239,7 +258,9 @@ export class Hive {
     let [usd, held] = [0, 0];
     try {
       const told = await this.d.ask(who, key, topic);
-      body = { to: told.to, text: told.text, lesson: told.lesson, model: told.model, strange: strange(`${told.text} ${told.lesson ?? ""}`, questionOf(who, topic).user) };
+      const given = questionOf(who, topic).user;
+      const idea = told.idea && { ...told.idea, strange: strange(told.idea.why, given) };
+      body = { to: told.to, text: told.text, lesson: told.lesson, idea, model: told.model, strange: strange(`${told.text} ${told.lesson ?? ""}`, given) };
       usd = held = told.usd;
     } catch (err) {
       const error = reasonOf(who, err);
@@ -289,10 +310,10 @@ export class Hive {
       talks: [...this.notes].reverse().map(([date, notes]) => ({
         date,
         messages: [
-          ...notes.map((n): Message => ({ ...n, kind: "medido", strange: [] })),
+          ...notes.map((n): Message => ({ ...n, kind: "medido", strange: [], idea: null })),
           ...this.rows(date).filter((r) => !r.failed).map((r): Message => {
-            const { to, text, strange } = JSON.parse(r.body) as Body;
-            return { id: `${date} ${r.brain} ${r.round}`, from: r.brain, to, text, kind: "opiniao", strange };
+            const { to, text, strange, idea } = JSON.parse(r.body) as Body;
+            return { id: `${date} ${r.brain} ${r.round}`, from: r.brain, to, text, kind: "opiniao", strange, idea: idea ? { label: labelIdea(idea.id), why: idea.why, state: this.became(idea, date) } : null };
           }),
         ],
       })),

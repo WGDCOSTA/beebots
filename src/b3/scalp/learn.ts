@@ -4,7 +4,7 @@
 import { b3Date, b3Time } from "../calendar.js";
 import { luck } from "../daily/judge.js";
 import { fromBars, type C, type Day, type Minutes } from "./candles.js";
-import { childId, climateAt, climateOf, labelOf, methodOf, type Change, type Climate } from "./change.js";
+import { childId, climateAt, climateOf, codeOf, labelOf, MENU, methodOf, parentOf, WINDOWS, type Change, type Climate } from "./change.js";
 import type { DiaryDay, Entry } from "./diary-store.js";
 import { BEFORE, closeBefore, Days, largestFall, seedOf } from "./diary.js";
 import { ASSETS, lastSession, type Asset } from "./download.js";
@@ -16,7 +16,9 @@ import { Look } from "./look.js";
 import { oldDays } from "./old.js";
 import { carry, COST, roundTrip, simulate, simulateDay, type Method, type Run, type Trade } from "./sim.js";
 
-export const PLACES = { stage: 6, team: 3, week: 5 } as const;
+export const PLACES = { stage: 6, team: 3, week: 5, talk: 2 } as const;
+/** Days that a suggestion of the talk waits for a search. */
+export const WAITS = 14;
 export const STAGE = { sessions: 60, trades: 30, most: 250 } as const;
 const VERDICTS = [250, 500, 750] as const;
 /** Split among the three dates and the two assets and, for an idea, also among all that reached the stage. */
@@ -26,7 +28,6 @@ const SAMPLES = 40_000;
 const RECENT = 60;
 const YEAR = 252;
 const SPARED = 0.95;
-const WINDOWS = [[9, 11], [11, 14], [14, 18], [9, 14], [11, 18]] as const;
 /** Trades that a motive needs: in the part that is left out, in the part that stays, and in all. */
 const MOTIVE = { out: 20, in: 30, all: 50 } as const;
 const PIECES = ["horario", "mercado", "stop", "saida"] as const satisfies ReadonlyArray<Change["piece"]>;
@@ -86,15 +87,48 @@ export interface Born extends Candidate {
   id: string;
   rule: Rule;
 }
-/** The week's ideas, the strongest motive of each piece in turn, one per rule. `tried`: ids that already were. */
-export function weekly(seen: Map<string, Seen[]>, tried: Set<string>): Born[] {
-  const all = RULES.flatMap((rule) => candidates(rule, seen.get(rule.method) ?? []).map((c): Born => ({ ...c, rule, id: childId(rule.method, c.change) }))).filter((x) => !tried.has(x.id));
+/** What an AI said in the hive's talk that is worth testing. */
+export interface Suggestion {
+  id: string;
+  why: string;
+  by: string;
+  /** The session they talked about. */
+  date: string;
+}
+export interface Heard extends Born {
+  from: NonNullable<Idea["from"]>;
+}
+export const stillWaits = (date: string, until: string): boolean => (Date.parse(until) - Date.parse(date)) / 86_400_000 <= WAITS;
+
+/** At most two, one per rule: first what more AIs suggested, then what was said first. Only changes that the search could make too. */
+export function heard(all: Suggestion[], tried: Set<string>, until: string): Heard[] {
+  const groups = new Map<string, Suggestion[]>();
+  for (const s of all) if (!tried.has(s.id) && stillWaits(s.date, until)) groups.set(s.id, [...(groups.get(s.id) ?? []), s]);
+  const votes = (g: Suggestion[]) => new Set(g.map((s) => s.by)).size;
+  const out: Heard[] = [];
+  for (const [id, group] of [...groups].sort((a, b) => votes(b[1]) - votes(a[1]))) {
+    const born = parentOf(id);
+    const rule = born && RULES.find((r) => r.method === born.parent);
+    if (!rule || out.length >= PLACES.talk || out.some((x) => x.rule === rule)) continue;
+    if (!MENU.some((c) => codeOf(c) === codeOf(born.change)) || (born.change.piece === "saida" && born.change.target === rule.target)) continue;
+    const { by, date, why } = group[0]!;
+    out.push({ id, rule, change: born.change, score: 0, why: `${by}, na conversa do pregão de ${date.split("-").reverse().join("/")}: “${why}”`, from: { by: [...new Set(group.map((s) => s.by))], date } });
+  }
+  return out;
+}
+
+/** What was found in the results goes first, then one of each in turn: with few places left, a measured motive is worth more. */
+export const inTurn = (found: Born[], talked: Heard[]): Array<Born | Heard> => [0, 1, 2, 3, 4].flatMap((i) => [found[i], talked[i]].filter((x) => x !== undefined));
+
+/** The week's ideas, the strongest motive of each piece in turn, one per rule. `tried`: ids that already were. `talked`: they hold their rules and places. */
+export function weekly(seen: Map<string, Seen[]>, tried: Set<string>, talked: Born[] = []): Born[] {
+  const all = RULES.filter((r) => !talked.some((x) => x.rule === r)).flatMap((rule) => candidates(rule, seen.get(rule.method) ?? []).map((c): Born => ({ ...c, rule, id: childId(rule.method, c.change) }))).filter((x) => !tried.has(x.id));
   const out: Born[] = [];
   const free = (piece: Change["piece"]) => all.filter((x) => x.change.piece === piece && !out.some((y) => y.rule === x.rule)).sort((a, b) => b.score - a.score)[0];
   for (let round = true; round; ) {
     round = false;
     for (const piece of PIECES) {
-      const next = out.length < PLACES.week ? free(piece) : undefined;
+      const next = out.length + talked.length < PLACES.week ? free(piece) : undefined;
       if (next) round = out.push(next) > 0;
     }
   }
@@ -165,6 +199,8 @@ interface Deps {
   /** The end of the vault, whose days nobody looks at. */
   hidden: string | null;
   now: number;
+  /** What the AIs suggested in the hive's talk. */
+  suggested?: Suggestion[];
   log(s: string): void;
 }
 
@@ -351,8 +387,10 @@ function think(d: Deps, all: Days, until: string, stamp: string): string[] {
   if (![...seen.values()].some((x) => x.length)) return [];
 
   const said: string[] = [];
-  for (const { id, rule, change, why } of weekly(seen, new Set(d.store.ideas().map((x) => x.id))).slice(0, free())) {
-    d.store.add({ id, parent: rule.method, change, asset: rule.asset, minutes: rule.minutes, target: change.piece === "saida" ? change.target : rule.target, why, week, seen: until }, stamp);
+  const tried = new Set(d.store.ideas().map((x) => x.id));
+  const talked = heard(d.suggested ?? [], tried, until);
+  for (const { id, rule, change, why, ...more } of inTurn(weekly(seen, tried, talked), talked).slice(0, free())) {
+    d.store.add({ ...("from" in more && { from: more.from }), id, parent: rule.method, change, asset: rule.asset, minutes: rule.minutes, target: change.piece === "saida" ? change.target : rule.target, why, week, seen: until }, stamp);
   }
   for (const x of standings(d.store).filter((x) => x.phase === "triagem")) {
     const m = methodOf(x.id);
@@ -396,10 +434,10 @@ export interface LearnReport {
   week: string | null;
   tried: number;
   reached: number;
-  places: { stage: { used: number; of: number }; team: Record<Asset, { used: number; of: number }> };
+  places: { talk: number; stage: { used: number; of: number }; team: Record<Asset, { used: number; of: number }> };
   needs: typeof STAGE;
   ideas: Array<{
-    id: string; name: string; parent: string; label: string; asset: Asset; why: string; week: string; phase: Phase; reasons: string[];
+    id: string; name: string; parent: string; label: string; asset: Asset; why: string; from: Idea["from"] | null; week: string; phase: Phase; reasons: string[];
     /** What happened to it, in order. */
     path: Array<Pick<Happened, "what" | "date" | "passed" | "reasons" | "numbers">>;
     /** On the days after it was born. */
@@ -416,13 +454,13 @@ export function learnReport(store: LearnStore, diary: DiaryDay[], retired: strin
   const used = (asset: Asset) => firstSix(diary, retired, asset).length + all.filter((x) => x.asset === asset && inTeam(x)).length;
   return {
     week: store.lastWeek(), tried: all.length, reached: events.filter((e) => e.what === "triagem" && e.passed).length, needs: STAGE,
-    places: { stage: { used: all.filter((x) => x.phase === "estagio" || x.phase === "fila").length, of: PLACES.stage }, team: { WIN: { used: used("WIN"), of: PLACES.team }, WDO: { used: used("WDO"), of: PLACES.team } } },
+    places: { talk: PLACES.talk, stage: { used: all.filter((x) => x.phase === "estagio" || x.phase === "fila").length, of: PLACES.stage }, team: { WIN: { used: used("WIN"), of: PLACES.team }, WDO: { used: used("WDO"), of: PLACES.team } } },
     ideas: all.map((x) => {
       const days = store.sessions(x.id);
       const entries = days.flatMap((s) => s.entries);
       const own = x.after === null ? [] : days.filter((s) => s.date > x.after!);
       return {
-        id: x.id, name: methodOf(x.id).name, parent: x.parent, label: labelOf(x.change), asset: x.asset, why: x.why, week: x.week, phase: x.phase, reasons: x.events.at(-1)?.reasons ?? [],
+        id: x.id, name: methodOf(x.id).name, parent: x.parent, label: labelOf(x.change), asset: x.asset, why: x.why, from: x.from ?? null, week: x.week, phase: x.phase, reasons: x.events.at(-1)?.reasons ?? [],
         path: x.events.map(({ what, date, passed, reasons, numbers }) => ({ what, date, passed, reasons, ...(numbers && { numbers }) })),
         sessions: days.length, trades: entries.length, reais: total(entries), reais2x: sum(entries.map((e) => e.reais2x)),
         inTeam: own.length, fall: x.fall === null ? null : { is: largestFall(own.flatMap((s) => s.entries.map((e) => e.trade.reais))), limit: x.fall },

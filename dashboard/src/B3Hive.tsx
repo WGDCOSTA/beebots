@@ -22,6 +22,13 @@ const STATE: Record<HiveView["ai"]["state"], string> = {
   pronta: "● A conversa do último pregão terminou.",
 };
 
+const IDEA: Record<NonNullable<Message["idea"]>["state"], string> = {
+  espera: "○ Espera a próxima busca da semana.",
+  "virou ideia": "● Está no mapa das ideias.",
+  recusada: "■ Não será testada: o motivo tem número que não está nos dados.",
+  venceu: "■ Passou de 14 dias sem lugar na busca.",
+};
+
 export const HiveNav = ({ at }: { at: "conversa" | "mapa" }) => (
   <nav className="b3-colmeia-nav" aria-label="Colmeia">
     <a href="#/b3/colmeia" aria-current={at === "conversa" ? "page" : undefined}>
@@ -84,7 +91,7 @@ export function B3Hive() {
             <Brains view={view} said={said} send={(b) => void ask(b)} />
           </div>
           <Memory view={view} />
-          <p className="b3-muted">Dinheiro fictício. A colmeia só observa: não abre operação, não muda limite nem altera regra.</p>
+          <p className="b3-muted">Dinheiro fictício. A colmeia não abre operação, não muda limite nem altera regra. As IAs podem sugerir testes, e cada um passa pelas mesmas provas das outras ideias.</p>
         </>
       )}
     </main>
@@ -135,6 +142,11 @@ function Said({ m }: { m: Message }) {
         </h3>
         <p>{m.text.replaceAll("R$ ", "R$\u00a0")}</p>
         {m.strange.length > 0 && <p className="b3-colmeia-odd">▲ Número que não está nos dados: {m.strange.join("; ")}. Desconfie.</p>}
+        {m.idea && (
+          <p>
+            <strong>Sugeriu testar: {m.idea.label}.</strong> {m.idea.why} <span className="b3-muted">{IDEA[m.idea.state]}</span>
+          </p>
+        )}
       </div>
     </li>
   );

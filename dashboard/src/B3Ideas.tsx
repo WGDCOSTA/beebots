@@ -47,7 +47,7 @@ export function Ideas() {
     <section>
       <h2>Ideias em teste</h2>
       <p className="b3-lead">
-        Uma vez por semana, as abelhas olham o que já passou e criam até 5 ideias. Cada ideia é uma regra que já existe com <strong>uma peça trocada</strong>: o horário, o tipo de mercado, o stop ou a saída. O motivo é escrito antes do teste, e só os pregões novos podem provar que ela é boa.
+        Uma vez por semana, as abelhas olham o que já passou e criam até 5 ideias. Cada ideia é uma regra que já existe com <strong>uma peça trocada</strong>: o horário, o tipo de mercado, o stop ou a saída. Até 2 delas podem ser sugestões das IAs na <a href="#/b3/colmeia">Colmeia</a>. O motivo é escrito antes do teste, e só os pregões novos podem provar que ela é boa.
       </p>
       <dl className="b3-tiles">
         {tiles.map(([label, value, under]) => (

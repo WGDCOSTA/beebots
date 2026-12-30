@@ -16,6 +16,7 @@ const STOPS = ["Nasceu", "Passado", "Estágio", "Vaga", "Time", "Prova"] as cons
 const [PAST, STAGE, WAIT, TEAM, PROOF] = [1, 2, 3, 4, 5] as const;
 const SIDES = ["WIN", "WDO"] as const;
 
+const LIST = new Intl.ListFormat("pt-BR");
 const plain = (x: number) => money(x).replace("+", "");
 const count = (n: number, one: string, many: string) => `${number(n)} ${n === 1 ? one : many}`;
 const sessions = (n: number) => count(n, "pregão", "pregões");
@@ -101,23 +102,26 @@ export function B3Trail() {
 function Sources({ report, hive }: { report: LearnReport; hive: HiveView }) {
   const talk = hive.talks[0];
   const opinions = talk?.messages.filter((m) => m.kind === "opiniao").length ?? 0;
+  const waiting = new Set(hive.talks.flatMap((t) => t.messages.flatMap((m) => (m.idea?.state === "espera" ? [m.idea.label] : []))));
+  const born = report.ideas.filter((x) => x.from).length;
+  const silent = hive.ai.state === "sem-chave" || hive.ai.ceiling === 0;
   return (
     <div className="b3-trilha-from">
-      <section className="b3-trilha-off">
+      <section className={silent ? "b3-trilha-off" : undefined}>
         <h3>A conversa</h3>
         <p>
           {talk ? `Pregão de ${date(talk.date)}: ${count(talk.messages.length - opinions, "recado", "recados")} das abelhas e ${count(opinions, "opinião", "opiniões")} das IAs.` : "Nenhuma conversa ainda."}
           {hive.ai.speaking && " ● Conversando agora."}
         </p>
         <p>
-          <strong>○ Ainda não cria ideias.</strong> A ligação da conversa com os testes está desligada. <a href="#/b3/colmeia">Ver a conversa</a>
+          <strong>{silent ? "○ As IAs estão desligadas." : "● As IAs podem sugerir testes."}</strong> {silent && "Sem elas, a conversa não sugere nada. Ponha uma chave e escolha um teto. "}Entram até {report.places.talk} sugestões por semana. {count(waiting.size, "espera", "esperam")} a próxima busca e {count(born, "já virou ideia", "já viraram ideias")}. <a href="#/b3/colmeia">Ver a conversa</a>
         </p>
       </section>
       <section>
         <h3>A busca da semana</h3>
         <p>{report.week ? `Última: semana de ${date(report.week)}. ${count(report.tried, "ideia criada", "ideias criadas")} até hoje.` : "Ainda não rodou."}</p>
         <p>
-          <strong>● Cria até 5 ideias por semana,</strong> a partir dos resultados que já passaram.
+          <strong>● Cria até 5 ideias por semana,</strong> contando as da conversa. As outras vêm dos resultados que já passaram, e têm a vez primeiro.
         </p>
       </section>
     </div>
@@ -198,7 +202,10 @@ function Trail({ x, r, fresh, open, onOpen }: { x: Idea; r: LearnReport; fresh: 
           <BeeFace method={x.id} size={40} />
           <span>
             <strong>{beeName(x.id)}</strong> <span className="b3-muted">{NAME[x.asset]}</span>
-            <span className="b3-sub">{x.label}</span>
+            <span className="b3-sub">
+              {x.label}
+              {x.from && ` · da conversa: ${LIST.format(x.from.by)}`}
+            </span>
           </span>
         </span>
         <span className="b3-trilha-road">

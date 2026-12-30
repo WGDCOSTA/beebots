@@ -23,6 +23,8 @@ export interface Idea {
   why: string;
   /** Monday of the week it was born in. */
   week: string;
+  /** The AIs that suggested it in the hive's talk, and when. Not there when the weekly search found it. */
+  from?: { by: string[]; date: string };
   /** The last session known then. Only the ones after it can prove anything. */
   seen: string;
 }

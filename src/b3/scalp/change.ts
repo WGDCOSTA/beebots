@@ -19,7 +19,14 @@ const EXITS: readonly Target[] = ["curto", "longo", "surf", ...PROFITS.map((p) =
 const CLIMATE: Record<Climate, string> = { agitado: "agitado", calmo: "calmo", tendencia: "em tendência", lateral: "de lado" };
 const br = (x: number) => String(x).replace(".", ",");
 
-const codeOf = (c: Change): string => (c.piece === "horario" ? `h${c.from}-${c.until}` : c.piece === "mercado" ? `m${c.kind}` : c.piece === "stop" ? `s${c.times}` : `t${c.target}`);
+export const WINDOWS = [[9, 11], [11, 14], [14, 18], [9, 14], [11, 18]] as const;
+/** Every change that an idea may have, whoever has it. */
+export const MENU: readonly Change[] = [
+  ...WINDOWS.map(([from, until]): Change => ({ piece: "horario", from, until })), ...CLIMATES.map((kind): Change => ({ piece: "mercado", kind })),
+  ...[0.5, 0.75, 1.5, 2].map((times): Change => ({ piece: "stop", times })), ...(["curto", "longo", "surf", "lucro20", "lucro30", "lucro50"] as const).map((target): Change => ({ piece: "saida", target })),
+];
+
+export const codeOf = (c: Change): string => (c.piece === "horario" ? `h${c.from}-${c.until}` : c.piece === "mercado" ? `m${c.kind}` : c.piece === "stop" ? `s${c.times}` : `t${c.target}`);
 export const childId = (parent: string, c: Change): string => `${parent}~${codeOf(c)}`;
 
 export function labelOf(c: Change): string {

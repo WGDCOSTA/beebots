@@ -5,6 +5,7 @@ import { createInterface } from "node:readline/promises";
 import { makeCopy } from "../b3/backup.js";
 import { Phone } from "../b3/phone.js";
 import { loadB3Config } from "../b3/config.js";
+import { suggestionsOf } from "../b3/hive/ideas.js";
 import { DiaryStore } from "../b3/scalp/diary-store.js";
 import { diaryReport, diarySummary, updateDiary } from "../b3/scalp/diary.js";
 import { collect, type Asset } from "../b3/scalp/download.js";
@@ -64,7 +65,13 @@ async function main(): Promise<number> {
     const book = new LearnStore(file);
     try {
       log("\nO que as abelhas aprenderam:");
-      const said = learn({ dir, diary: diary.days(), store: book, candles: minutes, retired: team.retired().map((r) => r.method), hidden: store.vaultPeriod()?.to ?? null, now: Date.now(), log });
+      let suggested: ReturnType<typeof suggestionsOf> = [];
+      try {
+        suggested = suggestionsOf(join(dir, "colmeia.sqlite"));
+      } catch (err) {
+        log(`As sugestões da conversa não foram lidas: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      const said = learn({ suggested, dir, diary: diary.days(), store: book, candles: minutes, retired: team.retired().map((r) => r.method), hidden: store.vaultPeriod()?.to ?? null, now: Date.now(), log });
       for (const line of said.length ? said : ["Nada mudou hoje."]) log(`- ${line}`);
       if (said.length) await new Phone({ dir, fetch }).send({ title: "Beebots B3: o que as abelhas aprenderam", message: said.join("\n").slice(0, 1500) });
     } finally {

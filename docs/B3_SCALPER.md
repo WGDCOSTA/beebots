@@ -268,13 +268,15 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 - **Teto por dia:** começa em zero, com as IAs desligadas. As opções são US$ 0,25, 0,50, 1 e 2, somando todas. Uma pergunta só começa se o pior custo estimado couber; se a resposta se perder, conta esse pior custo. O botão Analisar tem limite próprio.
 - **Ensaio:** antes de 04/01/2027 os números são de ensaio. Eles saem da memória quando o primeiro pregão que conta chegar.
 
-A colmeia só observa: não abre operação, não muda limite nem altera regra, e um teste do código confere isso. As lições das IAs são opiniões, ainda sem prova.
+- **Sugestões de teste:** ao comentar, uma IA pode sugerir uma abelha com uma peça trocada, escolhida de uma lista fechada, a mesma da busca semanal. Só vale para abelhas com 30 operações ou mais na memória. A busca da semana aceita até 2 sugestões, dentro do limite de 5 ideias; a preferência é do que mais IAs sugeriram. Com poucos lugares no estágio, a ideia achada nos resultados tem a vez primeiro. Motivo com número que não está nos dados é recusado, e sugestão sem lugar vence em 14 dias.
+
+A colmeia não abre operação, não muda limite nem altera regra. Dela saem só as sugestões, e um teste do código confere isso. As lições das IAs são opiniões, ainda sem prova.
 
 **Limites:** só entram o mini índice e o mini dólar. O tipo de mercado só existe nos pregões escritos a partir de 30/12/2026. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
 
 - **Tipo de mercado:** o diário guarda, para cada operação, se o mercado estava agitado ou calmo e em tendência ou de lado no fechamento que deu o sinal, nos candles da própria regra. É a mesma medida das ideias “só com mercado agitado”. Só observa: nenhuma regra muda por causa disso.
 
-`#/b3/colmeia/mapa` é o mapa ao vivo: o caminho de cada ideia por seis paradas (nasceu, passado, estágio, vaga, time e prova). Toque em uma ideia para ler o motivo, os números de cada parada e por que ela parou. A página se atualiza a cada 30 segundos, mas as ideias só andam quando o diário roda. A conversa ainda não cria ideias, e o mapa diz isso.
+`#/b3/colmeia/mapa` é o mapa ao vivo: o caminho de cada ideia por seis paradas (nasceu, passado, estágio, vaga, time e prova). Toque em uma ideia para ler o motivo, os números de cada parada e por que ela parou. A página se atualiza a cada 30 segundos, mas as ideias só andam quando o diário roda. O mapa mostra quais ideias vieram da conversa.
 
 ### O placar: você, o Claude e o contrário do Claude
 
@@ -308,6 +310,7 @@ sem os anos antigos, quase nenhuma ideia tem motivo suficiente.
 
 1. **A ideia.** Uma vez por semana nascem até 5 ideias, no máximo uma por regra. Cada uma é uma regra que já existe com **uma peça trocada**: o horário, o tipo
    de mercado (agitado, calmo, com tendência ou de lado), a distância do stop ou a saída. O motivo, com números, é gravado antes do teste e não pode ser alterado.
+   Até 2 das 5 podem vir da conversa das IAs na Colmeia. Elas passam pelas mesmas provas e contam como as outras.
 2. **O passado só reprova.** A ideia é testada nos últimos 60 pregões e nos anos antigos. Passar aqui não prova nada, porque foi olhando o passado que ela nasceu.
    O período do cofre fica de fora.
 3. **O estágio.** Até 6 ideias por vez operam só no papel, em pregões que vieram depois delas. Com 60 pregões e 30 operações, cada uma é julgada **uma única
