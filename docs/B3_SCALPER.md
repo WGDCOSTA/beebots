@@ -1,3 +1,12 @@
+---
+stale-refs:
+  - source: docs/B3_FASE1.md
+    changed_at: "2026-12-30T17:32:01"
+    sections_changed: []
+    summary: externally modified
+---
+
+
 # Laboratório scalper: mini índice e mini dólar
 
 Testa operações curtas, de segundos a minutos, com os negócios reais publicados pela B3. Reprova os métodos que perdem dinheiro depois
@@ -753,6 +762,21 @@ da medição e fica longe para quase nunca interferir.
 
 A página conta todos os casos, em pontos do preço de hoje. A regra faz uma operação por vez, nos preços da época, e o acerto dela já desconta os custos. O ganho bruto foi de cerca de 12 pontos
 por operação, menos que os 17,5 de custo. Deve dar cerca de 3 operações por dia. O limite de queda é R$ 5.500.
+
+#### O SuperTrend de 30 minutos, que não entrou em treino
+
+Era a melhor leitura da medição refeita: vender 1 mini índice quando o SuperTrend (10, 3) de 30 minutos vira para baixo e sair 6 candles (3 horas) depois. Em 30/12/2026 ela foi repetida como operação,
+com custos, stop de R$ 1.000 e entrada só quando as 3 horas cabem antes do fechamento. Os critérios foram escritos antes: lucrar nos três períodos, também com o dobro dos custos, e, no período que a medição
+nunca tinha usado, no máximo 5% de 10.000 sorteios de vendas nos mesmos horários podiam ganhar o mesmo ou mais.
+
+| Período | Operações | Acerto | Total | Com o dobro dos custos | Maior queda | Sorteios iguais ou melhores |
+|---|---|---|---|---|---|---|
+| **Nunca usado:** contrato cheio, out/2004 a nov/2010 | 298 | 47,0% | +R$ 940 | −R$ 103 | R$ 5.331 | 50,9% |
+| Contrato cheio, dez/2010 a jun/2014 | 173 | 61,3% | +R$ 4.746 | +R$ 4.140 | R$ 2.870 | 12,6% |
+| Mini índice, jun/2021 a out/2023 | 72 | 58,3% | +R$ 2.178 | +R$ 1.926 | R$ 605 | 6,5% |
+
+**Não passou.** Ganhou nos anos em que foi encontrada e, nos seis anos que ela nunca tinha visto, foi igual a vender ao acaso. Não virou regra nem abelha. O ADX de 60 minutos, a outra leitura que pagou o custo, não foi testado como operação.
+Os preços do contrato cheio foram ajustados para o nível de hoje, e o começo da série tinha menos negócios.
 
 Quando o autor não informa um número, usamos um nosso, escolhido antes de qualquer teste. Médias de 80 no lugar das de 200 e a média de
 amplitude com os dias que houver são adaptações: temos um mês de dados. As regras são nossa leitura de versões públicas, então o resultado
