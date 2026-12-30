@@ -138,8 +138,8 @@ function Sizes({ sizes }: { sizes: Stats["sizes"] }) {
 }
 
 /** Each bee: how much it fell, against what it made. */
-function Risk({ m }: { m: FlexView }) {
-  const rows = m.bees.filter((b) => b.fall || b.balance);
+export function Risk({ bees }: { bees: Array<{ id: string; label: string; balance: number; fall: number }> }) {
+  const rows = bees.filter((b) => b.fall || b.balance);
   const [on, setOn] = useState<string | null>(null);
   if (!rows.length) return <Empty />;
   const [W, H, L, B] = [440, 240, 58, 34];
@@ -150,7 +150,7 @@ function Risk({ m }: { m: FlexView }) {
   const chosen = rows.find((b) => b.id === on);
   return (
     <>
-      <svg viewBox={`0 0 ${W} ${H}`} className="fx-risk" role="img" aria-label={`Saldo contra maior queda. ${rows.map((b) => `${whoIn(m, b.id)}: saldo ${gain(b.balance)}, queda ${plain(b.fall)}`).join(". ")}`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="fx-risk" role="img" aria-label={`Saldo contra maior queda. ${rows.map((b) => `${b.label}: saldo ${gain(b.balance)}, queda ${plain(b.fall)}`).join(". ")}`}>
         {[lo, 0, hi].filter((v, i) => v !== 0 || i === 1).map((v) => (
           <g key={v}>
             <line x1={L} x2={W - 16} y1={Y(v)} y2={Y(v)} stroke={v ? "var(--grid)" : "var(--axis)"} />
@@ -163,11 +163,11 @@ function Risk({ m }: { m: FlexView }) {
           <g key={b.id} onPointerEnter={() => setOn(b.id)} onPointerLeave={() => setOn(null)}>
             <circle cx={X(b.fall)} cy={Y(b.balance)} r={16} fill="transparent" />
             <circle cx={X(b.fall)} cy={Y(b.balance)} r={on === b.id ? 8 : 6} fill={SERIES[0]} stroke="var(--card)" strokeWidth={2} />
-            {rows.length <= 8 && <text x={X(b.fall)} y={Y(b.balance) + (Y(b.balance) < 28 ? 20 : -11)} textAnchor={X(b.fall) > W - 70 ? "end" : "middle"} className="cx-axis fx-ink">{whoIn(m, b.id)}</text>}
+            {rows.length <= 8 && <text x={X(b.fall)} y={Y(b.balance) + (Y(b.balance) < 28 ? 20 : -11)} textAnchor={X(b.fall) > W - 70 ? "end" : "middle"} className="cx-axis fx-ink">{b.label}</text>}
           </g>
         ))}
       </svg>
-      <p className="small dim">{chosen ? `${whoIn(m, chosen.id)}: saldo ${gain(chosen.balance)}, maior queda ${plain(chosen.fall)}` : "Quanto mais no alto e à esquerda, melhor: ganhou mais e caiu menos."}</p>
+      <p className="small dim">{chosen ? `${chosen.label}: saldo ${gain(chosen.balance)}, maior queda ${plain(chosen.fall)}` : "Quanto mais no alto e à esquerda, melhor: ganhou mais e caiu menos."}</p>
     </>
   );
 }
@@ -180,7 +180,7 @@ export function flexCards(m: FlexView): CardOf[] {
     { id: "calendario", title: "Calendário dos pregões", sub: "Verde ganhou, vermelho perdeu.", node: <Calendar days={s.days} today={m.today} /> },
     { id: "horas", title: "Resultado por hora", sub: "Pela hora do sinal, no horário de Brasília. Em reais.", node: <Columns label="Resultado por hora de Brasília" rows={s.hours.map((h) => ({ key: `${h.hour}h`, ...h }))} /> },
     { id: "mapa-horas", title: "Cada abelha em cada hora", sub: "Horário de Brasília. Em reais.", wide: true, node: <Heat m={m} /> },
-    { id: "risco", title: "Ganho contra risco", sub: "Cada ponto é uma abelha, desde o começo.", node: <Risk m={m} /> },
+    { id: "risco", title: "Ganho contra risco", sub: "Cada ponto é uma abelha, desde o começo.", node: <Risk bees={m.bees.map((b) => ({ ...b, label: whoIn(m, b.id) }))} /> },
     { id: "tamanhos", title: "Tamanho dos resultados", sub: `Quantas operações em cada faixa de reais.${s.streaks.losses ? ` Maior sequência: ${count(s.streaks.wins, "ganho", "ganhos")} e ${count(s.streaks.losses, "perda", "perdas")}.` : ""}`, node: <Sizes sizes={s.sizes} /> },
     { id: "quedas", title: "Distância do topo", sub: "Quanto o saldo do período está abaixo do seu maior valor, a cada operação.", node: last.length > 1 ? <LineChart x={last.map((x) => x.at)} bucketMs={DAY} series={[{ id: "queda", label: "Abaixo do topo", color: SERIES[7]!, values: last.map((x) => x.fall) }]} format={gain} axis={axis} area zero height={200} /> : <Empty /> },
     { id: "acerto", title: "Acerto das últimas 20", sub: "Porcentagem com lucro, a cada operação. Sozinho não diz se ganha: depende do tamanho de cada ganho.", node: s.hit.length > 1 ? <LineChart x={s.hit.map((x) => x.at)} bucketMs={DAY} series={[{ id: "acerto", label: "Acerto", color: SERIES[2]!, values: s.hit.map((x) => 100 * x.share) }]} format={(x) => `${number(x)}%`} zero height={200} /> : <div className="cx-empty" style={{ height: 200 }}>Aparece depois de 21 operações encerradas.</div> },

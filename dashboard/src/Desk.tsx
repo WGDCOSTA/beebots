@@ -16,7 +16,7 @@ const hourOf = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit"
 /** The daily columns turn when the day of New York has just ended, so a day there is one column here. */
 const dayOf = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "2-digit" });
 const DAY_MS = 86_400_000;
-const WORDS = {
+export const WORDS = {
   time: (ts: number, bucketMs: number) => (bucketMs >= DAY_MS ? dayOf.format(ts) : `${hourOf.format(ts).replace(",", "")}h`),
   noData: "Ainda não há dados neste período.",
   nothing: "Nada neste período ainda.",
@@ -49,7 +49,7 @@ export const ago = (from: number, now: number) => {
 };
 const inkOf = (m: FxMetrics, id: string) => SERIES[Math.max(0, m.bees.findIndex((b) => b.id === id))]!;
 
-export function useDesk<V extends FxMetrics>(path: string, period: Period, live: boolean, onOut?: () => void, { query = "", every = 15 }: { query?: string; every?: number } = {}) {
+export function useDesk<V>(path: string, period: Period, live: boolean, onOut?: () => void, { query = "", every = 15 }: { query?: string; every?: number } = {}) {
   const [m, setM] = useState<V | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -364,6 +364,26 @@ const PARTS = { painel: Main, operacoes: Trades, sinais: Signals } as const;
 const MENU: Array<[string, string, string]> = [["painel", "◧", "Painel"], ["operacoes", "↗", "Operações"], ["sinais", "✦", "Sinais"], ["mercado", "▤", "Mercado agora"], ["sistema", "⚙", "Sistema"]];
 const TUNE: Array<[string, string, string]> = [["abelhas", "✿", "Abelhas"], ["limites", "⚖", "Limites"]];
 
+/** The menu beside a panel, by groups: id, icon and label of each part. */
+export type Nav = Array<[group: string, items: Array<[id: string, icon: string, label: string]>]>;
+export const SideNav = ({ title, nav, part, onPart }: { title: string; nav: Nav; part: string; onPart: (id: string) => void }) => (
+  <nav className="cx-nav" aria-label={`Partes do painel ${title}`}>
+    {nav.map(([group, items]) => (
+      <div key={group} className="cx-nav-group">
+        <div className="eyebrow cx-nav-title">{group}</div>
+        {items.map(([id, icon, label]) => (
+          <button key={id} className={`cx-nav-item ${part === id ? "on" : ""}`} aria-current={part === id ? "page" : undefined} onClick={() => onPart(id)}>
+            <span className="cx-nav-icon" aria-hidden>
+              {icon}
+            </span>
+            {label}
+          </button>
+        ))}
+      </div>
+    ))}
+  </nav>
+);
+
 export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { desk: Desk<V>; v: AdminView; onView: (v: AdminView) => void; onOut: () => void }) {
   const [part, setPart] = useState("painel");
   const [period, setPeriod] = useState<Period>(desk.start ?? "7d");
@@ -378,7 +398,7 @@ export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { des
   const own = extra.find((x) => x.id === part);
   const more = (group: string) => extra.filter((x) => x.group === group).map((x): [string, string, string] => [x.id, x.icon, x.label]);
   const [first, ...others] = MENU;
-  const nav = ([["Acompanhar", [first!, ...more("Acompanhar"), ...others]], ["Criar", more("Criar")], ["Ajustar", [...TUNE, ...more("Ajustar")]]] as Array<[string, Array<[string, string, string]>]>).filter(([, items]) => items.length);
+  const nav = ([["Acompanhar", [first!, ...more("Acompanhar"), ...others]], ["Criar", more("Criar")], ["Ajustar", [...TUNE, ...more("Ajustar")]]] as Nav).filter(([, items]) => items.length);
   return (
     <Words.Provider value={WORDS}>
       <div className="page adm-crypto">
@@ -390,21 +410,7 @@ export function DeskAdmin<V extends FxMetrics>({ desk, v, onView, onOut }: { des
             </div>
           </div>
           <div className="cx-shell">
-            <nav className="cx-nav" aria-label={`Partes do painel ${desk.title}`}>
-              {nav.map(([group, items]) => (
-                <div key={group} className="cx-nav-group">
-                  <div className="eyebrow cx-nav-title">{group}</div>
-                  {items.map(([id, icon, label]) => (
-                    <button key={id} className={`cx-nav-item ${part === id ? "on" : ""}`} aria-current={part === id ? "page" : undefined} onClick={() => setPart(id)}>
-                      <span className="cx-nav-icon" aria-hidden>
-                        {icon}
-                      </span>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              ))}
-            </nav>
+            <SideNav title={desk.title} nav={nav} part={part} onPart={setPart} />
             <div className="cx-main">
               {(MENU.some(([id]) => id === part) || own?.bar) && (
                 <div className="cx-bar">

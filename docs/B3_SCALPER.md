@@ -401,6 +401,20 @@ Salvar cria sempre uma versão nova; uma abelha nunca é alterada. **Acompanhar*
 fictício, em uma conta separada da equipe, com no máximo 8 de cada vez. Antes das 9:00 de Brasília ela começa no mesmo
 pregão; depois, no seguinte. Uma versão parada não volta: salve outra.
 
+## O Prédio: quem pode sair do dinheiro fictício
+
+Fica no Painel geral, na aba **O Prédio** (`#/admin/predio`). Só mostra: ninguém sobe de andar por ali e nada envia ordens.
+
+- **Painel**: resumo, resultado acumulado, ganho contra risco, o quadro com todas as candidatas e as 6 provas, e quanto
+  falta para cada uma.
+- **O Prédio**: em que andar está cada abelha. Estágio, experiência e contrato ainda são projeto.
+- **Candidatas**: uma a uma, com até 4 lado a lado.
+- **Regras**: as provas e os limites propostos.
+
+As provas são 40 pregões que contam, 30 operações, lucro com o custo em dobro, ganhar de 95% das entradas sorteadas, queda
+dentro do histórico e a prova do cofre. Só valem pregões a partir de 04/01/2027; o que veio antes aparece como **ensaio**.
+A comparação com entradas sorteadas ainda não é medida todas as noites: até lá nenhuma abelha chega à Entrevista.
+
 ## O diário dos sinais
 
 Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?

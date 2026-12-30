@@ -172,6 +172,14 @@ describe("B3 server", () => {
     expect(tried).toEqual(["Do dono"]);
   });
 
+  it("shows how far each bee is from leaving the school, for the owner only", async () => {
+    expect((await call("GET", "/b3/admin/predio")).status).toBe(401);
+    const v = JSON.parse((await call("GET", "/b3/admin/predio", await session())).body) as { candidates: Array<{ floor: string; proofs: unknown[] }> };
+    expect(v).toMatchObject({ from: "2027-01-04", earliest: "2027-03-02", dates: { counting: [], rehearsal: [] } });
+    expect(v.candidates).toHaveLength(25);
+    expect(v.candidates.every((c) => c.floor === "escola" && c.proofs.length === 6)).toBe(true);
+  });
+
   it("needs a session to read", async () => {
     expect((await call("GET", "/b3/snapshot")).status).toBe(401);
     expect((await call("GET", "/b3/events")).status).toBe(401);

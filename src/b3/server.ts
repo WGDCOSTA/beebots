@@ -10,6 +10,7 @@ import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
 import { adminView, agentsOf, flexView, fxView, GROUPS, indicesView, SOURCES } from "./admin.js";
+import { careersView } from "./careers.js";
 import { catalog } from "./flex/recipe.js";
 import type { Workshop } from "./flex/workshop.js";
 import type { B3Auth } from "./auth.js";
@@ -36,6 +37,7 @@ import type { Team } from "./scalp/team.js";
 import { checkLive, type LiveSignals } from "./scalp/live.js";
 import { ScalpStore } from "./scalp/store.js";
 import { ASSETS, type Asset } from "./scalp/download.js";
+import { FROZEN } from "./scalp/frozen.js";
 import { idsIn, settingsIn, type Board, type BoardView } from "./indicators/board.js";
 import { MINUTES } from "./indicators/past.js";
 import { why } from "./indicators/why.js";
@@ -185,6 +187,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/admin/ouro-forex":
       case "GET /b3/admin/indices":
       case "GET /b3/admin/b3-flex":
+      case "GET /b3/admin/predio":
       case "GET /b3/admin/oficina":
       case "GET /b3/admin/oficina/teste":
       case "GET /b3/admin/oficina/catalogo":
@@ -218,6 +221,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const [period, group, source] = [q.get("periodo") ?? "7d", GROUPS.find((x) => x === (q.get("grupo") ?? "equipe")), SOURCES.find((x) => x === (q.get("fonte") ?? "vivo"))];
       return isPeriod(period) && group && source ? send(res, 200, flexView({ ...d, diary }, { period, group, source }, now())) : send(res, 400, { error: "invalid query" });
     }
+    if (path === "/b3/admin/predio") return send(res, 200, careers());
     if (path.startsWith("/b3/admin/oficina")) return workshop(path.split("/")[4], req, res);
     if (path.startsWith("/b3/admin")) return owner(path, req, res);
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
@@ -431,6 +435,24 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     try {
       return checkLive(book.joined(diary.days()), d.live) ?? { empty: true };
     } finally {
+      book.close();
+      diary.close();
+    }
+  }
+
+  function careers() {
+    const [file, tests] = [join(d.cfg.dir, "sinais.sqlite"), join(d.cfg.dir, "scalp.sqlite")];
+    const [diary, book, lab] = [new DiaryStore(file, { readOnly: true }), new LearnStore(file, { readOnly: true }), existsSync(tests) ? new ScalpStore(tests, true) : null];
+    try {
+      const learned = book.team().map(({ rule, after }) => ({ ...rule, after }));
+      // A vault that was opened and did not finish has spent its chance.
+      const vault = (method: string, asset: Asset) => {
+        const v = lab?.vault(method, asset);
+        return v ? v.verdict?.passed === true : null;
+      };
+      return careersView({ rules: [...FROZEN.rules, ...learned], days: book.joined(diary.days()), retired: d.live.retired().map((r) => r.method), vault }, now());
+    } finally {
+      lab?.close();
       book.close();
       diary.close();
     }
