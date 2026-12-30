@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { b3Time } from "../src/b3/calendar.js";
 import { fromBars, type Day, type Minutes } from "../src/b3/scalp/candles.js";
-import { FROZEN } from "../src/b3/scalp/frozen.js";
+import { ACTIVE, FROZEN } from "../src/b3/scalp/frozen.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
 import { COST, simulate } from "../src/b3/scalp/sim.js";
 
@@ -42,13 +42,9 @@ const HASH_READING = "8b21398e41433d462e54dab240f7a709e7c3de9ed397a7ab392ca35975
 const HASH_DECIDED = "bfb46e570da1e32ff4eb1f14f2b92ca579b5dce1ee4fbaccc4d3ae755a49aecd";
 const HASH_WIDE = "31a74250b1ff30c300a40afc308d5667155aa84397e04c78430733718f6d85d7";
 
-const SIX = FROZEN.rules.filter((r) => !r.watch);
-const WATCHED = FROZEN.rules.filter((r) => r.watch).slice(0, 4);
-const WIDE = FROZEN.rules.filter((r) => r.watch).slice(4, 5);
-const MORE = FROZEN.rules.filter((r) => r.watch).slice(5, 11);
-const QUICK = FROZEN.rules.filter((r) => r.watch).slice(11, 18);
-const READING = FROZEN.rules.filter((r) => r.watch).slice(18, 19);
-const DECIDED = FROZEN.rules.filter((r) => r.watch).slice(19);
+const [SIX, WATCHED, WIDE, MORE, QUICK, READING, DECIDED] = [[0, 6], [6, 10], [10, 11], [11, 17], [17, 24], [24, 25], [25]].map(([a, b]) => FROZEN.rules.slice(a, b)) as Group[] as [Group, Group, Group, Group, Group, Group, Group];
+
+type Group = Array<(typeof FROZEN.rules)[number]>;
 
 describe("the rules of the diary", () => {
   it("exist, once each, with the exit they were found with", () => {
@@ -57,10 +53,16 @@ describe("the rules of the diary", () => {
       "WDO varrida-abaixo longo 2100", "WDO macd-manha longo 2800", "WDO ifr2-topo curto 2750",
     ]);
     for (const r of FROZEN.rules) expect(METHODS.filter((m) => m.id === r.method)).toHaveLength(1);
-    expect(FROZEN).toMatchObject({ version: 7, from: "2027-01-04" });
+    expect(FROZEN).toMatchObject({ version: 8, from: "2027-01-04" });
   });
 
-  it("twenty more are only watched", () => {
+  it("three of the mini index are the team, two were retired by the owner, and the others are watched", () => {
+    expect(FROZEN.rules.filter((r) => !r.watch).map((r) => r.method)).toEqual(["recuo-dia-estreito", "engolfo-manha", "varrida-queda"]);
+    const gone = FROZEN.rules.filter((r) => !ACTIVE.includes(r));
+    expect(gone.map((r) => [r.method, r.watch, r.out])).toEqual([["macd-contra", true, "2026-12-30"], ["estocastico-topo", true, "2026-12-30"]]);
+  });
+
+  it("those that came after the six, with their exits", () => {
     expect(WATCHED.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN di-meio-dia longo 1450", "WIN vwap-contra curto 1550", "WDO macd-topo curto 3200", "WDO di-contra longo 3250"]);
     expect(WIDE.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual(["WIN varrida-queda-larga curto 1950"]);
     expect(MORE.map((r) => `${r.asset} ${r.method} ${r.target} ${r.fall}`)).toEqual([

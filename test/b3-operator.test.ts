@@ -84,7 +84,7 @@ describe("the bees and the pretend operator", () => {
     });
     expect(read("cotacoes.json")).toEqual({ em: now, cotacoes: { WING27: [129_995, 130_000] } });
     const { abelhas } = read("andares.json") as { abelhas: Record<string, string> };
-    expect(Object.keys(abelhas)).toHaveLength(6);
+    expect(Object.keys(abelhas)).toHaveLength(3);
     expect(new Set(Object.values(abelhas))).toEqual(new Set(["ensaio"]));
     taken();
     tick();

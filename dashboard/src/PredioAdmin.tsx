@@ -164,7 +164,7 @@ function Detail({ c, v, source, onClose }: { c: Candidate; v: CareersView; sourc
               </li>
             ))}
           </ul>
-          <p className="small dim">{c.floor === "fora" ? "Aposentada: caiu mais que o limite da regra." : c.left === null ? "No ritmo atual levaria mais de um ano para juntar 30 operações." : c.ready ? `No ritmo atual, junta os pregões e as operações por volta de ${br(c.ready)}.` : "Já juntou os pregões e as operações."}</p>
+          <p className="small dim">{c.floor === "fora" ? "Aposentada: não opera mais." : c.left === null ? "No ritmo atual levaria mais de um ano para juntar 30 operações." : c.ready ? `No ritmo atual, junta os pregões e as operações por volta de ${br(c.ready)}.` : "Já juntou os pregões e as operações."}</p>
         </div>
         <div>
           <h4>Resultado acumulado <span className="dim">{source === "counting" ? "pregões que contam" : "ensaio"}</span></h4>

@@ -8,7 +8,7 @@ import { childId, climateOf, labelOf, methodOf, type Change, type Climate } from
 import type { DiaryDay, Entry } from "./diary-store.js";
 import { BEFORE, closeBefore, Days, largestFall, seedOf } from "./diary.js";
 import { ASSETS, lastSession, type Asset } from "./download.js";
-import { FROZEN, type Rule } from "./frozen.js";
+import { ACTIVE, type Rule } from "./frozen.js";
 import { beatsAll, chances, judgeOld, MIN_CONTROL, screen, stats } from "./judge.js";
 import { inThePast, type Candles } from "./lab.js";
 import type { Happened, Idea, LearnStore, Session } from "./learn-store.js";
@@ -30,7 +30,7 @@ const WINDOWS = [[9, 11], [11, 14], [14, 18], [9, 14], [11, 18]] as const;
 /** Trades that a motive needs: in the part that is left out, in the part that stays, and in all. */
 const MOTIVE = { out: 20, in: 30, all: 50 } as const;
 const PIECES = ["horario", "mercado", "stop", "saida"] as const satisfies ReadonlyArray<Change["piece"]>;
-const RULES: readonly Rule[] = FROZEN.rules;
+const RULES = ACTIVE;
 const NAME: Record<Asset, string> = { WIN: "mini índice", WDO: "mini dólar" };
 
 const sum = (a: number[]) => a.reduce((t, x) => t + x, 0);
@@ -218,7 +218,7 @@ const inTeam = (x: Standing) => x.phase === "time" || x.phase === "comprovada";
 /** Sessions that count: written, new, and with prices. */
 const counted = (diary: DiaryDay[], asset: Asset) => diary.filter((d) => d.asset === asset && d.state === "ok" && !d.example);
 
-/** The six that came first and are still in the team. */
+/** Those of the team that came first and are still in it. */
 function firstSix(diary: DiaryDay[], retired: string[], asset: Asset): Rule[] {
   return RULES.filter((r) => r.asset === asset && !r.watch && !retired.includes(r.method) && largestFall(counted(diary, asset).flatMap((d) => d.entries.filter((e) => e.method === r.method).map((e) => e.trade.reais))) <= r.fall);
 }
@@ -297,7 +297,7 @@ function verdicts({ store, diary }: Deps, note: (x: { id: string }, what: Happen
   };
   for (const asset of ASSETS) {
     const first = new Set<string>(RULES.filter((r) => r.asset === asset && !r.watch).map((r) => r.method));
-    due(asset, `As três primeiras do ${NAME[asset]}`, counted(diary, asset).map((x) => total(x.entries.filter((e) => first.has(e.method)))), LUCK);
+    if (first.size) due(asset, `As três primeiras do ${NAME[asset]}`, counted(diary, asset).map((x) => total(x.entries.filter((e) => first.has(e.method)))), LUCK);
   }
   const reached = events.filter((e) => e.what === "triagem" && e.passed).length;
   for (const x of standings(store).filter(inTeam)) due(x.id, methodOf(x.id).name, store.sessions(x.id).filter((s) => s.date > x.after!).map((s) => total(s.entries)), LUCK / reached);

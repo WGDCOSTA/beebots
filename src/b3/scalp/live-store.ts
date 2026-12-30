@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { keep, SCHEMA as DIARY } from "./diary-store.js";
 import type { Asset } from "./download.js";
 import type { Exit } from "./follow.js";
-import { FROZEN } from "./frozen.js";
+import { FROZEN, type Rule } from "./frozen.js";
 import { LEARN_SCHEMA } from "./learn-store.js";
 
 export interface LiveSignal {
@@ -35,7 +35,8 @@ export type Decision = Key & { at: number; taken: boolean; why: string | null; c
 export interface Retired {
   method: string;
   date: string;
-  fall: number;
+  /** Null when it was the owner's decision. */
+  fall: number | null;
 }
 type Key = Pick<LiveSignal, "asset" | "date" | "method" | "signalAt">;
 
@@ -49,6 +50,7 @@ CREATE TABLE IF NOT EXISTS agent_retired (version INTEGER NOT NULL, method TEXT 
 ${["live_signals", "live_results", "live_closes", "agent_decisions", "agent_retired"].map(keep).join("\n")}
 `;
 const V = FROZEN.version;
+const BY_OWNER = (FROZEN.rules as readonly Rule[]).flatMap((r): Retired[] => (r.out ? [{ method: r.method, date: r.out, fall: null }] : []));
 
 /** Opens the diary's file, whole even when the diary never ran: the page reads both. */
 export class LiveStore {
@@ -103,7 +105,8 @@ export class LiveStore {
     this.db.prepare("INSERT OR IGNORE INTO agent_retired VALUES (?, ?, ?, ?)").run(V, method, date, fall);
   }
   retired(): Retired[] {
-    return this.db.prepare("SELECT method, date, fall FROM agent_retired WHERE version = ? ORDER BY date, method").all(V).map((r) => ({ ...r })) as never;
+    const fell = this.db.prepare("SELECT method, date, fall FROM agent_retired WHERE version = ? ORDER BY date, method").all(V) as unknown as Retired[];
+    return [...BY_OWNER, ...fell.map((r) => ({ ...r }))];
   }
 
   stop(): void {

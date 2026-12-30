@@ -47,11 +47,14 @@ class Scene {
   did = () => this.live.decisions().map((d) => d.why ?? d.contracts);
 }
 
+/** Two of the mini dollar that learned their way into the team. */
+const dollar = (): Rule[] => ["macd-manha~s2", "ifr2-topo~s2"].map((method) => ({ method, asset: "WDO", minutes: 5, target: "curto", fall: 2750, watch: false }));
+
 describe("the team", () => {
-  it("has a bee for each rule: six in the team, eighteen in training", () => {
+  it("has a bee for each rule: three in the team, the others in training", () => {
     const { bees } = new Scene().team.view();
     expect(bees.map((b) => b.method)).toEqual(FROZEN.rules.map((r) => r.method));
-    expect(bees.filter((b) => !b.training)).toHaveLength(6);
+    expect(bees.filter((b) => !b.training)).toHaveLength(3);
   });
 
   it("one born from another works in the team, under the same limits, and leaves at its own fall", () => {
@@ -139,19 +142,20 @@ describe("the team", () => {
 
   it("the open risk and the day's loss together never pass the day's limit", () => {
     const s = new Scene();
+    s.born = dollar();
     const wide = { stop: 127500 }; // R$ 500 a contract, 501.50 with a tick and the fees
     for (const m of ["recuo-dia-estreito", "engolfo-manha", "varrida-queda"]) s.signal(m, "10:00", wide);
     s.team.tick();
     // R$ 495.50 are left: four contracts of R$ 101.50, not five.
-    s.signal("macd-manha", "10:05");
+    s.signal("macd-manha~s2", "10:05");
     s.team.tick();
-    s.signal("ifr2-topo", "10:10");
+    s.signal("ifr2-topo~s2", "10:10");
     s.team.tick();
     expect(s.did()).toEqual([1, 1, 1, 4, "limite de perda do dia"]);
     expect(s.team.view().room).toBeLessThan(100);
     // Another day starts from zero.
     for (const x of s.live.signals(DAY)) if (s.bee(x.method).position) s.end(x, -400);
-    s.signal("ifr2-topo", "10:00", {}, NEXT);
+    s.signal("ifr2-topo~s2", "10:00", {}, NEXT);
     s.team.tick();
     expect(s.live.decisions().at(-1)).toMatchObject({ date: NEXT, contracts: 5 });
   });
@@ -213,12 +217,13 @@ describe("the team", () => {
 
   it("the team's balance is the sum of its bees, without the rehearsals and what had no data", () => {
     const s = new Scene();
+    s.born = dollar();
     s.now = b3Time("2026-12-29", "09:00");
     s.team = s.engine();
     s.play("engolfo-manha", "10:00", 140, {}, "2026-12-29");
     s.play("engolfo-manha", "10:00", 20);
     s.play("engolfo-manha", "10:10", 0, {}, DAY, "sem dados");
-    s.play("ifr2-topo", "11:00", 90);
+    s.play("ifr2-topo~s2", "11:00", 90);
     s.play("engolfo-manha", "10:00", -6, {}, NEXT);
     s.play("engolfo-manha", "10:10", -4, {}, NEXT);
     const v = s.team.view();
@@ -263,12 +268,21 @@ describe("the team", () => {
     expect(s.bee("recuo-dia-estreito").retired).not.toBeNull();
   });
 
+  it("those that the owner retired are shown so, and go in no more", () => {
+    const s = new Scene();
+    expect(s.bee("macd-contra")).toMatchObject({ training: true, retired: { date: "2026-12-30", fall: null } });
+    s.signal("estocastico-topo", "10:00");
+    s.team.tick();
+    expect(s.did()).toEqual(["regra aposentada"]);
+    expect(s.team.working()).toEqual(["recuo-dia-estreito", "engolfo-manha", "varrida-queda"]);
+  });
+
   it("December does not retire a rule", () => {
     const s = new Scene();
     s.days = [{ asset: "WIN", date: "2026-12-22", state: "ok", entries: [{ method: "recuo-dia-estreito", signalAt: 0, trade: { reais: -9999 } }] } as never];
     s.team = s.engine();
     s.team.tick();
-    expect(s.team.view().bees.every((b) => b.retired === null)).toBe(true);
+    expect(s.team.view().bees.every((b) => b.retired === null || b.retired.fall === null)).toBe(true);
   });
 
   it("does not go in when it cannot write, says so, and does not throw", () => {

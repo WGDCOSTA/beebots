@@ -298,7 +298,8 @@ export interface BeeView {
   position: { side: 1 | -1; entry: number; stop: number; contracts: number; signalAt: number } | null;
   today: { reais: number; trades: number };
   stopped: string | null;
-  retired: { date: string; fall: number } | null;
+  /** `fall`: null when it was the owner's decision. */
+  retired: { date: string; fall: number | null } | null;
   account: Account;
   rehearsal: Account;
   last: TradeView[];

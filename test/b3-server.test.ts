@@ -150,7 +150,7 @@ describe("B3 server", () => {
     for (const [m, p] of [["GET", "/b3/admin/b3-flex"], ["GET", "/b3/admin/oficina"], ["GET", "/b3/admin/oficina/catalogo"], ["GET", "/b3/admin/oficina/teste?id=minha-1"], ...posts] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status, p).toBe(401);
     const s = await session();
     const panel = async (q: string) => JSON.parse((await call("GET", `/b3/admin/b3-flex?${q}`, s)).body) as { bees: Array<{ id: string; name: string }>; rehearsal: boolean; source: string };
-    expect(await panel("periodo=30d")).toMatchObject({ rehearsal: true, group: "equipe", totals: { trades: 0 }, bees: { length: 6 } });
+    expect(await panel("periodo=30d")).toMatchObject({ rehearsal: true, group: "equipe", totals: { trades: 0 }, bees: { length: 3 } });
     expect((await panel("grupo=treino")).bees.some((b) => b.id === "noite-sp500")).toBe(true);
     expect(await panel("fonte=diario")).toMatchObject({ source: "diario", rehearsal: false });
     for (const q of ["periodo=9d", "grupo=x", "fonte=x"]) expect((await call("GET", `/b3/admin/b3-flex?${q}`, s)).status, q).toBe(400);
@@ -194,7 +194,8 @@ describe("B3 server", () => {
     const v = JSON.parse((await call("GET", "/b3/admin/predio", await session())).body) as { candidates: Array<{ floor: string; proofs: unknown[] }> };
     expect(v).toMatchObject({ from: "2027-01-04", earliest: "2027-03-02", dates: { counting: [], rehearsal: [] } });
     expect(v.candidates).toHaveLength(26);
-    expect(v.candidates.every((c) => c.floor === "escola" && c.proofs.length === 6)).toBe(true);
+    expect(v.candidates.filter((c) => c.floor === "fora")).toHaveLength(2);
+    expect(v.candidates.every((c) => c.proofs.length === 6)).toBe(true);
   });
 
   it("needs a session to read", async () => {
@@ -213,7 +214,7 @@ describe("B3 server", () => {
     const s = await session();
     const world = JSON.parse((await call("GET", "/b3/mercados", s)).body) as { markets: Array<{ id: string; price: number | null }> };
     expect(world.markets.find((m) => m.id === "ibovespa")).toMatchObject({ price: null, phase: { state: "aberta" } });
-    expect(JSON.parse((await call("GET", "/b3/scalp/aprendizado", s)).body)).toMatchObject({ tried: 0, ideas: [], places: { stage: { used: 0, of: 6 }, team: { WIN: { used: 3, of: 3 }, WDO: { used: 3, of: 3 } } } });
+    expect(JSON.parse((await call("GET", "/b3/scalp/aprendizado", s)).body)).toMatchObject({ tried: 0, ideas: [], places: { stage: { used: 0, of: 6 }, team: { WIN: { used: 3, of: 3 }, WDO: { used: 0, of: 3 } } } });
     expect(JSON.parse((await call("GET", "/b3/snapshot", s)).body)).toMatchObject({ room: { alert: null, headlines: [] } });
   });
 
@@ -425,7 +426,7 @@ describe("B3 server", () => {
       diary.put({ asset: "WIN", date: "2026-12-22", state: "ok", example: true, joined: true, source: "negocios", skippedCost: 0, entries: [], reactions: [] }, "a");
       const r = await call("GET", "/b3/scalp/diario", cookie);
       expect(JSON.parse(r.body)).toMatchObject({ from: "2027-01-04", until: "2026-12-22", sessions: { new: 0, example: 1 }, nextVerdict: 250 });
-      expect(JSON.parse(r.body).rules).toHaveLength(26);
+      expect(JSON.parse(r.body).rules).toHaveLength(24);
       // Nothing else is taken for it.
       expect((await call("GET", "/b3/scalp/diario2", cookie)).status).toBe(404);
       expect((await call("GET", "/b3/daily/diario", cookie)).status).toBe(404);
@@ -435,7 +436,7 @@ describe("B3 server", () => {
     it("streams the live signals, with nothing to compare before the first day", async () => {
       const s = await session();
       const snap = JSON.parse((await call("GET", "/b3/snapshot", s)).body);
-      expect(snap.signals.rules).toHaveLength(26);
+      expect(snap.signals.rules).toHaveLength(24);
       expect(snap.team).toMatchObject({ balance: 0, trades: 0, today: 0, room: 2000, error: null });
       expect(snap.team.bees).toHaveLength(26);
       expect(snap.gold).toMatchObject({ balance: 0, trades: 0, room: 2000, price: null, limits: { risk: 500, day: 2000 } });

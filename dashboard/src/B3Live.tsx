@@ -76,7 +76,7 @@ function Board({ live, records, choice }: { live: B3Snapshot; records: Past["rul
         {open.map((r) => (
           <Card key={`${r.method}${r.signal!.signalAt}`} r={r} x={r.signal!} now={now} gray={grayOf(r.asset)} record={records.find((p) => p.method === r.method)} />
         ))}
-        {!open.length && <p className="b3-lead">Nenhum sinal agora. As seis regras dão, somadas, cerca de 2 por dia.</p>}
+        {!open.length && <p className="b3-lead">Nenhum sinal agora. As três regras do time dão, somadas, 1 ou 2 por dia, só no mini índice.</p>}
       </div>
       <LiveChart live={live} choice={choice} />
       <Situation rows={s.rules.filter((r) => !r.watch)} grayOf={grayOf} caption="Candidatas, ainda sem prova. Simulação de 1 contrato, já com custos: nada é enviado à corretora." />

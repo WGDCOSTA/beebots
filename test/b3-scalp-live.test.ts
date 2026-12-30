@@ -7,7 +7,7 @@ import { b3Time } from "../src/b3/calendar.js";
 import type { ReaderStatus } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { fromBars } from "../src/b3/scalp/candles.js";
-import { FROZEN, type Rule } from "../src/b3/scalp/frozen.js";
+import { ACTIVE, FROZEN, type Rule } from "../src/b3/scalp/frozen.js";
 import { LiveStore } from "../src/b3/scalp/live-store.js";
 import { checkLive, LiveSignals } from "../src/b3/scalp/live.js";
 import { DiaryStore } from "../src/b3/scalp/diary-store.js";
@@ -31,7 +31,7 @@ interface Wanted { method: string; at: number; side: 1 | -1; out: number; why: s
 /** What the lab's simulator does with the minutes of each day. */
 const wanted = new Map<string, Wanted[]>();
 beforeAll(() => {
-  const all = FROZEN.rules.filter((r) => r.asset === "WIN").flatMap((r) => {
+  const all = ACTIVE.filter((r) => r.asset === "WIN").flatMap((r) => {
     const days = BEFORE.map((d) => { const t = ticks("WIN", d); return fromBars(t.symbol, d, minutes(t), "WIN", r.minutes); });
     return simulate(METHODS.find((m) => m.id === r.method)!, days, r.target).trades.map((t) => ({ date: t.date, method: r.method as string, at: t.in, side: t.side, out: t.out, why: t.why as string }));
   });

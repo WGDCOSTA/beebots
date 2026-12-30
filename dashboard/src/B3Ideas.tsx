@@ -80,7 +80,7 @@ export function Ideas() {
       <details>
         <summary>As regras do aprendizado, que as abelhas não mudam</summary>
         <p className="b3-lead">
-          A ideia fica no estágio até ter {r.needs.sessions} pregões novos e {r.needs.trades} operações, e é julgada uma única vez: precisa dar lucro mesmo com o dobro dos custos e ganhar de 95% de entradas sorteadas. Quem opera pouco sai depois de {r.needs.most} pregões. Aprovada, ela só entra no time quando uma regra se aposenta: ninguém é trocado por estar melhor nos últimos dias.
+          A ideia fica no estágio até ter {r.needs.sessions} pregões novos e {r.needs.trades} operações, e é julgada uma única vez: precisa dar lucro mesmo com o dobro dos custos e ganhar de 95% de entradas sorteadas. Quem opera pouco sai depois de {r.needs.most} pregões. Aprovada, ela só entra no time quando há vaga (são 3 por ativo): ninguém é trocado por estar melhor nos últimos dias.
         </p>
         <p className="b3-lead">O selo “comprovada” só pode sair com 250, 500 ou 750 pregões no time, e fica mais difícil a cada ideia testada, porque quem tenta muito acaba acertando uma por sorte. Os limites de perda e o número de contratos nunca mudam sozinhos.</p>
       </details>

@@ -81,7 +81,7 @@ function Diary({ r }: { r: Report }) {
       </p>
       <Rules rows={r.rules.filter((x) => !x.watch)} caption={`1 contrato, já com custos e antes do imposto. “Maior queda” é a partir do ponto mais alto; passando do limite, a regra deve sair.${old ? " As regras foram criadas a partir dos anos antigos: ganhar neles não prova nada." : ""}`} />
       <h3>Em observação</h3>
-      <Rules rows={r.rules.filter((x) => x.watch)} caption="Regras de outras buscas, com médias e indicadores em muitas configurações, e a leitura do estocástico da página Indicadores. São anotadas do mesmo jeito, mas não disputam vaga de sinal." />
+      <Rules rows={r.rules.filter((x) => x.watch)} caption="As três do mini dólar que saíram do time e as regras de outras buscas. São anotadas do mesmo jeito, mas não disputam vaga de sinal." />
       {r.restarts.length > 0 && <p className="b3-muted">Não foi possível emendar os contratos em {r.restarts.map((x) => `${x.slice(0, 3)} ${date(x.slice(4))}`).join(", ")}. As regras recomeçaram nesses dias e ficaram 5 pregões sem sinal.</p>}
       {r.corrections > 0 && <p className="b3-muted">{plural(r.corrections, "dia deu", "dias deram")} outro resultado ao ser refeito. O primeiro continua valendo, e a diferença está guardada.</p>}
 
@@ -165,7 +165,7 @@ function Groups<T extends { example: boolean }>({ about, rows, sessions, childre
 }
 
 function Last({ rows }: { rows: Report["last"] }) {
-  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As 26 regras devem dar cerca de 16 por dia, somadas.</p>;
+  if (!rows.length) return <p className="b3-muted">Nenhum sinal ainda. As 24 regras devem dar cerca de 12 por dia, somadas.</p>;
   return (
     <Table head={["Sinal", "Lado", "Entrada", "Saída", "Motivo", "Resultado"]} caption="Os 20 últimos, refeitos à noite com os negócios da B3. São simulação: nada foi enviado à corretora.">
       {rows.map((x) => (

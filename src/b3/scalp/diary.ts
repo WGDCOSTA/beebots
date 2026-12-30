@@ -8,7 +8,7 @@ import { fromBars, fromTicks, type C, type Day, type Minutes } from "./candles.j
 import type { DiaryDay, DiaryStore, Entry } from "./diary-store.js";
 import { methodOf } from "./change.js";
 import { ASSETS, contractOn, days as savedDays, flowOf, gapBefore, lastReady, lastSession, nextSession, type Asset } from "./download.js";
-import { FROZEN, type Rule } from "./frozen.js";
+import { ACTIVE, FROZEN } from "./frozen.js";
 import { MIN_BARS, type Candles, type ScalpReport, type Source } from "./lab.js";
 import { MARKERS, snapshot } from "./markers.js";
 import { chances } from "./judge.js";
@@ -18,7 +18,7 @@ import { unpack } from "./trades.js";
 
 /** The candles of the markers, whichever the rule's. */
 const MARKED = 5;
-const RULES: readonly Rule[] = FROZEN.rules;
+const RULES = ACTIVE;
 /** The candles that an asset's rules, and the markers, are read on. */
 export const minutesOf = (asset: Asset): Minutes[] => [...new Set<Minutes>([MARKED, ...RULES.filter((r) => r.asset === asset).map((r) => r.minutes)])];
 /** The last close at or before `at`. */
@@ -249,7 +249,7 @@ export function diaryReport(store: DiaryStore, lab: ScalpReport | null): DiaryRe
   const wdo = ok("WDO");
   const counted = [...ok("WIN")].filter((x) => wdo.has(x)).length;
 
-  const rules = FROZEN.rules.map((r) => {
+  const rules = RULES.map((r) => {
     const mine = entries.filter((e) => e.method === r.method && e.asset === r.asset);
     const reais = mine.filter((e) => !e.example).map((e) => e.trade.reais);
     const seen = mine.filter((e) => e.example).map((e) => e.trade.reais);
@@ -307,10 +307,10 @@ export function diarySummary(r: DiaryReport, waiting: string[]): string[] {
   const out = ["", `Diário dos sinais: ${counted} pregões novos, ${example} de exemplo${empty ? `, ${empty} sem dados` : ""}. 1 contrato, já com custos e antes do imposto.`];
   if (!counted) out.push(`A contagem começa em ${br(r.from)}. O que veio antes é só exemplo: esses dias já tinham sido vistos.`);
   out.push(r.nextVerdict === null ? "Os três vereditos já podem ser lidos." : `Ainda não dá para saber: faltam ${r.nextVerdict - counted} pregões para o ${{ 250: "primeiro", 500: "segundo", 750: "último" }[r.nextVerdict]} veredito.`, "");
-  const firstWatched = r.rules.find((x) => x.watch);
   out.push(`${"Ativo".padEnd(6)}${"Regra".padEnd(47)}${"Oper.".padStart(6)}${"Acerto".padStart(8)}${"Por oper.".padStart(13)}${"Total".padStart(15)}  Maior queda`);
-  for (const x of r.rules) {
-    if (x === firstWatched) out.push("Em observação, com conta separada:");
+  const rules = [...r.rules].sort((a, b) => Number(a.watch) - Number(b.watch));
+  for (const x of rules) {
+    if (x === rules.find((y) => y.watch)) out.push("Em observação, com conta separada:");
     const numbers = x.trades ? [`${Math.round(100 * x.hit)}%`, money(x.perTrade), money(x.total)] : ["-", "-", "-"];
     out.push(`${x.asset.padEnd(6)}${x.name.padEnd(47)}${String(x.trades).padStart(6)}${numbers[0]!.padStart(8)}${numbers[1]!.padStart(13)}${numbers[2]!.padStart(15)}  R$ ${whole(x.fall)} de ${whole(x.limit)}${x.over ? "  passou do limite" : ""}`);
   }

@@ -9,7 +9,7 @@ import { DiaryStore, type DiaryDay, type Entry } from "../src/b3/scalp/diary-sto
 import { diaryReport, diarySummary, updateDiary } from "../src/b3/scalp/diary.js";
 import { contractOn, type Asset } from "../src/b3/scalp/download.js";
 import { packFlow, type Step } from "../src/b3/scalp/flow.js";
-import { FROZEN } from "../src/b3/scalp/frozen.js";
+import { ACTIVE, FROZEN } from "../src/b3/scalp/frozen.js";
 import type { Candles, ScalpReport } from "../src/b3/scalp/lab.js";
 import { OWN } from "../src/b3/scalp/own.js";
 import { METHODS } from "../src/b3/scalp/setups.js";
@@ -56,7 +56,7 @@ describe("the nightly diary", () => {
   it("writes the lab's own trades", () => {
     expect(all).toMatchObject({ added: 22, waiting: [] });
     let count = 0;
-    for (const r of FROZEN.rules) {
+    for (const r of ACTIVE) {
       const lab = simulate(METHODS.find((m) => m.id === r.method)!, BEFORE.map((d) => fromTicks(ticks(r.asset, d), r.asset, r.minutes)), r.target);
       const mine = all.store.days().filter((d) => d.asset === r.asset).flatMap((d) => d.entries.filter((e) => e.method === r.method).map((e) => e.trade));
       // The diary keeps JSON, which has no minus zero.
@@ -103,7 +103,7 @@ describe("the nightly diary", () => {
     const lists = store.draws();
     let seen = 0;
     for (const day of store.days())
-      for (const { method } of FROZEN.rules.filter((r) => r.asset === day.asset)) {
+      for (const { method } of ACTIVE.filter((r) => r.asset === day.asset)) {
         const list = lists.get(method)?.get(day.date);
         const traded = day.entries.some((e) => e.method === method);
         expect(list?.length, `${method} ${day.date}`).toBe(traded ? 200 : undefined);
@@ -201,7 +201,7 @@ describe("the nightly diary", () => {
     };
     it("the rules go on as if it were one contract", () => {
       const joined = start(true);
-      const one = FROZEN.rules.filter((r) => r.asset === "WIN").flatMap((r) => simulate(METHODS.find((m) => m.id === r.method)!, AROUND.map((d) => fromTicks(ticks("WIN", d, "ONE"), "WIN", r.minutes)), r.target).trades);
+      const one = ACTIVE.filter((r) => r.asset === "WIN").flatMap((r) => simulate(METHODS.find((m) => m.id === r.method)!, AROUND.map((d) => fromTicks(ticks("WIN", d, "ONE"), "WIN", r.minutes)), r.target).trades);
       const after = (t: Array<{ date: string; in: number; reais: number }>) => t.filter((x) => x.date >= "2026-12-16").map((x) => [x.in, x.reais]).sort((a, b) => a[0]! - b[0]!);
       expect(after(joined.flatMap((d) => d.entries.map((e) => e.trade)))).toEqual(after(one));
       expect(after(one).filter(([t]) => t! < b3Time("2026-12-23", "00:00")).length).toBeGreaterThan(0);
@@ -237,7 +237,7 @@ describe("the diary's report", () => {
   it("examples are never added to new days", () => {
     const r = diaryReport(store(day("2026-12-22", [entry("engolfo-manha", -500)]), day(NEW[0]!, [entry("engolfo-manha", 10), entry("engolfo-manha", -4, 1)])), null);
     expect(r.rules.find((x) => x.method === "engolfo-manha")).toMatchObject({ trades: 2, hit: 0.5, total: 6, perTrade: 3, total2x: -1, fall: 4, limit: 2350, over: false, example: { trades: 1, total: -500 }, old: null });
-    expect(r.rules.map((x) => x.watch)).toEqual([...Array(6).fill(false), ...Array(20).fill(true)]);
+    expect(r.rules.map((x) => [x.method, x.watch])).toEqual(ACTIVE.map((x) => [x.method, x.watch]));
     expect(r.sessions).toMatchObject({ example: 1, empty: 0 });
     expect(r.last.map((e) => [e.trade.reais, e.example])).toEqual([[-4, false], [10, false], [-500, true]]);
   });
@@ -283,8 +283,8 @@ describe("the diary's report", () => {
     const none = diarySummary(diaryReport(store(), null), []).join("\n");
     expect(none).toContain("A contagem começa em 04/01/2027.");
     expect(none).not.toContain("Esperando");
-    expect(none.indexOf("Em observação")).toBeGreaterThan(none.indexOf("IFR2 perto do topo"));
-    expect(none.indexOf("Em observação")).toBeLessThan(none.indexOf("DI vira"));
+    expect(none.indexOf("Em observação")).toBeGreaterThan(none.indexOf("Engolfo da manhã"));
+    expect(none.indexOf("Em observação")).toBeLessThan(none.indexOf("IFR2 perto do topo"));
     expect(diarySummary(diaryReport(store(...[0, 1].map((i) => day(NEW[i]!, [entry("recuo-dia-estreito", -600)]))), null), []).join("\n")).toContain("passou do limite");
   });
 

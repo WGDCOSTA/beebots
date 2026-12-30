@@ -22,6 +22,7 @@ interface Bee extends Origin {
   rule: string;
   phase: Phase;
   left: string | null;
+  why: string;
   now: { balance: number; trades: number; wins: number };
   fall: { is: number; limit: number } | null;
 }
@@ -33,7 +34,7 @@ interface Mark {
 const PHASE: Record<Phase, { name: string; about: string } & Mark> = {
   time: { name: "No time", tone: "b3-buy", sign: "★", about: "O resultado entra na conta do time dela." },
   treino: { name: "Em treino", tone: "", sign: "○", about: "Opera com dinheiro fictício fora da conta do time. Ainda precisa provar que ganha em dias novos." },
-  fora: { name: "Aposentada", tone: "b3-sell", sign: "■", about: "Caiu além do limite dela e largou a regra de vez." },
+  fora: { name: "Aposentada", tone: "b3-sell", sign: "■", about: "Largou a regra de vez." },
 };
 const GAIN: Mark = { tone: "b3-buy", sign: "▲" };
 const LOSS: Mark = { tone: "b3-sell", sign: "▼" };
@@ -63,6 +64,7 @@ function beesOf(live: B3Snapshot, rules: Report["rules"]): Bee[] {
       rule: team?.name ?? apart?.name ?? "Volta do mini dólar depois da noite forte do S&P 500",
       phase: got.retired ? "fora" : (team && !team.training) || apart ? "time" : "treino",
       left: team?.retired?.date ?? null,
+      why: team?.retired?.fall === null ? "Por decisão sua: não passou na prova de 2014 a 2018." : "Caiu além do limite dela.",
       now: got.account,
       fall: counted ? { is: counted.fall, limit: counted.limit } : null,
     };
@@ -309,7 +311,7 @@ function Told({ bees, id, onPick }: { bees: Bee[]; id: string | null; onPick: (i
             {PHASE[b.phase].sign} {PHASE[b.phase].name}
             {b.left && ` em ${date(b.left)}`}
           </strong>
-          <span className="b3-muted b3-sub">{PHASE[b.phase].about}</span>
+          <span className="b3-muted b3-sub">{PHASE[b.phase].about}{b.left && ` ${b.why}`}</span>
         </Fact>
         <Fact label="De onde veio">
           {g.name}
@@ -391,14 +393,14 @@ function Road({ bees, days, from, report }: { bees: Bee[]; days: number; from: s
             <strong>
               {date(b.left!)} · {b.name} se aposentou
             </strong>
-            <span className="b3-muted b3-sub">Caiu além do limite dela.</span>
+            <span className="b3-muted b3-sub">{b.why}</span>
           </li>
         ))}
         <li className={days >= IDEAS ? undefined : "b3-ahead"}>
           <strong>
             {IDEAS} pregões novos · As primeiras ideias podem ser julgadas ({left(IDEAS)})
           </strong>
-          <span className="b3-muted b3-sub">A partir daí, uma ideia que passe no estágio pode ocupar a vaga de uma regra que se aposentar.</span>
+          <span className="b3-muted b3-sub">A partir daí, uma ideia que passe no estágio pode ocupar uma vaga livre no time.</span>
         </li>
         <li className={days >= FIRST ? undefined : "b3-ahead"}>
           <strong>

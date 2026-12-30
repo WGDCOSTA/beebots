@@ -40,7 +40,7 @@ export function beesOf(m: FlexView): BeeNow[] {
     // A strategy that starts another day, or that has stopped, is not among those of today.
     if (!rule || !bee) return row.team === "minhas" ? [{ id: row.id, name: row.name, team: row.team, asset: "WIN", minutes: null, state: "parada", text: "não está sendo acompanhada hoje", position: null, signal: null, today: { reais: 0, trades: 0 }, row }] : [];
     const gray = signals.assets.find((a) => a.asset === rule.asset)?.gray;
-    const stopped = bee.retired ? "aposentada pela maior queda" : bee.stopped;
+    const stopped = bee.retired ? (bee.retired.fall === null ? "aposentada por decisão sua" : "aposentada pela maior queda") : bee.stopped;
     const shut = rule.waiting === "pregão fechado" || /fechado/i.test(gray ?? "");
     const state: State = bee.position ? "operando" : stopped ? "parada" : rule.signal?.invite ? "sinal" : shut ? "fechado" : "esperando";
     const text = bee.position ? "em operação" : stopped ?? (shut ? "o pregão abrir" : state === "sinal" ? `sinal de ${rule.signal!.side > 0 ? "compra" : "venda"} agora` : gray ? gray.toLowerCase() : rule.waiting);

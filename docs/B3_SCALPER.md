@@ -27,13 +27,14 @@ A página mostra, de cima para baixo:
 
 1. o resultado de hoje e quanto falta para a meta, o risco livre, o saldo e o cronômetro até a B3 abrir ou fechar (os horários estão em `src/b3/calendar-data.ts`; sem regra para a data, aparece "—");
 2. **Agora**: sinais novos e operações abertas, também as do treino e do ouro, com stop e alvo em pontos e reais. Ao lado, a direção provável do dia;
-3. as seis abelhas do time e as últimas operações delas;
+3. as abelhas do time e as últimas operações delas;
 4. **Em treino**: uma linha por abelha, com quem está em operação no alto. Clique para ver a regra, a conta e os sinais;
 5. notícias, mercados lá fora e ouro em resumo. Tudo de cada um está em `#/b3/noticias`, `#/b3/exterior` e `#/b3/ouro`.
 
 Um alerta da Gazeta e um erro do programa aparecem no alto. Os avisos de manutenção ficam juntos em uma linha.
 
-- São **26 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Seis formam o time; vinte estão **em treino**, e o dinheiro delas não entra na conta do time.
+- São **26 abelhas**, uma por regra, cada uma com avatar, conta e operações próprias. Três formam o time, todas do mini índice (Mola, Aurora e Faísca); 21 estão **em treino**, e o dinheiro delas não entra na conta do time; duas estão **aposentadas** (Rebelde e Gangorra).
+  - Em 30/12/2026, depois da [prova de 2014 a 2018](#a-prova-de-2014-a-2018), o dono tirou do time as três do mini dólar (Trovão, Serena e Pico) e aposentou as duas. As aposentadas não dão mais sinais nem entram no diário.
 - Cada entrada usa de **1 a 5 contratos**: quantos couberem em R$ 500 de risco até o stop, e pelo menos 1.
 - O time pode ter várias posições ao mesmo tempo. A perda do dia, somada ao risco das posições abertas, **não passa de R$ 2.000**, a não ser que o preço salte o stop.
 - Cada abelha para no dia depois de 3 stops seguidos. **Larga para sempre** a regra que cair mais que o limite dela, contado por contrato com os números do `diario` da noite.
@@ -46,7 +47,7 @@ Um alerta da Gazeta e um erro do programa aparecem no alto. Os avisos de manuten
     inclui a inflação dos EUA e usa a primeira sexta-feira do mês para o emprego. É proteção contra preço ruim na hora da notícia, que o teste não enxerga.
 - O saldo começa em **04/01/2027**. Antes disso, as operações aparecem como **ensaio**.
 
-**Sobre a meta de R$ 500 a R$ 2.000 por dia:** nos anos antigos, com esses limites, o time rendeu em média cerca de R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu.
+**Sobre a meta de R$ 500 a R$ 2.000 por dia:** na prova de 2014 a 2018, com 1 contrato e já com custos, as três do time renderam juntas em média R$ 33 por dia, bem longe da meta. Em dezembro de 2026, perderam.
 Só os dias novos dirão se funciona.
 
 ## Toda noite: não pule
@@ -73,7 +74,7 @@ Para atualizar o laboratório, com todos os métodos, rode `pnpm b3:scalp testar
 
 ## Sinais ao vivo
 
-Ficam no alto da aba **Scalper**. As seis regras do diário são avaliadas a cada candle de 5 minutos, com os preços do leitor. **São candidatas, ainda sem
+Ficam no alto da aba **Scalper**. As regras do diário são avaliadas a cada candle de 5 minutos, com os preços do leitor. **São candidatas, ainda sem
 prova**, e a tela não envia ordens.
 
 Para funcionar, precisa de duas coisas:
@@ -90,8 +91,8 @@ Para funcionar, precisa de duas coisas:
 
 - Stop e alvo vêm em **pontos** e em **reais**, para 1 contrato: o valor bruto (pontos × R$ 0,20 no WIN, × R$ 10 no WDO) e o valor com custos.
 - **Tamanho máximo** é quantos contratos cabem em R$ 500 de risco até o stop, sempre arredondado para baixo e pelo valor bruto. É só a conta: a simulação usa 1.
-- O **som** começa desligado. Ligado, toca só nos sinais novos das seis.
-- As vinte regras em observação ficam recolhidas, sem convite e sem som.
+- O **som** começa desligado. Ligado, toca só nos sinais novos do time.
+- As 21 regras em observação ficam recolhidas, sem convite e sem som.
 - O que apareceu não muda nem é apagado. Depois do `diario` da noite, a **Conferência** compara os sinais da tela com os negócios da B3 e explica cada diferença.
 - **Uma vez por mês**, no último dia de um contrato do dólar, o leitor pode acompanhar um contrato e as regras usarem o seguinte. Nesse dia a tela avisa e fica sem sinais do dólar.
 
@@ -280,7 +281,7 @@ sem os anos antigos, quase nenhuma ideia tem motivo suficiente.
    O período do cofre fica de fora.
 3. **O estágio.** Até 6 ideias por vez operam só no papel, em pregões que vieram depois delas. Com 60 pregões e 30 operações, cada uma é julgada **uma única
    vez**: precisa dar lucro com o dobro dos custos e ganhar de 95% das entradas sorteadas. Quem opera pouco sai aos 250 pregões.
-4. **O time.** Uma ideia aprovada só entra quando uma regra do mesmo ativo se aposenta. São 3 lugares por ativo, e ninguém é trocado por ter ido melhor nos
+4. **O time.** São 3 lugares por ativo, e uma ideia aprovada só entra quando há lugar. No mini índice, só se uma regra se aposentar. No mini dólar os 3 estão livres desde 30/12/2026, e ninguém é trocado por ter ido melhor nos
    últimos dias. Ela entra com um limite de queda próprio e se aposenta se passar dele.
 5. **O selo “comprovada”.** Só sai com 250, 500 ou 750 pregões no time, e fica mais difícil a cada ideia que chega ao estágio. Em simulações sem vantagem nenhuma,
    o processo inteiro deu esse selo em menos de 5% das vezes.
@@ -420,11 +421,11 @@ um pregão em que a abelha operou, a prova espera.
 
 ## O diário dos sinais
 
-Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as seis regras ganham dinheiro em dias que ninguém tinha visto?
+Fica no alto da aba **Scalper**. Serve para responder uma pergunta: as três regras do time ganham dinheiro em dias que ninguém tinha visto?
 
 - **A contagem começa em 04/01/2027.** Dezembro aparece como **exemplo** e não entra na conta.
 - **O primeiro veredito sai com 250 pregões**, cerca de um ano. Antes disso, lucro ou perda não prova nada.
-- **Outras vinte regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta das seis nem disputam
+- **Outras 21 regras ficam em observação**, em uma tabela separada. São anotadas do mesmo jeito, mas não entram na conta do time nem disputam
   vaga de sinal.
 - **As regras estão congeladas.** Se alguém mudar uma delas no código, um teste falha.
 - **Nada é apagado.** Um dia anotado não muda; se refeito ele der diferente, a diferença é guardada e a tela avisa.
@@ -796,7 +797,7 @@ Com os preços da época, sem o ajuste, o ganho cai para cerca de um terço: as 
 
 **No mini dólar, nenhuma das 11 regras de 5 minutos passou.** Todas perdem com o dobro dos custos. As três do time deram −R$ 1.497, −R$ 977 e +R$ 3.446. Elas nasceram de 2017 a 2019, e o ganho que mostravam ali pode ter sido sorte ou coisa daqueles anos.
 
-Nenhuma abelha saiu nem mudou de fase por causa desta prova: a decisão é do dono. O período agora foi visto e **não serve mais de prova** para regras novas.
+Com esse resultado, o dono decidiu no mesmo dia: Trovão, Serena e Pico foram do time para o treino, e Rebelde e Gangorra se aposentaram (versão 8 das regras). O período agora foi visto e **não serve mais de prova** para regras novas.
 
 #### A estratégia própria: Dia decidido
 

@@ -34,7 +34,7 @@ export function turnText({ WIN, WDO }: Turns, now: number, tz: string = HERE): {
 }
 
 /** Who is in a trade, then who traded today, then the others, each group in its own order. */
-export function activeFirst<T extends { position: object | null; today: { trades: number } }>(bees: T[]): T[] {
-  const rank = (b: T) => (b.position ? 0 : b.today.trades ? 1 : 2);
+export function activeFirst<T extends { position: object | null; today: { trades: number }; retired?: object | null }>(bees: T[]): T[] {
+  const rank = (b: T) => (b.position ? 0 : b.today.trades ? 1 : b.retired ? 3 : 2);
   return [...bees].sort((a, b) => rank(a) - rank(b));
 }

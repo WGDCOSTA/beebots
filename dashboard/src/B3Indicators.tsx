@@ -320,9 +320,6 @@ function Cards({ b, picked, look, taste, setTaste }: { b: Board; picked: Id; loo
   );
 }
 
-/** The only reading of this page that a rule follows, to find out if it was luck. */
-const READING = "estocastico-topo";
-
 function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
   const lead = "Os únicos sinais desta página: entrada, stop, alvo e motivo. São regras candidatas em conta fictícia, ainda sem prova, e não usam o placar dos indicadores.";
   if (market === "XAU") {
@@ -349,9 +346,9 @@ function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
       </section>
     );
   }
-  const rules = live.signals.rules.filter((r) => r.asset === market && (!r.watch || r.method === READING));
+  const rules = live.signals.rules.filter((r) => r.asset === market && !r.watch);
   const gray = live.signals.assets.find((a) => a.asset === market)?.gray ?? null;
-  const open = rules.filter((r) => !r.watch && r.signal && !r.signal.result);
+  const open = rules.filter((r) => r.signal && !r.signal.result);
   return (
     <section>
       <h2>Sinais das regras</h2>
@@ -363,13 +360,10 @@ function Rules({ market, live }: { market: Market; live: B3Snapshot }) {
         {rules.filter((r) => !open.includes(r)).map((r) => (
           <li key={r.method}>
             <strong>{r.name}</strong>
-            <span className="b3-muted">
-              {r.watch && "em observação, só anotada · "}
-              {state(r, gray)}
-            </span>
+            <span className="b3-muted">{state(r, gray)}</span>
           </li>
         ))}
-        {!rules.length && <li>Nenhuma regra acompanha este ativo</li>}
+        {!rules.length && <li>Nenhuma regra do time acompanha este ativo{market === "WDO" && ": as do mini dólar estão em treino"}</li>}
       </ul>
     </section>
   );

@@ -210,7 +210,7 @@ function Signals({ live, asset }: { live: B3Snapshot; asset: Asset }) {
       {open.map((r) => (
         <Card key={r.method} r={r} x={r.signal!} now={live.now} gray={gray} record={undefined} />
       ))}
-      {!rules.length && <Waiting>Nenhuma regra acompanha este ativo</Waiting>}
+      {!rules.length && <Waiting>Nenhuma regra do time acompanha este ativo{asset === "WDO" && ": as do mini dólar estão em treino"}</Waiting>}
       <ul className="b3-list">
         {rules.filter((r) => !open.includes(r)).map((r) => (
           <li key={r.method}>

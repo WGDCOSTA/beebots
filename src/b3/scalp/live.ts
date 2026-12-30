@@ -13,7 +13,7 @@ import { BEFORE, closeBefore, Days, minutesOf } from "./diary.js";
 import { ASSETS, contractOn, lastSession, type Asset } from "./download.js";
 import { DEFAULTS, type Limits } from "../controls.js";
 import { contractsFor, Follow, leaveOf, reaisAt, type Exit } from "./follow.js";
-import { FROZEN, type Rule } from "./frozen.js";
+import { ACTIVE, type Rule } from "./frozen.js";
 import { fromStore } from "./lab.js";
 import type { LiveSignal, LiveStore, Result } from "./live-store.js";
 import { reasonOf } from "./reasons.js";
@@ -155,7 +155,7 @@ export class LiveSignals {
   private loading: Promise<void> = Promise.resolve();
   private retryAt = 0;
   private error: string | null = null;
-  private rules: readonly Rule[] = FROZEN.rules;
+  private rules: readonly Rule[] = ACTIVE;
   private now: () => number;
 
   constructor(private d: Deps) {
@@ -175,7 +175,7 @@ export class LiveSignals {
 
   private open(date: string): void {
     this.date = date;
-    this.rules = this.d.rules?.(date) ?? [...FROZEN.rules, ...(this.d.born?.(date) ?? [])];
+    this.rules = this.d.rules?.(date) ?? [...ACTIVE, ...(this.d.born?.(date) ?? [])];
     this.days = new Days({ dir: this.d.dir, candles: fromStore(this.d.store) });
     this.sides = ASSETS.map((asset): Side => ({ asset, history: null, note: null, seen: "", signals: [], results: new Map(), held: new Map(), passed: new Set(), since: Infinity, until: -Infinity }));
     for (const s of this.d.live.signals(date)) {

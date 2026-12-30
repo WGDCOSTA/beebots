@@ -139,14 +139,13 @@ describe("up and down", () => {
     expect(s.night()).toEqual([expect.stringContaining("entrou no time do mini índice")]);
     expect(s.store.team()).toEqual([{ after: NEW[69], rule: { method: "engolfo-manha~s2", asset: "WIN", minutes: 5, target: "curto", watch: false, fall: expect.any(Number) as number } }]);
   });
-  it("a vacancy of one asset is not for the other, and is filled once", () => {
+  it("a vacancy of one asset is not for the other: the mini dollar has three, the mini index none", () => {
     const s = new Scene();
     s.days(70);
-    s.retired = ["macd-manha"];
     for (const id of ["engolfo-manha~s2", "varrida-queda~s2"]) s.stage(id, 70, steady);
-    for (const id of ["macd-topo~s2", "di-contra~s2"]) s.stage(id, 70, steady, { asset: "WDO" });
+    for (const id of ["macd-topo~s2", "di-contra~s2", "macd-manha~s2", "ifr2-topo~s2"]) s.stage(id, 70, steady, { asset: "WDO" });
     s.night();
-    expect(s.store.team().map((t) => t.rule.method)).toEqual(["macd-topo~s2"]);
+    expect(s.store.team().map((t) => t.rule.method)).toEqual(["macd-topo~s2", "di-contra~s2", "macd-manha~s2"]);
   });
   it("a rule that fell over its limit in the diary leaves a vacancy even if the live screen never ran", () => {
     const s = new Scene();
@@ -198,12 +197,12 @@ describe("up and down", () => {
     const r = learnReport(s.store, s.diary, s.retired);
     expect(r.ideas[0]).toMatchObject({ phase: "comprovada", inTeam: 260 });
   });
-  it("the six that came first are judged by group, on the same dates", () => {
+  it("those that came first are judged by group, and a market without any is not judged", () => {
     const s = new Scene();
     s.days(255, (m, i) => (m === "engolfo-manha" ? steady(i) : m === "macd-manha" ? [i % 2 ? 50 : -50] : m === "macd-topo" ? [500] : []));
     const said = s.night();
-    expect(said).toEqual([expect.stringContaining("comprovado"), expect.stringContaining("ainda não dá para saber")]);
-    expect(s.store.events().map((e) => [e.id, e.what, e.passed])).toEqual([["WIN", "veredito250", true], ["WDO", "veredito250", false]]);
+    expect(said).toEqual([expect.stringContaining("comprovado")]);
+    expect(s.store.events().map((e) => [e.id, e.what, e.passed])).toEqual([["WIN", "veredito250", true]]);
   });
   it("cannot be rewritten, not even by hand", () => {
     const s = new Scene(join(mkdtempSync(join(tmpdir(), "learn-")), "sinais.sqlite"));

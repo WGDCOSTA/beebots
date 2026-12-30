@@ -52,7 +52,8 @@ export interface BeeView {
   today: { reais: number; trades: number };
   /** Why it goes in no more today. */
   stopped: string | null;
-  retired: { date: string; fall: number } | null;
+  /** `fall`: null when it was the owner's decision. */
+  retired: { date: string; fall: number | null } | null;
   /** Of the sessions that count, and of those before. */
   account: Account;
   rehearsal: Account;
@@ -61,7 +62,7 @@ export interface BeeView {
     result: { at: number; price: number; why: Result["why"]; points: number; gross: number; reais: number } | null;
   }>;
 }
-/** Reais with fees, of the six alone, from FROZEN.from; without the trades that had no data for their end. */
+/** Reais with fees, of the team alone, from FROZEN.from; without the trades that had no data for their end. */
 export interface TeamView extends Account {
   bees: BeeView[];
   today: number;

@@ -299,7 +299,7 @@ function Doing({ live, records }: { live: B3Snapshot; records: Past["rules"] }) 
           ))}
         </ul>
       )}
-      {!rows.length && !fresh.length && <p>○ Nenhuma operação aberta e nenhum sinal novo. {turns.WIN.open || turns.WDO.open ? "O time costuma dar cerca de 2 sinais por dia." : "A B3 está fechada."}</p>}
+      {!rows.length && !fresh.length && <p>○ Nenhuma operação aberta e nenhum sinal novo. {turns.WIN.open || turns.WDO.open ? "O time costuma dar 1 ou 2 sinais por dia." : "A B3 está fechada."}</p>}
       <a href="#/b3/scalper">Ver todos os sinais</a>
     </article>
   );
@@ -334,7 +334,7 @@ function Practice({ t, s, owl, old }: { t: TeamView; s: Signals; owl: NightView[
       <details>
         <summary>De onde vieram as abelhas em treino</summary>
         <p className="b3-lead">
-          Seguem regras em observação: juntas, devem dar cerca de 14 operações por dia, além das 2 do time. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Gangorra segue uma leitura do estocástico achada na página Indicadores; medida de novo, com a entrada no candle seguinte, ela não paga o custo. A Timoneira segue a nossa estratégia própria, que soma 13 leituras: ganhou de 2014 a 2018 e perdeu de 2021 a 2023. A Coruja segue a noite do S&P 500 e tem conta e limite próprios.
+          Seguem regras em observação: juntas, devem dar cerca de 11 operações por dia, além de 1 ou 2 do time. Trovão, Serena e Pico, do mini dólar, saíram do time porque não passaram na prova de 2014 a 2018. Ioiô e Bailarina seguem métodos públicos que ganharam em dezembro de 2026, mas perdem nos anos antigos. A Timoneira segue a nossa estratégia própria, que soma 13 leituras: ganhou de 2014 a 2018 e perdeu de 2021 a 2023. A Coruja segue a noite do S&P 500 e tem conta e limite próprios.
         </p>
       </details>
     </section>
@@ -363,7 +363,7 @@ function Limits({ t }: { t: TeamView }) {
         Cada entrada usa {t.limits.contracts === 1 ? "1 contrato" : `de 1 a ${t.limits.contracts} contratos`}: quantos couberem em {plain(t.limits.risk)} de risco até o stop, e pelo menos 1. O time para quando a perda do dia, somada ao risco das posições abertas, chegaria a {plain(t.limits.day)}. Se o preço saltar o stop, a perda pode
         passar um pouco disso. Cada agente para no dia depois de {t.limits.stops} stops seguidos, e larga de vez a regra que cair demais. Ninguém entra de 5 minutos antes a 15 minutos depois do IPCA, do IPCA-15, do PIB e do emprego e da inflação dos EUA, nem até 1 hora depois da decisão do Fed.
       </p>
-      <p className="b3-lead">Nos anos antigos, com até R$ 500 por entrada, R$ 2.000 por dia e 5 contratos, o time rendeu em média R$ 190 por dia e passou de R$ 500 em 3 de cada 10 dias. Em dezembro de 2026, perdeu. Nada está provado em dias novos.</p>
+      <p className="b3-lead">Na prova de 2014 a 2018, com 1 contrato e já com custos, as três do time renderam juntas em média R$ 33 por dia, bem longe da meta. Em dezembro de 2026, perderam. Nada está provado em dias novos.</p>
     </details>
   );
 }
@@ -385,6 +385,7 @@ function status(b: BeeView, now: number | null | undefined, gray: string | null)
     const p = b.position;
     return `${p.side > 0 ? "▲ Comprada" : "▼ Vendida"} · ${contracts(p.contracts)} desde ${clock.format(p.signalAt)}${gray ? " · sem cotação agora" : now == null ? "" : ` · ${gain(now)} agora`}`;
   }
+  if (b.retired?.fall === null) return `■ Aposentada em ${date(b.retired.date)}, por decisão sua`;
   if (b.retired) return `■ Aposentada em ${date(b.retired.date)}, depois de cair ${plain(b.retired.fall)} por contrato`;
   return b.stopped ? (b.stopped === "pausada por você" ? "■ Pausada por você" : `■ Parada hoje: ${b.stopped}`) : "○ Esperando sinal";
 }
@@ -493,7 +494,7 @@ function Latest({ bees }: { bees: BeeView[] }) {
   return (
     <>
       <h2>Últimas operações do time</h2>
-      {!rows.length && <p className="b3-lead">Nenhuma ainda. Juntas, as seis regras dão cerca de 2 por dia, com o mercado aberto e o leitor ligado.</p>}
+      {!rows.length && <p className="b3-lead">Nenhuma ainda. Juntas, as três regras dão 1 ou 2 por dia, com o mercado aberto e o leitor ligado.</p>}
       {rows.length > 0 && table(rows.slice(0, FIRST))}
       {rows.length > FIRST && (
         <details>

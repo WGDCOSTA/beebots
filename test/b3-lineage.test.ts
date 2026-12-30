@@ -15,8 +15,8 @@ describe("where each bee came from", () => {
     expect(new Set(BEES.map((b) => b.id)).size).toBe(BEES.length);
   });
 
-  it("the team is the first generation, and the only one of the frozen rules", () => {
-    for (const r of FROZEN.rules) expect(BEES.find((b) => b.id === r.method)!.from === "busca", r.method).toBe(!r.watch);
+  it("the team is of the first generation", () => {
+    for (const r of FROZEN.rules) if (!r.watch) expect(BEES.find((b) => b.id === r.method)!.from, r.method).toBe("busca");
   });
 
   it("the indicators are those that the reason tells", () => {
