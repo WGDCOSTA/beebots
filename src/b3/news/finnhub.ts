@@ -14,6 +14,8 @@ const FINNHUB_KEY: Kind = { file: "finnhub.json", looks: /^[\w-]{16,80}$/ };
 /** Not one that manages the account: it could do much more than ask. */
 export const CLAUDE_KEY: Kind = { file: "claude.json", looks: /^sk-ant-(?!admin)[\w-]{20,200}$/ };
 
+export const JEV_KEY: Kind = { file: "jev.json", looks: /^[\w.~+/=-]{8,300}$/ };
+
 /** A key of the owner. */
 export class NewsKey {
   private key: string | null = null;

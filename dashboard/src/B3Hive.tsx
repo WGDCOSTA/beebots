@@ -29,13 +29,16 @@ const IDEA: Record<NonNullable<Message["idea"]>["state"], string> = {
   venceu: "■ Passou de 14 dias sem lugar na busca.",
 };
 
-export const HiveNav = ({ at }: { at: "conversa" | "mapa" }) => (
+export const HiveNav = ({ at }: { at: "conversa" | "mapa" | "jev" }) => (
   <nav className="b3-colmeia-nav" aria-label="Colmeia">
     <a href="#/b3/colmeia" aria-current={at === "conversa" ? "page" : undefined}>
       Conversa e memória
     </a>
     <a href="#/b3/colmeia/mapa" aria-current={at === "mapa" ? "page" : undefined}>
       Mapa ao vivo
+    </a>
+    <a href="#/b3/colmeia/jev" aria-current={at === "jev" ? "page" : undefined}>
+      Voto do Jev
     </a>
   </nav>
 );
@@ -84,12 +87,13 @@ export function B3Hive() {
       {view && (
         <>
           <h2>A conversa da colmeia</h2>
-          <p className="b3-lead">Depois de cada pregão do diário, as abelhas do mini índice e do mini dólar contam o que fizeram e respondem umas às outras. As IAs com chave comentam no fim.</p>
+          <p className="b3-lead">Depois de cada pregão do diário, as abelhas do mini índice e do mini dólar contam o que fizeram e respondem umas às outras. Depois, cada IA com chave fala pelas suas abelhas e comenta. Quem fala por quem você escolhe em <a href="#/admin">Painel geral</a>, Agentes.</p>
           {view.facts.rehearsal && <p className="b3-lead">▲ Ensaio: estes pregões são de antes de 04/01/2027, quando a contagem começa. Eles saem da memória quando o primeiro que conta chegar.</p>}
           <div className="b3-colmeia-top">
             <Talk view={view} />
             <Brains view={view} said={said} send={(b) => void ask(b)} />
           </div>
+          <IdeaScores view={view} />
           <Memory view={view} />
           <p className="b3-muted">Dinheiro fictício. A colmeia não abre operação, não muda limite nem altera regra. As IAs podem sugerir testes, e cada um passa pelas mesmas provas das outras ideias.</p>
         </>
@@ -138,7 +142,7 @@ function Said({ m }: { m: Message }) {
         <h3>
           {nameOf(m.from)}
           {m.to && <span className="b3-muted"> para {nameOf(m.to)}</span>}
-          <span className="b3-colmeia-kind">{opinion ? "Opinião da IA" : "Medido"}</span>
+          <span className="b3-colmeia-kind">{!opinion ? "Medido" : m.by ? `Opinião, na voz de ${nameOf(m.by)}` : "Opinião da IA"}</span>
         </h3>
         <p>{m.text.replaceAll("R$ ", "R$\u00a0")}</p>
         {m.strange.length > 0 && <p className="b3-colmeia-odd">▲ Número que não está nos dados: {m.strange.join("; ")}. Desconfie.</p>}
@@ -182,6 +186,35 @@ function Brains({ view, said, send }: { view: HiveView; said: string | null; sen
       <p className="b3-muted">
         Custo estimado pelo preço de tabela, pago nas suas contas. Uma pergunta só começa se o pior custo dela couber no teto. O botão Analisar tem limite próprio. Vão para as IAs só os resultados das abelhas, nada da sua conta. As chaves ficam na aba <a href="#/b3/dados">Dados</a>.
       </p>
+    </section>
+  );
+}
+
+/** Which AI's suggestions passed the proofs. */
+function IdeaScores({ view: { ideas } }: { view: HiveView }) {
+  return (
+    <section aria-label="Sugestões de cada IA">
+      <h2>Qual IA sugere melhor</h2>
+      <p className="b3-lead">Quantas sugestões de cada uma foram testadas e até onde chegaram. Recusada é a que citou número que não está nos dados. Com poucas ideias, a diferença pode ser só sorte.</p>
+      {ideas.length ? (
+        <Table head={["IA", "Sugeriu", "Testadas", "Passaram no passado", "Passaram no estágio", "Entraram no time"]}>
+          {ideas.map((x) => (
+            <tr key={x.brain} className="b3-row">
+              <th scope="row" className="b3-name">{nameOf(x.brain)}</th>
+              <Num label="Sugeriu">
+                {x.suggested}
+                {x.refused > 0 && <span className="b3-muted b3-sub">e {x.refused} {x.refused === 1 ? "recusada" : "recusadas"}</span>}
+              </Num>
+              <Num label="Testadas">{x.tested}</Num>
+              <Num label="Passaram no passado">{x.past}</Num>
+              <Num label="Passaram no estágio">{x.stage}</Num>
+              <Num label="Entraram no time">{x.team}</Num>
+            </tr>
+          ))}
+        </Table>
+      ) : (
+        <p className="b3-lead">○ Nenhuma sugestão ainda.</p>
+      )}
     </section>
   );
 }
@@ -269,8 +302,8 @@ function Memory({ view }: { view: HiveView }) {
       {part("Lições das IAs, ainda sem prova", !lessons.length, (
         <ul className="b3-reasons">
           {lessons.map((l) => (
-            <li key={`${l.date}${l.brain}${l.text}`}>
-              {l.text} <span className="b3-muted">{nameOf(l.brain)}, {date(l.date)}</span>
+            <li key={`${l.date}${l.brain}${l.bee}${l.text}`}>
+              {l.text} <span className="b3-muted">{l.bee ? `${beeName(l.bee)}, na voz de ${nameOf(l.brain)}` : nameOf(l.brain)}, {date(l.date)}</span>
             </li>
           ))}
         </ul>

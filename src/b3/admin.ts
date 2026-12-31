@@ -15,6 +15,8 @@ import type { B3Market } from "./market.js";
 import type { Critic } from "./news/critic.js";
 import type { NewsKey } from "./news/finnhub.js";
 import { NIGHT, type NightAgent } from "./night/agent.js";
+import type { SecondVote } from "./jev/second.js";
+import type { Who } from "./opinion/brains.js";
 import type { Panel } from "./opinion/panel.js";
 import type { Phone } from "./phone.js";
 import { methodOf } from "./scalp/change.js";
@@ -39,6 +41,8 @@ export interface AgentRow {
   open: number;
   /** Of the sessions that count, in reais with costs. */
   account: { balance: number; trades: number; wins: number };
+  /** The AI that speaks for it in the hive's talk: the owner's choice, and who it is now. Only the minis have one. */
+  voice?: { chosen: Who | null; now: Who | null };
 }
 
 export interface AdminDeps {
@@ -54,6 +58,7 @@ export interface AdminDeps {
   critic: Critic;
   panel: Panel;
   hive: Hive;
+  jev: SecondVote;
   claudeKey: NewsKey;
   phone: Phone;
   copier: Copier;
@@ -81,9 +86,10 @@ export async function adminView(d: AdminDeps, now: number) {
     /** `open`: some market is trading now. */
     health: { open: assets.some((a) => a.state !== "closed" && a.state !== "no_rule"), reader, latency, rejectsToday, trusted, warnings, copies: d.copier.view(), phone: { on: topic !== null, last }, journal: d.journal.view() },
     teams: TEAMS,
-    agents: agentsOf(d),
+    agents: agentsOf(d).map((a): AgentRow => (a.team === "minis" ? { ...a, voice: { chosen: d.controls.voice(a.id), now: d.hive.voice(a.id) } } : a)),
     brains: brains.map((b) => ({ ...b, spent: d.panel.spent(b.id), talk: d.hive.spent(b.id) })),
     analyses: { left, daily },
+    jev: { on: d.jev.view().on, error: d.jev.errorNow(), spent: d.jev.spent() },
     note: { on: d.claudeKey.get() !== null, error: d.critic.view().error, spent: d.critic.spent() },
     controls: d.controls.view(),
     signals: d.panel.signals(),

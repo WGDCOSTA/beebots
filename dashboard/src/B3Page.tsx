@@ -8,6 +8,7 @@ import { useFeed, type AssetState, type AssetView } from "./B3Feed";
 import { B3Evolution } from "./B3Evolution";
 import { B3Duel } from "./B3Duel";
 import { B3Hive } from "./B3Hive";
+import { B3Jev } from "./B3Jev";
 import { B3Trail } from "./B3Trail";
 import { B3Home } from "./B3Home";
 import { B3More } from "./B3More";
@@ -73,7 +74,7 @@ function Row({ a, now }: { a: AssetView; now: number }) {
 
 const readTab = () => location.hash.replace(/^#\/?b3\/?/, "");
 
-/** #/b3 shows the team; #/b3/noticias, #/b3/exterior, #/b3/ouro and #/b3/forex, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/colmeia, what they remember and tell each other, and #/b3/colmeia/mapa, the way of each idea; #/b3/placar, the owner against Claude and its contrary; #/b3/estatisticas, what happened in similar days; #/b3/agressores, who hits the market in the two minis and the patterns under way; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
+/** #/b3 shows the team; #/b3/noticias, #/b3/exterior, #/b3/ouro and #/b3/forex, all of what it tells in short; #/b3/evolucao, where each bee came from and how it is doing; #/b3/colmeia, what they remember and tell each other, and #/b3/colmeia/mapa, the way of each idea, and #/b3/colmeia/jev, how the second vote is doing; #/b3/placar, the owner against Claude and its contrary; #/b3/estatisticas, what happened in similar days; #/b3/agressores, who hits the market in the two minis and the patterns under way; #/b3/mercados, the indexes of the world; #/b3/indicadores, the classic indicators and how often they were right; #/b3/dados, the live data; #/b3/diario and #/b3/scalper, the labs, each with a page per strategy after another slash. */
 export function B3Page() {
   const [tab, setTab] = useState(readTab);
   useEffect(() => {
@@ -89,7 +90,7 @@ export function B3Page() {
   if (name === "mercados") return <B3Markets />;
   if (name === "evolucao") return <B3Evolution />;
   if (name === "placar") return <B3Duel />;
-  if (name === "colmeia") return item === "mapa" ? <B3Trail /> : <B3Hive />;
+  if (name === "colmeia") return item === "mapa" ? <B3Trail /> : item === "jev" ? <B3Jev /> : <B3Hive />;
   if (name === "estatisticas") return <B3Stats />;
   if (name === "agressores") return <B3Aggressors />;
   if (name === "noticias" || name === "exterior" || name === "ouro" || name === "forex") return <B3More name={name} />;

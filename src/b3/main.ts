@@ -9,13 +9,16 @@ import { log } from "../log.js";
 import { redactString } from "../redact.js";
 import { readAuth } from "./auth.js";
 import { Copier } from "./backup.js";
-import { phaseAt } from "./calendar.js";
+import { b3Date, phaseAt, sessionOn } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { NIGHT } from "./admin.js";
 import { Controls } from "./controls.js";
 import { CryptoBridge } from "./crypto-bridge.js";
 import { comment, mostOf } from "./hive/council.js";
 import { Hive } from "./hive/hive.js";
+import { Jev } from "../jev.js";
+import { sceneOf } from "./jev/scene.js";
+import { MODEL, PRICE, SecondVote, TIMEOUT_MS, tryJev } from "./jev/second.js";
 import { Duel } from "./duel.js";
 import { Journal } from "./journal.js";
 import { Workshop } from "./flex/workshop.js";
@@ -29,7 +32,7 @@ import { Board } from "./indicators/board.js";
 import { Ingest } from "./ingest.js";
 import { B3Market } from "./market.js";
 import { askClaude, Critic, tryClaude } from "./news/critic.js";
-import { CLAUDE_KEY, NewsKey } from "./news/finnhub.js";
+import { CLAUDE_KEY, JEV_KEY, NewsKey } from "./news/finnhub.js";
 import { Newsroom } from "./news/room.js";
 import type { Market } from "./news/topics.js";
 import { NightAgent } from "./night/agent.js";
@@ -162,7 +165,7 @@ function main(): void {
   });
   // It reads what the nights wrote; nothing here reads it back.
   const hive = new Hive({
-    path: join(cfg.dir, "colmeia.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), most: mostOf, ask: comment, log: (s) => log.warn(redactString(s)),
+    path: join(cfg.dir, "colmeia.sqlite"), key: (w) => (w === "claude" ? claudeKey : aiKeys[w]).get(), chosen: controls.voice, most: mostOf, ask: comment, log: (s) => log.warn(redactString(s)),
     stamp: () => {
       const diary = new DiaryStore(file, { readOnly: true });
       try {
@@ -175,6 +178,18 @@ function main(): void {
       ...learned((x) => ({ rules: [...FROZEN.rules, ...x.team().map((t) => t.rule)], ideas: x.ideas(), events: x.events() })),
       days: nights(), retired: live.retired().map((r) => r.method), alerts: newsroom.past(),
     }),
+  });
+  // It votes on each signal of the bees and is only written down: nothing that trades is given it.
+  const jevKey = new NewsKey(cfg.dir, JEV_KEY);
+  const pressure = new Pressure(store);
+  const jev = new SecondVote({
+    path: join(cfg.dir, "jev.sqlite"), key: jevKey.get, jev: (apiKey) => new Jev({ apiKey, model: MODEL, timeoutMs: TIMEOUT_MS, dailyUsdCap: Infinity, usdPerMTok: PRICE }), check: tryJev,
+    signals: (date) => live.signals(date), result: (s) => live.result(s), log: (s) => log.warn(redactString(s)),
+    scene: (s) => {
+      const session = sessionOn(s.asset === "WIN" ? "win" : "wdo", b3Date(s.signalAt));
+      const minutes = signals.view().rules.find((r) => r.method === s.method)?.minutes;
+      return sceneOf(s, { candles: minutes ? signals.candles(s.asset, minutes) : null, five: pressure.view(s.asset, s.symbol, null).five, bee: hive.bee(s.method), closesAt: session.status === "open" ? session.closeMs : null });
+    },
   });
   const duel = new Duel({ path: join(cfg.dir, "placar.sqlite"), signals: () => panel.ran("claude").flatMap((s) => (s.market === "XAU" ? [] : [{ asset: s.market, at: s.at, side: s.side, entry: s.entry, exit: s.exit }])) });
   const team = new Team({ limits, paused, live, born, days: nights, pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) });
@@ -210,7 +225,7 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, duel, aiKeys, world: new World({ fetch }), pressure: new Pressure(store), tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     void copier.tick();
@@ -248,6 +263,7 @@ function main(): void {
       critic.stop();
       panel.stop();
       hive.stop();
+      jev.stop();
       duel.stop();
       process.exit(0);
     });

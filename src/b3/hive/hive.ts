@@ -11,10 +11,11 @@ import { BRAIN, reasonOf, WHO, type Who } from "../opinion/brains.js";
 import type { Spent } from "../opinion/panel.js";
 import { labelOf } from "../scalp/change.js";
 import { stillWaits } from "../scalp/learn.js";
-import { labelIdea, questionOf, strange, type Told, type Topic } from "./council.js";
+import { labelIdea, questionOf, SPOKEN, strange, type Told, type Topic } from "./council.js";
 import { ENOUGH, factsOf, SIGHTS, type Facts, type Past } from "./facts.js";
 import type { Suggested } from "./ideas.js";
 import { notesOf, type Note } from "./notes.js";
+import { voiceOf } from "./voices.js";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -25,23 +26,48 @@ const PATIENCE = 30 * MINUTE;
 const FRESH = 5 * DAY;
 const SHOWN = 20;
 const LESSONS = 8;
+/** That a bee's voice is reminded of. */
+const OWN_LESSONS = 3;
+const TOLD_LESSONS = 20;
 const ROUNDS = [1, 2] as const;
 /** Dollars a day, all the AIs together. Zero: they do not talk. It starts there. */
 export const CEILINGS = [0, 0.25, 0.5, 1, 2] as const;
 
 export interface Message extends Pick<Note, "id" | "from" | "to" | "text"> {
   kind: "medido" | "opiniao";
+  /** The AI that spoke for the bee. */
+  by: Who | null;
   /** An opinion's: numbers that are not in what it was given. */
   strange: string[];
   /** An opinion's: what it would test, and what became of it. "recusada": its motive has made-up numbers. */
   idea: { label: string; why: string; state: "espera" | "virou ideia" | "recusada" | "venceu" } | null;
+}
+export interface Lesson {
+  date: string;
+  brain: Who;
+  text: string;
+  bee: string | null;
+}
+export interface IdeaScore {
+  brain: Who;
+  /** Different ideas, those refused for a made-up number apart. */
+  suggested: number;
+  refused: number;
+  /** Of those: tested on the past, passed there, passed the stage, went into the team. */
+  tested: number;
+  past: number;
+  stage: number;
+  team: number;
 }
 export interface HiveView {
   facts: Facts;
   enough: number;
   /** The newest first. */
   talks: Array<{ date: string; messages: Message[] }>;
-  lessons: Topic["lessons"];
+  /** The newest first. `bee`: the one that it is about. */
+  lessons: Lesson[];
+  /** What became of what each AI suggested. */
+  ideas: IdeaScore[];
   ai: {
     ceiling: number;
     ceilings: readonly number[];
@@ -70,6 +96,8 @@ interface Body {
   lesson: string | null;
   strange: string[];
   idea?: Suggested | null;
+  /** Not there in the first ones. */
+  bees?: Array<Told["bees"][number] & { strange: string[] }>;
   model: string;
   error?: string;
 }
@@ -80,6 +108,8 @@ interface Deps {
   stamp(): string;
   past(): Past;
   key(w: Who): string | null;
+  /** The AI that the owner chose for a bee. */
+  chosen?(method: string): Who | null;
   most(w: Who, t: Topic): number;
   ask(w: Who, key: string, t: Topic): Promise<Told>;
   now?: () => number;
@@ -187,18 +217,42 @@ export class Hive {
     return of("talks") + of("lost");
   }
 
-  private lessons(): Topic["lessons"] {
-    return (this.db.prepare("SELECT date, round, brain, failed, body FROM talks WHERE failed = 0 ORDER BY date DESC, at DESC").all() as unknown as Row[]).flatMap((r) => {
-      const { lesson } = JSON.parse(r.body) as Body;
-      return lesson ? [{ date: r.date, brain: r.brain, text: lesson }] : [];
-    }).slice(0, LESSONS);
+  /** All that was said, the newest first. */
+  private spoken = (): Array<Row & { said: Body }> => (this.db.prepare("SELECT date, round, brain, failed, body FROM talks WHERE failed = 0 ORDER BY date DESC, at DESC").all() as unknown as Row[]).map((r) => ({ ...r, said: JSON.parse(r.body) as Body }));
+  private lessons(): Lesson[] {
+    return this.spoken().flatMap(({ date, brain, said }) => [
+      ...(said.lesson ? [{ date, brain, text: said.lesson, bee: null }] : []),
+      // A bee does not learn from a number that nobody measured.
+      ...(said.bees ?? []).flatMap((b) => (b.lesson && !b.strange.length ? [{ date, brain, text: b.lesson, bee: b.method }] : [])),
+    ]);
+  }
+  private ideas(): IdeaScore[] {
+    const spoken = this.spoken();
+    return WHO.flatMap((brain) => {
+      const mine = spoken.filter((r) => r.brain === brain).flatMap(({ said }) => said.idea ?? []);
+      const ids = (xs: Suggested[]) => new Set(xs.map((x) => x.id)).size;
+      const tested = this.past.ideas.filter((x) => x.from?.by.includes(BRAIN[brain].label));
+      const passed = (what: string) => tested.filter((x) => this.past.events.some((e) => e.id === x.id && e.what === what && e.passed)).length;
+      return mine.length ? [{ brain, suggested: ids(mine.filter((x) => !x.strange.length)), refused: ids(mine.filter((x) => x.strange.length)), tested: tested.length, past: passed("triagem"), stage: passed("estagio"), team: passed("titular") }] : [];
+    });
+  }
+  private able = (): Who[] => WHO.filter((w) => this.d.key(w));
+  /** Who speaks for a bee now. */
+  voice = (method: string): Who | null => voiceOf(method, (m) => this.d.chosen?.(m) ?? null, this.able());
+  /** What is known of a bee, for whoever asks from outside. */
+  bee = (method: string): Facts["bees"][number] | null => this.facts.bees.find((b) => b.method === method) ?? null;
+  private mine(who: Who, date: string, round: 1 | 2, lessons: Lesson[], spokenFor: Set<string>): Topic["mine"] {
+    const traded = (m: string) => this.past.days.filter((d) => d.date === date).reduce((n, d) => n + d.entries.filter((e) => e.method === m).length, 0);
+    const bees = this.facts.bees.filter((b) => b.phase !== "aposentada" && this.voice(b.method) === who).map((b) => ({ method: b.method, n: traded(b.method) }));
+    const today = round === 1 ? bees.filter((b) => b.n && !spokenFor.has(b.method)).sort((a, b) => b.n - a.n).slice(0, SPOKEN).map((b) => b.method) : [];
+    return bees.map(({ method }) => ({ method, speaks: today.includes(method), lessons: lessons.filter((l) => l.bee === method).slice(0, OWN_LESSONS).map((l) => l.text) }));
   }
 
   /** Who speaks next about the newest session, or why nobody does. */
   private next(): { who: Who; key: string; topic: Topic; most: number } | Exclude<HiveView["ai"]["state"], "falando"> {
     const date = this.newest();
     if (!date) return "sem-pregao";
-    const able = WHO.filter((w) => this.d.key(w));
+    const able = this.able();
     if (!able.length) return "sem-chave";
     const ceiling = this.ceiling();
     if (!ceiling) return "desligada";
@@ -214,18 +268,23 @@ export class Hive {
       if (this.now() - b3Time(date, "18:30") > FRESH) return "antigo";
       const assets = new Set(this.past.days.filter((d) => d.date === date).map((d) => d.asset));
       if (assets.size < 2 && this.now() - this.changedAt < PATIENCE) return "esperando";
-      const topic: Topic = { date, facts: this.facts, notes: this.notes.get(date)!, lessons: this.lessons(), said: said.map(({ brain, to, text, idea }) => ({ brain, to, text, idea: idea?.id ?? null })), round, open: this.open() };
+      const lessons = this.lessons();
+      const mine = this.mine(who, date, round, lessons, new Set(said.flatMap((s) => (s.bees ?? []).map((b) => b.method))));
+      const topic: Topic = {
+        date, facts: this.facts, notes: this.notes.get(date)!, lessons: lessons.filter((l) => l.bee === null).slice(0, LESSONS), mine, round, open: this.open(who),
+        said: said.map(({ brain, to, text, idea }) => ({ brain, to, text, idea: idea?.id ?? null })),
+      };
       const most = this.d.most(who, topic);
       return this.held() + most > ceiling ? "teto" : { who, key: this.d.key(who)!, topic, most };
     }
     return "pronta";
   }
 
-  /** What may be suggested today. */
-  private open(): Topic["open"] {
+  /** What this one may suggest today: about the bees that it speaks for. */
+  private open(who: Who): Topic["open"] {
     const exits = new Map(this.past.rules.map((r) => [r.method as string, r.target]));
     return {
-      bees: this.facts.bees.filter((b) => b.trades >= ENOUGH && b.phase !== "aposentada" && !b.method.includes("~")).map((b) => ({ method: b.method, exit: exits.get(b.method)! })),
+      bees: this.facts.bees.filter((b) => b.trades >= ENOUGH && b.phase !== "aposentada" && !b.method.includes("~") && this.voice(b.method) === who).map((b) => ({ method: b.method, exit: exits.get(b.method)! })),
       tried: this.past.ideas.map((x) => x.id),
     };
   }
@@ -260,7 +319,7 @@ export class Hive {
       const told = await this.d.ask(who, key, topic);
       const given = questionOf(who, topic).user;
       const idea = told.idea && { ...told.idea, strange: strange(told.idea.why, given) };
-      body = { to: told.to, text: told.text, lesson: told.lesson, idea, model: told.model, strange: strange(`${told.text} ${told.lesson ?? ""}`, given) };
+      body = { to: told.to, text: told.text, lesson: told.lesson, idea, bees: told.bees.map((b) => ({ ...b, strange: strange(`${b.text} ${b.lesson ?? ""}`, given) })), model: told.model, strange: strange(`${told.text} ${told.lesson ?? ""}`, given) };
       usd = held = told.usd;
     } catch (err) {
       const error = reasonOf(who, err);
@@ -277,6 +336,13 @@ export class Hive {
     this.graph.link(brain, "said", message);
     if (body.to) this.graph.link(message, "to", nodeId("brain", body.to));
     if (body.lesson) this.graph.link(brain, "learned", this.graph.upsert("lesson", `${topic.date} ${who} ${topic.round}`, body.lesson, { text: body.lesson, author: who, date: topic.date }));
+    for (const b of body.bees ?? []) {
+      const bee = nodeId("bee", b.method);
+      if (!this.graph.node(bee)) continue;
+      const id = `${topic.date} ${who} ${topic.round} ${b.method}`;
+      this.graph.link(bee, "said", this.graph.upsert("message", id, b.text, { text: b.text, from: b.method, by: who, date: topic.date, kind: "opiniao" }));
+      if (b.lesson && !b.strange.length) this.graph.link(bee, "learned", this.graph.upsert("lesson", id, b.lesson, { text: b.lesson, author: who, date: topic.date }));
+    }
   }
 
   /** The owner's. False when it is none of those offered. */
@@ -306,14 +372,16 @@ export class Hive {
     const failed = new Map((newest ? this.rows(newest) : []).filter((r) => r.failed).map((r) => [r.brain, (JSON.parse(r.body) as Body).error ?? null]));
     const next = this.speaking ? "falando" : this.next();
     return {
-      facts: this.facts, enough: ENOUGH, lessons: this.lessons(),
+      facts: this.facts, enough: ENOUGH, lessons: this.lessons().slice(0, TOLD_LESSONS), ideas: this.ideas(),
       talks: [...this.notes].reverse().map(([date, notes]) => ({
         date,
         messages: [
-          ...notes.map((n): Message => ({ ...n, kind: "medido", strange: [], idea: null })),
-          ...this.rows(date).filter((r) => !r.failed).map((r): Message => {
-            const { to, text, strange, idea } = JSON.parse(r.body) as Body;
-            return { id: `${date} ${r.brain} ${r.round}`, from: r.brain, to, text, kind: "opiniao", strange, idea: idea ? { label: labelIdea(idea.id), why: idea.why, state: this.became(idea, date) } : null };
+          ...notes.map((n): Message => ({ ...n, kind: "medido", by: null, strange: [], idea: null })),
+          ...this.rows(date).filter((r) => !r.failed).flatMap((r): Message[] => {
+            const { to, text, strange, idea, bees = [] } = JSON.parse(r.body) as Body;
+            const id = `${date} ${r.brain} ${r.round}`;
+            const own = bees.map((b): Message => ({ id: `${id} ${b.method}`, from: b.method, to: null, text: b.text, kind: "opiniao", by: r.brain, strange: b.strange, idea: null }));
+            return [...own, { id, from: r.brain, to, text, kind: "opiniao", by: null, strange, idea: idea ? { label: labelIdea(idea.id), why: idea.why, state: this.became(idea, date) } : null }];
           }),
         ],
       })),

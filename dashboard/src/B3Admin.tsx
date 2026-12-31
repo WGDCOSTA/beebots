@@ -12,7 +12,7 @@ const when = new Intl.DateTimeFormat("pt-BR", { timeZone: HERE, day: "2-digit", 
 const at = (ts: number) => when.format(ts).replace(",", " às");
 const plain = (x: number) => `R$\u00a0${number(x)}`;
 const dollars = (x: number) => `US$\u00a0${number(x, 2)}`;
-type Act = (what: "limites" | "pausa", body: object) => Promise<string | null>;
+type Act = (what: "limites" | "pausa" | "voz", body: object) => Promise<string | null>;
 type Team = AgentRow["team"];
 const HOME: Team[] = ["minis", "fora"];
 
@@ -120,6 +120,12 @@ export function Agents({ v, act, teams: shown }: { v: AdminView; act: Act; teams
     setError(await act("pausa", { id: a.id, pausada: !a.paused }));
     setBusy(null);
   };
+  const speak = async (a: AgentRow, voz: string | null) => {
+    setBusy(a.id);
+    setError(await act("voz", { id: a.id, voz }));
+    setBusy(null);
+  };
+  const labelOf = (who: string | null) => v.brains.find((b) => b.id === who)?.label ?? "ninguém";
   const teams = shown.map((t) => [t, v.teams[t]] as const);
   return (
     <section>
@@ -139,7 +145,12 @@ export function Agents({ v, act, teams: shown }: { v: AdminView; act: Act; teams
               {title}: {rows.length} {rows.length === 1 ? "abelha" : "abelhas"}
               {paused > 0 && `, ${paused} ${paused === 1 ? "pausada" : "pausadas"}`}
             </summary>
-            <Table head={["Abelha", "Situação", "Abertas", "Operações", "Resultado fictício", "Pausar"]}>
+            {team === "minis" && (
+              <p className="b3-lead">
+                A voz é a IA que fala pela abelha na <a href="#/b3/colmeia">Colmeia</a>, guarda as lições dela e sugere testes para ela. Não muda entrada, stop nem tamanho. No rodízio, as abelhas são divididas entre as IAs que têm chave.
+              </p>
+            )}
+            <Table head={["Abelha", "Situação", ...(team === "minis" ? ["Voz"] : []), "Abertas", "Operações", "Resultado fictício", "Pausar"]}>
               {rows.map((a) => (
                 <tr key={a.id} className="b3-row">
                   <th scope="row" className="b3-name">
@@ -152,6 +163,25 @@ export function Agents({ v, act, teams: shown }: { v: AdminView; act: Act; teams
                     </span>
                   </th>
                   <Num label="Situação">{a.paused ? "■ Pausada" : STATE[a.state]}</Num>
+                  {a.voice && (
+                    <Num label="Voz">
+                      {a.state === "aposentada" ? (
+                        "—"
+                      ) : (
+                        <>
+                          <select className="adm-voice" aria-label={`Voz de ${beeName(a.id)}`} disabled={busy !== null} value={a.voice.chosen ?? ""} onChange={(e) => void speak(a, e.target.value || null)}>
+                            <option value="">Rodízio</option>
+                            {v.brains.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.label}
+                              </option>
+                            ))}
+                          </select>
+                          <span className="b3-muted b3-sub">{a.voice.chosen && !a.voice.now ? "sem chave: fica sem voz" : a.voice.chosen ? "escolha sua" : `hoje: ${labelOf(a.voice.now)}`}</span>
+                        </>
+                      )}
+                    </Num>
+                  )}
                   <Num label="Abertas">{a.open}</Num>
                   <Num label="Operações">{a.account.trades}</Num>
                   <Num label="Resultado fictício">{a.account.trades ? money(a.account.balance) : "—"}</Num>
@@ -245,7 +275,7 @@ export function Limits({ v, act }: { v: AdminView; act: Act }) {
 }
 
 function Brains({ v }: { v: AdminView }) {
-  const rows = [...v.brains.map((b) => ({ ...b, use: "parecer" })), ...v.brains.map((b) => ({ ...b, use: "conversa da Colmeia", spent: b.talk })).filter((b) => b.spent.month.n > 0), { id: "nota", label: "Claude", use: "nota de impacto das notícias", ...v.note }];
+  const rows = [...v.brains.map((b) => ({ ...b, use: "parecer" })), ...v.brains.map((b) => ({ ...b, use: "conversa da Colmeia", spent: b.talk })).filter((b) => b.spent.month.n > 0), { id: "nota", label: "Claude", use: "nota de impacto das notícias", ...v.note }, { id: "jev", label: "Jev", use: "segundo voto nos sinais", ...v.jev }];
   const total = (of: "today" | "month") => rows.reduce((t, r) => ({ n: t.n + r.spent[of].n, usd: t.usd + r.spent[of].usd }), { n: 0, usd: 0 });
   const line = (label: string, key: ReactNode, today: { n: number; usd: number }, month: { n: number; usd: number }, use?: string) => (
     <tr key={`${label}${use}`} className="b3-row">

@@ -12,10 +12,11 @@ interface Care {
   copies: { dest: string; apart: boolean; busy: boolean; last: number | null; days: number; error: string | null };
   news: Key;
   note: Key;
+  jev: Key;
   ais: Record<Ai, Key>;
 }
 type Ai = "openai" | "kimi" | "zai";
-type Action = "celular" | "teste" | "copia" | "noticias" | "nota" | Ai;
+type Action = "celular" | "teste" | "copia" | "noticias" | "nota" | "jev" | Ai;
 const AIS: Array<{ id: Ai; name: string; vendor: string; site: string }> = [
   { id: "openai", name: "ChatGPT", vendor: "OpenAI", site: "platform.openai.com" },
   { id: "kimi", name: "Kimi", vendor: "Moonshot", site: "platform.kimi.ai" },
@@ -46,7 +47,7 @@ export function B3Care() {
     }
     setBusy(null);
   };
-  const { phone, copies, news, note, ais } = care;
+  const { phone, copies, news, note, jev, ais } = care;
   return (
     <section className="b3-care">
       <article>
@@ -112,14 +113,20 @@ export function B3Care() {
       <KeyCard title="Claude: nota de impacto e parecer" label="API Key da sua conta em console.anthropic.com" to="a Anthropic" of={note} busy={busy} what="nota" save={act}>
         <p>A cada notícia grave, o Claude dá uma nota de −1 a +1 para mini índice, mini dólar e ouro. Ela só é anotada, para medir se acerta. Nenhuma abelha usa.</p>
         <p>Com a mesma chave, o Claude responde ao botão Analisar da aba Indicadores.</p>
-        <p className="b3-muted">É paga por uso, na sua conta da Anthropic: no máximo 20 notas e 12 pareceres por dia. Na nota vão só o título, o nome do site, a hora e o assunto da notícia. Coloque um limite de gasto lá.</p>
+        <p className="b3-muted">É paga por uso, na sua conta da Anthropic: no máximo 20 notas e 12 pareceres por dia, fora a conversa da Colmeia, que tem teto próprio. Na nota vão só o título, o nome do site, a hora e o assunto da notícia. Coloque um limite de gasto lá.</p>
       </KeyCard>
       {AIS.map(({ id, name, vendor, site }) => (
         <KeyCard key={id} title={`${name}: parecer`} label={`API Key da sua conta em ${site}`} to={`a ${vendor}`} of={ais[id]} busy={busy} what={id} save={act}>
           <p>Com ela, o {name} também responde ao botão Analisar da aba Indicadores. Só quando você clica.</p>
-          <p className="b3-muted">É paga por uso, na sua conta da {vendor}: no máximo 12 perguntas por dia. A assinatura do aplicativo não serve; é preciso colocar crédito na API. Coloque um limite de gasto lá.</p>
+          <p className="b3-muted">É paga por uso, na sua conta da {vendor}: no máximo 12 perguntas por dia, fora a conversa da Colmeia, que tem teto próprio. A assinatura do aplicativo não serve; é preciso colocar crédito na API. Coloque um limite de gasto lá.</p>
         </KeyCard>
       ))}
+      <KeyCard title="Jev: segundo voto" label="API Key da sua conta em console.typesafe.ai/keys" to="a TypeSafe" of={jev} busy={busy} what="jev" save={act}>
+        <p>A cada sinal das abelhas do mini índice e do mini dólar, o Jev diz se entraria ou ficaria de fora. O voto só é gravado, para medir se acerta. Nenhuma abelha usa.</p>
+        <p className="b3-muted">
+          É pago por uso, na sua conta da TypeSafe. Com a chave salva ele começa a votar, até o teto por dia escolhido em <a href="#/b3/colmeia/jev">Colmeia, Voto do Jev</a>. Vão só os dados do mercado e o resultado da regra.
+        </p>
+      </KeyCard>
       {failed && (
         <p className="b3-warning" role="alert">
           ■ Não foi possível concluir. Se colou uma chave, veja se ela está inteira. Confira também se o Beebots B3 está aberto e tente de novo.

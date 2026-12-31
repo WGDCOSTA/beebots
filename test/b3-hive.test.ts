@@ -4,11 +4,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BrainError } from "../src/brains/llm.js";
 import { b3Time } from "../src/b3/calendar.js";
-import { ideaOf, mostOf, questionOf, strange, type Told, type Topic } from "../src/b3/hive/council.js";
+import { ideaOf, mostOf, questionOf, speechOf, strange, type Told, type Topic } from "../src/b3/hive/council.js";
 import { factsOf, type Past } from "../src/b3/hive/facts.js";
 import { Hive } from "../src/b3/hive/hive.js";
 import { suggestionsOf } from "../src/b3/hive/ideas.js";
 import { notesOf } from "../src/b3/hive/notes.js";
+import { voiceOf } from "../src/b3/hive/voices.js";
 import type { Who } from "../src/b3/opinion/brains.js";
 import type { DiaryDay, Entry } from "../src/b3/scalp/diary-store.js";
 import type { Climate } from "../src/b3/scalp/change.js";
@@ -118,12 +119,12 @@ describe("what the bees tell each other", () => {
   });
 });
 
-const told = (text: string, more: Partial<Told> = {}): Told => ({ to: null, text, lesson: null, idea: null, model: "m", usd: 0.02, ...more });
-function setup(answers: Partial<Record<Who, Told | Error>>, { days = [day(D1, [entry(MOLA, D1, "10:00", 1, 100)]), day(D1, [], { asset: "WDO" })], path = ":memory:", most = 0.1 } = {}) {
+const told = (text: string, more: Partial<Told> = {}): Told => ({ to: null, text, lesson: null, idea: null, bees: [], model: "m", usd: 0.02, ...more });
+function setup(answers: Partial<Record<Who, Told | Error>>, { days = [day(D1, [entry(MOLA, D1, "10:00", 1, 100)]), day(D1, [], { asset: "WDO" })], path = ":memory:", most = 0.1, chosen = () => null, ideas = {} }: { days?: DiaryDay[]; path?: string; most?: number; chosen?: (m: string) => Who | null; ideas?: Partial<Past> } = {}) {
   const s = {
     now: b3Time(D1, "21:30"), days, stamp: "1", answers, asked: [] as Array<[Who, Topic]>, logs: [] as string[],
     open: () => new Hive({
-      path, now: () => s.now, stamp: () => s.stamp, past: () => past(s.days), key: (w) => (s.answers[w] ? "chave" : null), most: () => most, log: (x) => s.logs.push(x),
+      path, now: () => s.now, stamp: () => s.stamp, past: () => past(s.days, ideas), chosen, key: (w) => (s.answers[w] ? "chave" : null), most: () => most, log: (x) => s.logs.push(x),
       ask: async (w, _key, t) => {
         s.asked.push([w, t]);
         const a = s.answers[w]!;
@@ -260,7 +261,7 @@ describe("the memory's graph", () => {
   it("nothing that trades or learns reads it, and only what was suggested goes out", () => {
     const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]));
     const readers = files("src").filter((f) => !f.includes(join("b3", "hive")) && /from "[^"]*\/hive\/(?:hive|facts|notes|council)\.js"/.test(readFileSync(f, "utf8")));
-    expect(readers.map((f) => f.split(/[\\/]/).at(-1)).sort()).toEqual(["admin.ts", "main.ts", "server.ts"]);
+    expect(readers.map((f) => f.split(/[\\/]/).at(-1)).sort()).toEqual(["admin.ts", "main.ts", "scene.ts", "server.ts"]); // scene.ts: what Jev is shown, for a vote that nobody follows.
     const door = files("src").filter((f) => !f.includes(join("b3", "hive")) && readFileSync(f, "utf8").includes('/hive/ideas.js"'));
     expect(door.map((f) => f.split(/[\\/]/).at(-1))).toEqual(["b3-scalp.ts"]);
   });
@@ -290,7 +291,7 @@ describe("what the AIs suggest testing", () => {
   });
 
   it("a wrong suggestion does not spoil an answer that was paid", () => {
-    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], round: 1, open: { bees: [], tried: [] } });
+    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } });
     expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null, idea: { bee: 3 } })).toMatchObject({ comment: "Oi.", idea: null });
     expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null })).toMatchObject({ idea: null });
   });
@@ -314,7 +315,7 @@ describe("what the AIs suggest testing", () => {
 
 describe("the question", () => {
   const p = past([day(D1, [entry(MOLA, D1, "10:00", 1, 100)])]);
-  const topic: Topic = { date: D1, facts: factsOf(p), notes: notesOf(D1, p), lessons: [], said: [], round: 1, open: { bees: [], tried: [] } };
+  const topic: Topic = { date: D1, facts: factsOf(p), notes: notesOf(D1, p), lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } };
 
   it("calls the bees by name and carries only what was measured", () => {
     const q = JSON.parse(questionOf("claude", topic).user) as { memoria: { abelhas: Array<{ nome: string }> }; recados_de_hoje: Array<{ de: string }> };
@@ -324,5 +325,57 @@ describe("the question", () => {
 
   it("fits under the smallest ceiling, for each AI", () => {
     for (const w of ["claude", "openai", "kimi", "zai"] as const) expect(mostOf(w, topic), w).toBeLessThan(0.25);
+  });
+});
+
+describe("the voice of each bee", () => {
+  const rules = FROZEN.rules.map((r) => r.method);
+  it("is shared in turns among the AIs with a key, unless the owner chose", () => {
+    const none = () => null;
+    const count = (w: Who) => rules.filter((m) => voiceOf(m, none, ["claude", "kimi"]) === w).length;
+    expect(Math.abs(count("claude") - count("kimi"))).toBeLessThanOrEqual(1);
+    expect(count("openai")).toBe(0);
+    expect(voiceOf(MOLA, none, [])).toBeNull();
+    expect(voiceOf(MOLA, () => "zai", ["claude", "zai"])).toBe("zai");
+    // Chosen, but without a key: nobody takes its place.
+    expect(voiceOf(MOLA, () => "zai", ["claude"])).toBeNull();
+    expect(voiceOf(`${MOLA}~s2`, (m) => (m === MOLA ? "kimi" : null), ["claude", "kimi"])).toBe("kimi");
+  });
+
+  const chosen = (m: string): Who => (m === MOLA ? "claude" : "openai");
+  const days = [day(D1, [...Array.from({ length: 30 }, () => entry(MOLA, D1, "10:00", 1, 100)), entry(AURORA, D1, "11:00", 1, 100)]), day(D1, [], { asset: "WDO" })];
+
+  it("speaks once for those that traded, and suggests only for its own", async () => {
+    const s = setup({ claude: told("Um.", { bees: [{ method: MOLA, text: "Fiz 100 pontos.", lesson: "Olhar a manhã." }] }), openai: told("Dois.", { bees: [{ method: AURORA, text: "Acerto 73%.", lesson: "Acerto 73%." }] }) }, { days, chosen });
+    s.hive.setCeiling(2);
+    const v = await s.go();
+    const [c1, c2] = s.asked.filter(([w]) => w === "claude").map(([, t]) => t);
+    expect(c1!.mine.find((b) => b.method === MOLA)).toMatchObject({ speaks: true });
+    expect(c1!.mine.some((b) => b.method === AURORA)).toBe(false);
+    expect(c1!.open.bees.map((b) => b.method)).toEqual([MOLA]);
+    expect(s.asked.find(([w]) => w === "openai")![1].open.bees).toEqual([]);
+    expect(c2!.mine.some((b) => b.speaks)).toBe(false);
+    expect(v.talks[0]!.messages.filter((m) => m.by).map((m) => [m.from, m.by, m.strange])).toEqual(expect.arrayContaining([[MOLA, "claude", []], [AURORA, "openai", ["73"]]]));
+    expect(v.lessons).toContainEqual({ date: D1, brain: "claude", text: "Olhar a manhã.", bee: MOLA });
+    // A lesson with a made-up number is not kept.
+    expect(v.lessons.some((l) => l.bee === AURORA)).toBe(false);
+    expect(c2!.lessons).toEqual([]);
+    expect(c2!.mine.find((b) => b.method === MOLA)!.lessons).toContain("Olhar a manhã.");
+  });
+
+  it("ignores a line for a bee of another AI, and a broken one", () => {
+    const mine = [{ method: MOLA, speaks: true, lessons: [] }, { method: FAISCA, speaks: false, lessons: [] }];
+    const t = { mine } as unknown as Topic;
+    const line = (bee: string) => ({ bee, text: "Oi.", lesson: "" });
+    expect(speechOf([line("mola"), line("Aurora"), line("Faísca")], t)).toEqual([{ method: MOLA, text: "Oi.", lesson: null }]);
+    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } });
+    expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null, idea: null, bees: [{ bee: "Mola", text: "Oi." }, { bee: 1 }, null] })).toMatchObject({ bees: [{ bee: "Mola", text: "Oi.", lesson: null }] });
+  });
+
+  it("counts how far the suggestions of each AI went", async () => {
+    const idea = { id: `${MOLA}~magitado`, parent: MOLA, change: { piece: "mercado", kind: "agitado" } as const, asset: "WIN" as Asset, minutes: 5 as const, target: "curto" as const, why: "", week: D1, seen: D1, from: { by: ["Claude"], date: D1 } };
+    const s = setup({ claude: told("Um.", { idea: { id: idea.id, why: "Ganhou 30 de 30." } }) }, { days, chosen, ideas: { ideas: [idea], events: [{ id: idea.id, what: "triagem", date: D1, passed: true, reasons: [] }, { id: idea.id, what: "estagio", date: D2, passed: false, reasons: [] }] } });
+    s.hive.setCeiling(1);
+    expect((await s.go()).ideas).toEqual([{ brain: "claude", suggested: 1, refused: 0, tested: 1, past: 1, stage: 0, team: 0 }]);
   });
 });

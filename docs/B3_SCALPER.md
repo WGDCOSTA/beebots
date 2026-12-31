@@ -265,6 +265,8 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 - **Memória:** o mesmo tipo de grafo das abelhas de cripto, em `colmeia.sqlite`. Guarda só o que foi medido: resultado de cada abelha, com os agressores a favor ou contra, volume, hora e tipo de mercado; quem entra junto; os padrões dos agressores; o destino das ideias; e os alertas de notícia. É refeita a partir do diário, sem contar nada duas vezes.
 - **Recados das abelhas:** frases prontas, preenchidas com os números do diário, com 1 contrato. Quem entrou até 30 minutos depois de outra responde a ela. Não custam nada.
 - **Conversa das IAs:** cada IA com chave comenta na sua vez, lendo as anteriores; depois, havendo duas ou mais, cada uma responde uma vez. A tela marca "Opinião da IA" e avisa quando um número citado não está nos dados.
+- **Voz de cada abelha:** em **Painel geral**, **Agentes**, você escolhe qual IA (Claude, ChatGPT, Kimi ou GLM) fala por cada abelha dos minis. Sem escolha, elas são divididas em rodízio entre as IAs que têm chave. A IA fala uma vez por pregão pelas suas abelhas que operaram, até 8, guarda as lições de cada uma e só sugere testes para elas. Tudo vai em uma pergunta só, dentro do mesmo teto. A voz não muda entrada, stop nem tamanho. Uma IA escolhida que está sem chave não é trocada por outra: a abelha fica sem voz.
+- **Qual IA sugere melhor:** a tabela conta, para cada IA, as sugestões, quantas foram testadas e quantas passaram em cada prova. Lição com número que não está nos dados não é guardada.
 - **Teto por dia:** começa em zero, com as IAs desligadas. As opções são US$ 0,25, 0,50, 1 e 2, somando todas. Uma pergunta só começa se o pior custo estimado couber; se a resposta se perder, conta esse pior custo. O botão Analisar tem limite próprio.
 - **Ensaio:** antes de 04/01/2027 os números são de ensaio. Eles saem da memória quando o primeiro pregão que conta chegar.
 
@@ -277,6 +279,19 @@ A colmeia não abre operação, não muda limite nem altera regra. Dela saem só
 - **Tipo de mercado:** o diário guarda, para cada operação, se o mercado estava agitado ou calmo e em tendência ou de lado no fechamento que deu o sinal, nos candles da própria regra. É a mesma medida das ideias “só com mercado agitado”. Só observa: nenhuma regra muda por causa disso.
 
 `#/b3/colmeia/mapa` é o mapa ao vivo: o caminho de cada ideia por seis paradas (nasceu, passado, estágio, vaga, time e prova). Toque em uma ideia para ler o motivo, os números de cada parada e por que ela parou. A página se atualiza a cada 30 segundos, mas as ideias só andam quando o diário roda. O mapa mostra quais ideias vieram da conversa.
+
+### O segundo voto do Jev, só gravado
+
+`#/b3/colmeia/jev` mostra se o Jev, o mesmo que decide pelas abelhas de cripto, saberia separar os sinais bons dos ruins do mini índice e do mini dólar.
+
+- **O que ele faz:** a cada sinal dado na hora, recebe os dados daquele momento (hora, tipo de mercado, volume, agressores dos últimos 5 minutos, distância do stop e do alvo, resultado da regra até ali) e responde entrar ou ficar de fora, com a certeza.
+- **O que ele não faz:** a abelha não espera nem lê o voto. Ele não abre, não barra e não encerra operação, e não muda stop nem número de contratos. Um teste do código confere que nada que opera recebe o voto.
+- **Para ligar:** cole a sua chave da TypeSafe em **Dados**, **Jev: segundo voto**. Ele passa a votar, com teto de US$ 0,10 por dia; na tela dá para mudar para US$ 0,25, 0,50 ou 1, ou desligar.
+- **Voto atrasado não conta:** depois de 10 segundos do sinal, ou se o Jev falhar, o sinal fica sem voto e não é perguntado de novo.
+- **Uma conclusão só**, com os primeiros 40 pregões com voto a partir de 04/01/2027 e os dois ativos juntos. Precisa de 30 operações de cada lado. Para o voto servir, os sinais recusados têm de ter perdido dinheiro, e a diferença precisa ter menos de 5% de chance de ser sorte, contada por pregão.
+- Trocar o modelo, a pergunta ou os dados recomeça a contagem (`VOTE` em `src/b3/jev/second.ts`). Os votos ficam em `jev.sqlite`; a chave, em `jev.json`, fora da cópia de segurança.
+
+Se ele passar, barrar entradas ainda será outra versão das regras, contada à parte. O Jev foi testado com respostas imitadas; falta a primeira votação com chave de verdade.
 
 ### O placar: você, o Claude e o contrário do Claude
 
@@ -388,7 +403,7 @@ dados. A mesma senha é tentada nos dois; se forem diferentes, você entra em um
 - **Visão geral:** se cada programa está funcionando, o que precisa de você e os números principais.
 - **Brasil (B3):**
   - **Saúde:** leitor, atraso dos preços, cópia de segurança, celular e problemas do dia.
-  - **Agentes:** quem está em treino, com o botão de pausar. Uma abelha pausada não entra em operação nova; a que estiver aberta segue até o fim.
+  - **Agentes:** quem está em treino, com o botão de pausar e, nas abelhas dos minis, a IA que fala por ela na Colmeia. Uma abelha pausada não entra em operação nova; a que estiver aberta segue até o fim.
   - **Limites:** perda por operação e por dia, de R$ 500 a R$ 2.000, e de 1 a 5 contratos. Valem para as abelhas e para o tamanho sugerido nos sinais. O limite do dia vale separado para
     os minis, para o ouro, para o forex e para os índices. Nos minis entra sempre pelo menos 1 contrato, que sozinho pode passar do limite por operação.
   - **IAs:** chaves, respostas e custo estimado de hoje e de 30 dias.

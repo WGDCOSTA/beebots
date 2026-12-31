@@ -41,10 +41,12 @@ import { FROZEN } from "./scalp/frozen.js";
 import { idsIn, settingsIn, type Board, type BoardView } from "./indicators/board.js";
 import { MINUTES } from "./indicators/past.js";
 import { why } from "./indicators/why.js";
+import { beeName } from "./names.js";
 import { WHO, type Who } from "./opinion/brains.js";
 import { PRESS, type OperatorLink } from "./operator.js";
 import type { Duel } from "./duel.js";
 import type { Hive } from "./hive/hive.js";
+import type { SecondVote } from "./jev/second.js";
 import type { Panel } from "./opinion/panel.js";
 import { brasilia, pictureOf, type Seen } from "./opinion/picture.js";
 import type { Brokers } from "./stats/brokers.js";
@@ -85,7 +87,8 @@ const TYPES: Record<string, string> = {
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b));
 
-export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
+const BROKEN = "Salve os limites primeiro: o arquivo das suas escolhas está com defeito.";
+export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; jev: SecondVote; jevKey: NewsKey; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
   scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
@@ -187,6 +190,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/openai":
       case "POST /b3/avisos/kimi":
       case "POST /b3/avisos/zai":
+      case "POST /b3/avisos/jev":
       case "GET /b3/admin":
       case "GET /b3/admin/ouro-forex":
       case "GET /b3/admin/indices":
@@ -204,11 +208,14 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/admin/oficina/pecas":
       case "POST /b3/admin/limites":
       case "POST /b3/admin/pausa":
+      case "POST /b3/admin/voz":
       case "GET /b3/parecer":
       case "POST /b3/parecer":
       case "POST /b3/parecer/sinal":
       case "GET /b3/colmeia":
       case "POST /b3/colmeia":
+      case "GET /b3/jev":
+      case "POST /b3/jev":
       case "GET /b3/placar":
       case "POST /b3/placar":
         break;
@@ -238,6 +245,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);
     if (path === "/b3/colmeia") return req.method === "GET" ? send(res, 200, d.hive.view()) : talk(req, res);
+    if (path === "/b3/jev") return req.method === "GET" ? send(res, 200, d.jev.view()) : vote(req, res);
     if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
@@ -308,14 +316,20 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
   /** What only the owner changes: the limits, and who rests. */
   async function owner(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method === "POST") {
-      const body = (await readJson(req, 1024).catch(() => null)) as { id?: unknown; pausada?: unknown } | null;
+      const body = (await readJson(req, 1024).catch(() => null)) as { id?: unknown; pausada?: unknown; voz?: unknown } | null;
       if (path.endsWith("/limites")) {
         const no = d.controls.setLimits(body);
         if (no) return send(res, 400, { error: no });
       } else {
         const agent = agentsOf(d).find((a) => a.id === body?.id);
+        if (path.endsWith("/voz")) {
+          const who = body?.voz === null ? null : WHO.find((w) => w === body?.voz);
+          if (agent?.team !== "minis" || who === undefined) return send(res, 400, { error: "invalid body" });
+          if (!d.controls.setVoice(agent.id, who, beeName(agent.id))) return send(res, 409, { error: BROKEN });
+          return send(res, 200, await adminView(d, now()));
+        }
         if (!agent || typeof body?.pausada !== "boolean") return send(res, 400, { error: "invalid body" });
-        if (!d.controls.pause(agent.id, body.pausada, agent.name)) return send(res, 409, { error: "Salve os limites primeiro: o arquivo das suas escolhas está com defeito." });
+        if (!d.controls.pause(agent.id, body.pausada, agent.name)) return send(res, 409, { error: BROKEN });
       }
       broadcast();
     }
@@ -330,8 +344,9 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       d.phone.turn(on);
     }
     const ai = AIS.find((w) => path.endsWith(`/${w}`));
-    if (ai || path.endsWith("/noticias") || path.endsWith("/nota")) {
-      const [kept, tryIt] = ai ? [d.aiKeys[ai], () => d.panel.recheck(ai)] : path.endsWith("/nota") ? [d.claudeKey, () => Promise.all([d.critic.recheck(), d.panel.recheck("claude")])] : [d.newsKey, () => d.newsroom.recheck()];
+    const jev = path.endsWith("/jev");
+    if (ai || jev || path.endsWith("/noticias") || path.endsWith("/nota")) {
+      const [kept, tryIt] = jev ? [d.jevKey, () => d.jev.recheck()] : ai ? [d.aiKeys[ai], () => d.panel.recheck(ai)] : path.endsWith("/nota") ? [d.claudeKey, () => Promise.all([d.critic.recheck(), d.panel.recheck("claude")])] : [d.newsKey, () => d.newsroom.recheck()];
       const key = ((await readJson(req, 1024).catch(() => null)) as { key?: unknown } | null)?.key;
       if (key === null) kept.clear();
       else if (typeof key !== "string" || !kept.set(key)) return send(res, 400, { error: "invalid key" });
@@ -339,7 +354,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     }
     if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
     if (path.endsWith("/copia")) await d.copier.copy();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, jev: { on: d.jevKey.get() !== null, error: d.jev.errorNow() }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
   }
 
   /** The owner asked for the opinions. They come later, one by one, in the view of the panel. */
@@ -363,6 +378,13 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (body?.tentar === true) d.hive.retry();
     else if (!d.hive.setCeiling(body?.teto)) return send(res, 400, { error: "invalid body" });
     send(res, 200, d.hive.view());
+  }
+
+  /** How much Jev may spend on its votes. */
+  async function vote(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = (await readJson(req, 1024).catch(() => null)) as { teto?: unknown } | null;
+    if (!d.jev.setCeiling(body?.teto)) return send(res, 400, { error: "invalid body" });
+    send(res, 200, d.jev.view());
   }
 
   /** The owner writes a trade down, or takes one out. */
@@ -574,6 +596,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     d.panel.tick();
     d.hive.tick();
     act();
+    d.jev.tick();
     keep();
     broadcast();
   }, 1000);

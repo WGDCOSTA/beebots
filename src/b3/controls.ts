@@ -1,9 +1,11 @@
-// What the owner decides on the panel: how much each trade and each day may lose, how many contracts, and who rests.
+// What the owner decides on the panel: how much each trade and each day may lose, how many contracts, who rests,
+// and which AI speaks for each bee.
 // Only the owner changes it: no agent and no AI writes here. The defaults are the ones that the rules were tested with.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { writePrivateJson } from "../settings.js";
+import { BRAIN, WHO, type Who } from "./opinion/brains.js";
 
 /** In reais, but for the contracts. `risk`: of one trade. */
 export interface Limits {
@@ -19,7 +21,7 @@ const KEEP = 20;
 
 const reais = z.number().int().min(RANGE.reais[0]).max(RANGE.reais[1]);
 const LIMITS = z.object({ risk: reais, day: reais, contracts: z.number().int().min(RANGE.contracts[0]).max(RANGE.contracts[1]) }).refine((x) => x.day >= x.risk);
-const SAVED = z.object({ limits: LIMITS, paused: z.array(z.string()), changes: z.array(z.object({ at: z.number(), what: z.string() })) });
+const SAVED = z.object({ limits: LIMITS, paused: z.array(z.string()), voices: z.record(z.string(), z.enum(WHO)).default({}), changes: z.array(z.object({ at: z.number(), what: z.string() })) });
 type Saved = z.infer<typeof SAVED>;
 
 export interface ControlsView {
@@ -34,7 +36,7 @@ const number = (x: number) => new Intl.NumberFormat("pt-BR").format(x);
 
 export class Controls {
   private file: string;
-  private saved: Saved = { limits: DEFAULTS, paused: [], changes: [] };
+  private saved: Saved = { limits: DEFAULTS, paused: [], voices: {}, changes: [] };
   /** It cannot be known who was paused: nobody goes in. */
   private broken = false;
 
@@ -68,6 +70,17 @@ export class Controls {
     if (this.broken) return false;
     if (on === this.saved.paused.includes(id)) return true;
     this.save({ ...this.saved, paused: [...this.saved.paused.filter((x) => x !== id), ...(on ? [id] : [])] }, `${name} ${on ? "pausada" : "de volta"}`);
+    return true;
+  }
+
+  /** Which AI the owner chose to speak for a bee. Null: they take turns. */
+  voice = (id: string): Who | null => this.saved.voices[id] ?? null;
+  /** False while the file is broken: saving it would let the paused ones back in. */
+  setVoice(id: string, who: Who | null, name: string): boolean {
+    if (this.broken) return false;
+    if (who === this.voice(id)) return true;
+    const others = Object.entries(this.saved.voices).filter(([x]) => x !== id);
+    this.save({ ...this.saved, voices: Object.fromEntries([...others, ...(who ? [[id, who] as const] : [])]) }, `${name}: ${who ? `a voz agora é ${BRAIN[who].label}` : "a voz voltou ao rodízio das IAs"}`);
     return true;
   }
 

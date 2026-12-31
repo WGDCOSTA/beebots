@@ -56,6 +56,19 @@ describe("the owner's controls", () => {
     expect(c.view().error).toBeNull();
   });
 
+  it("keep the voice of each bee, and read a file from before there were any", () => {
+    writeFileSync(join(dir, "controles.json"), JSON.stringify({ limits: DEFAULTS, paused: ["ouro:x"], changes: [] }));
+    const c = new Controls(dir, () => NOW);
+    expect([c.paused("ouro:x"), c.voice("a")]).toEqual([true, null]);
+    expect(c.setVoice("a", "kimi", "Aurora")).toBe(true);
+    expect(new Controls(dir, () => NOW).voice("a")).toBe("kimi");
+    c.setVoice("a", null, "Aurora");
+    expect(new Controls(dir, () => NOW).voice("a")).toBeNull();
+    expect(c.view().changes[0]!.what).toBe("Aurora: a voz voltou ao rodízio das IAs");
+    writeFileSync(join(dir, "controles.json"), "{oops");
+    expect(new Controls(dir, () => NOW).setVoice("a", "kimi", "Aurora")).toBe(false);
+  });
+
   it("has a reason that can be read on the screens", () => expect(PAUSED).toBe("pausada por você"));
 });
 
@@ -152,7 +165,7 @@ describe("the health of the crypto engine", () => {
 describe("what needs the owner on the panel", () => {
   const view = (health: object = {}, more: object = {}) =>
     ({
-      now: NOW, controls: { error: null }, brains: [], note: { on: false, error: null }, ...more,
+      now: NOW, controls: { error: null }, brains: [], note: { on: false, error: null }, jev: { on: false, error: null }, ...more,
       health: { open: true, reader: { connected: true }, warnings: [], copies: { error: null, busy: false, last: NOW - 3_600_000 }, phone: { on: false, last: null }, ...health },
     }) as unknown as Parameters<typeof notesOf>[0];
   it("says nothing when all is well", () => expect(notesOf(view())).toEqual([]));

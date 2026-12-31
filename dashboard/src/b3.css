@@ -2705,6 +2705,20 @@ body:has(.b3),
   font-weight: 700;
 }
 
+.adm-voice,
+.b3-colmeia-day select {
+  max-width: 100%;
+}
+.adm-voice {
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+}
+
 /* #/b3/colmeia/mapa */
 .b3-trilha-from,
 .b3-trilha-team {
