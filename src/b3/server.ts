@@ -58,6 +58,7 @@ import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
 import type { Cloud } from "./cloud.js";
+import { tablesSql } from "./cloud-tables.js";
 import type { Ingest } from "./ingest.js";
 import type { Journal } from "./journal.js";
 import type { B3Market } from "./market.js";
@@ -183,6 +184,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/events":
       case "GET /b3/mercados":
       case "GET /b3/avisos":
+      case "GET /b3/avisos/tabelas":
       case "POST /b3/avisos/celular":
       case "POST /b3/avisos/teste":
       case "POST /b3/avisos/copia":
@@ -230,6 +232,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/snapshot") return send(res, 200, picture());
     if (path === "/b3/events") return stream(id, res);
     if (path === "/b3/mercados") return send(res, 200, await d.world.view(new URLSearchParams((req.url ?? "").split("?")[1]).get("fuso") ?? undefined));
+    if (path === "/b3/avisos/tabelas") return send(res, 200, { sql: tablesSql() });
     if (path.startsWith("/b3/avisos")) return care(path, req, res);
     if (path === "/b3/admin/ouro-forex" || path === "/b3/admin/indices") {
       const period = new URLSearchParams((req.url ?? "").split("?")[1]).get("periodo") ?? "7d";

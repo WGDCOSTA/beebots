@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listCopies, makeCopy, restoreCopy } from "../src/b3/backup.js";
-import { BUCKET, clearCloud, Cloud, fetchCopy, readCloud, sendCopy, setCloud } from "../src/b3/cloud.js";
+import { BUCKET, clearCloud, Cloud, fetchCopy, readCloud, saveTables, sendCopy, setCloud } from "../src/b3/cloud.js";
 
 const [URL_, KEY] = ["https://abcdefghijklmnopqrst.supabase.co", "sb_secret_abcdefghijklmnop"];
 const at = (s: string) => Date.parse(`${s}:00-03:00`);
@@ -193,7 +193,7 @@ describe("the copy in the cloud", () => {
     const c = computer("a", storage());
     let [now, runs, broken] = [at("2027-01-04T19:00"), 0, true];
     const told: string[] = [];
-    const cloud = new Cloud({ dir: c.dir, dest: c.dest, now: () => now, tell: (t) => told.push(t), run: async () => { runs++; if (broken) throw new Error("caiu"); await c.send(); } });
+    const cloud = new Cloud({ dir: c.dir, dest: c.dest, now: () => now, tell: (t) => told.push(t), run: async () => { runs++; if (broken) throw new Error("caiu"); await c.send(); saveTables(c.dir, { url: URL_, made: "", state: "faltam", at: now, copy: now, sent: {} }); } });
     await cloud.tick();
     expect(runs).toBe(0);
     c.write("um");

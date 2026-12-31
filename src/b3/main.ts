@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { Alerts } from "../alerts.js";
+import { letGoOfAborted } from "../late-abort.js";
 import { log } from "../log.js";
 import { redactString } from "../redact.js";
 import { readAuth } from "./auth.js";
@@ -279,6 +280,7 @@ function main(): void {
   process.on("SIGTERM", stop);
 }
 
+process.on("unhandledRejection", letGoOfAborted);
 try {
   main();
 } catch (err) {

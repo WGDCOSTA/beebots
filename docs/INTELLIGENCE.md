@@ -605,3 +605,21 @@ Settings (Admin → Settings → Survival & rewards, or `.env`): `SURVIVAL_MODE`
 3. Watch the bunnies on paper with `LAB_SIGNALS=true` and `COACH_INTERVAL_MIN=360` for a while before trusting anything.
 
 Paper trading on simulated money. Backtests on past data do not predict future results. Not financial advice.
+
+## Jev 1.16 against 1.13 on past prices (2026-12-31)
+
+The five styles were replayed with their real menus, risk rules and stops: Bizzy, Breezy, Boozy and Dozy from December 2025 to November 2026, Degen from September to November 2026, each month starting again with US$333. Costs were 0.05% per side plus 0.02% of slippage, and funding. The rule was written first: 1.16 replaces 1.13 only with a higher total, at most a 5% chance of luck, and no bee losing most of its trades. **It failed, so `JEV_MODEL` stays at `jev-1.13.0`.**
+
+| Bee | Jev 1.13: trades, won, net | Jev 1.16: trades, won, net | First option, no AI: net | Random: net |
+|---|---|---|---|---|
+| Bizzy | 91, 48%, +US$157 | 211, 35%, −US$335 | −US$322 | −US$260 |
+| Breezy | 153, 29%, +US$65 | 154, 26%, +US$109 | −US$91 | −US$521 |
+| Boozy | 972, 71%, −US$442 | 969, 72%, −US$418 | −US$546 | −US$257 |
+| Dozy | 25, 36%, −US$15 | 25, 36%, −US$15 | −US$15 | −US$105 |
+| Degen | 1,375, 43%, −US$339 | 1,667, 44%, −US$420 | −US$458 | −US$451 |
+| **Total** | −US$574 | −US$1,078 | −US$1,431 | −US$1,593 |
+
+- 1.16 opens Bizzy trades far more readily, and that is where it loses. On the other bees the two are close.
+- 1.13 lost less than the first option of the menu (chance of luck 0.1%) and less than random choices (1.1%), before about US$0.90 of AI cost. It still lost money in total.
+- Every Breezy trade was opened by the code, which does not let it stay flat. Jev only chose how to manage them.
+- Limits: the replay asks every 15 minutes or every hour, while the live engine asks far more often, and it had no news or open interest.

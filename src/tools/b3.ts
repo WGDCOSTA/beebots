@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { writeAuth } from "../b3/auth.js";
 import { makeCopy, restoreCopy } from "../b3/backup.js";
 import { fetchCopy, sendCopy, setCloud } from "../b3/cloud.js";
+import { sendTables, tablesSql } from "../b3/cloud-tables.js";
 import { b3Date } from "../b3/calendar.js";
 import { compareBars, onlySession, parseProfitCsv } from "../b3/compare.js";
 import { loadB3Config } from "../b3/config.js";
@@ -19,6 +20,7 @@ const HELP = `Uso:
   pnpm b3:cli copia                                      faz agora a cópia de segurança
   pnpm b3:cli restaurar [--dia 2026-12-28]               traz de volta a última cópia, ou a do dia pedido
   pnpm b3:cli nuvem                                      envia agora a cópia para o seu Supabase
+  pnpm b3:cli nuvem-tabelas                              mostra o comando que cria as tabelas no Supabase
   pnpm b3:cli nuvem-chave                                salva o endereço e a chave do Supabase, em um computador novo
   pnpm b3:cli nuvem-baixar                               baixa as cópias do Supabase; depois, use restaurar`;
 const PASS_PCT = 99;
@@ -129,8 +131,13 @@ async function main(): Promise<number> {
     case "nuvem": {
       const { sent, bytes } = await sendCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now() });
       console.log(`Cópia enviada: ${sent} arquivos novos. A nuvem usa ${(bytes / 1024 ** 2).toFixed(1).replace(".", ",")} MB.`);
+      const { state, rows } = await sendTables({ dir: cfg.dir, dest: cfg.copies.dest });
+      console.log(state === "ok" ? `Tabelas em dia: ${rows} linhas novas ou mudadas.` : `As tabelas ${state === "faltam" ? "ainda não existem" : "são de uma versão anterior"}. Rode no Supabase o comando que está na aba Dados.`);
       return 0;
     }
+    case "nuvem-tabelas":
+      process.stdout.write(tablesSql());
+      return 0;
     case "nuvem-chave": {
       const url = await askHidden("Endereço do projeto (https://….supabase.co): ");
       if (!setCloud(cfg.dir, { url, key: await askHidden("Chave secreta (sb_secret_…): ") })) throw new Error("O endereço ou a chave não parecem certos. Nada foi salvo.");

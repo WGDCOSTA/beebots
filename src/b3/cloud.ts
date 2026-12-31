@@ -59,35 +59,52 @@ export function setCloud(dir: string, said: unknown): boolean {
   save(dir, { ...got.data, last: before?.url === got.data.url ? before.last : null });
   return true;
 }
+/** What is known of the tables: which ones they are, the copy that filled them, and the pieces already there. */
+const FILLED = z.object({ url: z.string(), made: z.string(), state: z.enum(["faltam", "antigas", "ok"]), at: z.number(), copy: z.number(), sent: z.record(z.string(), z.array(z.string())) });
+export type Filled = z.infer<typeof FILLED>;
+const filledFile = (dir: string) => join(dir, "nuvem-tabelas.json");
+/** Null when nothing is known, or it was of another project. */
+export function readTables(dir: string): Filled | null {
+  try {
+    const got = FILLED.parse(JSON.parse(readFileSync(filledFile(dir), "utf8")));
+    return got.url === readCloud(dir)?.url ? got : null;
+  } catch {
+    return null;
+  }
+}
+export const saveTables = (dir: string, filled: Filled): void => writePrivateJson(filledFile(dir), filled);
 export const clearCloud = (dir: string): void => rmSync(fileOf(dir), { force: true });
 
 type Fetch = typeof fetch;
-const REFUSED = "O Supabase recusou a chave. Confira se é a chave secreta (sb_secret_…) deste projeto.";
+export const REFUSED = "O Supabase recusou a chave. Confira se é a chave secreta (sb_secret_…) deste projeto.";
+
+/** One request to the project, tried again when it is the network or the service that failed. */
+export async function askCloud(place: Pick<Kept, "url" | "key">, tools: { fetch: Fetch; sleep: (ms: number) => Promise<void> }, method: string, path: string, body?: Uint8Array | object, headers: Record<string, string> = {}): Promise<Response> {
+  const raw = body instanceof Uint8Array;
+  for (let n = 1; ; n++) {
+    let wrong: string;
+    try {
+      const r = await tools.fetch(`${place.url}/${path}`, {
+        // The key goes to this address and to no other.
+        method, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { apikey: place.key, ...(body && { "content-type": raw ? "application/octet-stream" : "application/json" }), ...headers },
+        ...(body && { body: raw ? Buffer.from(body) : JSON.stringify(body) }),
+      });
+      if (r.status !== 429 && r.status < 500) return r;
+      wrong = `O Supabase respondeu com erro ${r.status}.`;
+    } catch {
+      wrong = "Sem resposta do Supabase. Veja a internet, e se o projeto não está pausado.";
+    }
+    if (n === TRIES) throw new Error(wrong);
+    await tools.sleep(2_000 * n);
+  }
+}
 
 /** The few requests to Storage that this needs. */
 class Bucket {
-  constructor(private place: Pick<Kept, "url" | "key">, private fetch: Fetch, private sleep: (ms: number) => Promise<void>) {}
+  constructor(private place: Pick<Kept, "url" | "key">, readonly fetch: Fetch, readonly sleep: (ms: number) => Promise<void>) {}
 
-  private async ask(method: string, path: string, body?: Uint8Array | object): Promise<Response> {
-    const raw = body instanceof Uint8Array;
-    for (let n = 1; ; n++) {
-      let wrong: string;
-      try {
-        const r = await this.fetch(`${this.place.url}/storage/v1/${path}`, {
-          // The key goes to this address and to no other.
-          method, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
-          headers: { apikey: this.place.key, ...(body && { "content-type": raw ? "application/octet-stream" : "application/json" }), ...(raw && { "x-upsert": "true" }) },
-          ...(body && { body: raw ? Buffer.from(body) : JSON.stringify(body) }),
-        });
-        if (r.status !== 429 && r.status < 500) return r;
-        wrong = `O Supabase respondeu com erro ${r.status}.`;
-      } catch {
-        wrong = "Sem resposta do Supabase. Veja a internet, e se o projeto não está pausado.";
-      }
-      if (n === TRIES) throw new Error(wrong);
-      await this.sleep(2_000 * n);
-    }
-  }
+  private ask = (method: string, path: string, body?: Uint8Array | object): Promise<Response> => askCloud(this.place, this, method, `storage/v1/${path}`, body, body instanceof Uint8Array ? { "x-upsert": "true" } : {});
   private async fail(r: Response): Promise<never> {
     const said = (await r.json().catch(() => null)) as { statusCode?: unknown; message?: unknown } | null;
     const code = Number(said?.statusCode ?? r.status);
@@ -174,8 +191,8 @@ interface Tools {
   fetch?: Fetch;
   sleep?: (ms: number) => Promise<void>;
 }
-const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-const placeOf = (dir: string) => readCloud(dir) ?? raise("Salve antes o endereço e a chave do Supabase na aba Dados.");
+export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+export const placeOf = (dir: string) => readCloud(dir) ?? raise("Salve antes o endereço e a chave do Supabase na aba Dados.");
 function raise(text: string): never {
   throw new Error(text);
 }
@@ -284,6 +301,7 @@ export interface CloudView {
   bytes: number;
   free: number;
   error: string | null;
+  tables: { state: Filled["state"]; at: number } | null;
 }
 
 /** Sends once after each copy, and again an hour after a failure. */
@@ -299,7 +317,7 @@ export class Cloud {
 
   async tick(): Promise<void> {
     const place = readCloud(this.d.dir);
-    if (!place || this.now() < this.retryAt || (listCopies(this.d.dest)[0]?.at ?? 0) <= (place.last?.copy ?? 0)) return;
+    if (!place || this.now() < this.retryAt || (listCopies(this.d.dest)[0]?.at ?? 0) <= Math.min(place.last?.copy ?? 0, readTables(this.d.dir)?.copy ?? 0)) return;
     await this.send();
   }
   send(): Promise<void> {
@@ -329,7 +347,7 @@ export class Cloud {
     this.error = null;
   }
   view(): CloudView {
-    const place = readCloud(this.d.dir);
-    return { on: place !== null, url: place?.url ?? null, busy: this.busy !== null, last: place?.last?.at ?? null, bytes: place?.last?.bytes ?? 0, free: FREE, error: place ? this.error : null };
+    const [place, tables] = [readCloud(this.d.dir), readTables(this.d.dir)];
+    return { tables: tables && { state: tables.state, at: tables.at }, on: place !== null, url: place?.url ?? null, busy: this.busy !== null, last: place?.last?.at ?? null, bytes: place?.last?.bytes ?? 0, free: FREE, error: place ? this.error : null };
   }
 }

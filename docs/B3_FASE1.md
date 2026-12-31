@@ -89,6 +89,20 @@ pnpm b3:cli nuvem-baixar
 
 O segundo comando termina mostrando o comando `restaurar` com o dia certo. Para enviar à mão: `pnpm b3:cli nuvem`.
 
+#### Tabelas no Supabase
+Além da cópia dos arquivos, os dados podem ir para tabelas, que você lê e pesquisa no site do Supabase.
+
+1. Com a chave salva, na aba **Dados**, em **Tabelas no Supabase**, aperte **Copiar o comando**. O mesmo texto está em `supabase/tabelas-b3.sql`.
+2. Abra o SQL Editor do projeto pelo link da tela, cole e aperte **Run**. A chave secreta não consegue criar tabelas; por isso este passo é seu.
+3. Volte e aperte **Copiar e enviar agora**. Depois disso, cada cópia manda só as linhas novas ou mudadas.
+
+- **O que vai:** pregões, sinais, resultados, decisões, ideias e lições das abelhas, votos do Jev, conversas, pareceres, placar, Oficina, laboratórios, notícias, preços de 1 minuto do mini índice e do mini dólar, ouro, forex, índices, e as ordens e negócios das abelhas de cripto. A tabela `estudos` guarda os resultados dos testes com IA de 31/12/2026.
+- **O que fica só na cópia dos arquivos:** o que pesa demais para o plano grátis ou é público, como os agressores segundo a segundo, cada decisão das abelhas de cripto e as cotações diárias da B3.
+- **Para ler sem conhecer os dados por dentro:** `ver_placar`, `ver_votos_do_jev` e `ver_resultados_das_abelhas`, com o horário de Brasília.
+- **Ninguém de fora lê:** as tabelas ficam fechadas para as chaves públicas do projeto. O programa só acrescenta e atualiza linhas, nunca apaga.
+- **As tabelas são um espelho para leitura.** O que traz tudo de volta em outro computador é a cópia dos arquivos.
+- **Quando o programa mudar**, a tela avisa e pede para rodar o comando de novo. Ele não apaga nada.
+
 Se algo parar, abra o atalho de novo: ele só religa o que não estiver funcionando.
 
 | Situação do ativo | Significado |

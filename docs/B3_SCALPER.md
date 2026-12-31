@@ -322,6 +322,33 @@ O sinal existe só no mini dólar, e nos primeiros 60% ele não aparece. As regr
 
 Uma primeira versão desta prova, do mesmo dia, mandou ao Jev a distância errada até o stop. Os números dela foram trocados por estes; a conclusão não mudou.
 
+### Os 42 indicadores decididos por IA (31/12/2026)
+
+Aqui a IA não aprova o sinal de uma abelha: ela mesma decide. A cada 30 minutos, das 10:00 até 1h30 antes do fim, cada juiz recebeu a leitura dos 42 indicadores e de 31 padrões (engolfo, martelo, topo duplo, rompimento, falso rompimento, abertura com salto e outros) e disse compra, venda ou fora. Nunca viu a data nem o preço.
+
+- **Probabilidades:** nos primeiros 60% dos pregões foi contado quantas vezes o preço estava mais alto uma hora depois de cada leitura e de cada padrão, e nas 200 situações mais parecidas. Quase todos os juízes receberam esses números; o Jev foi testado com e sem eles.
+- **A operação, igual para todos:** entra na abertura do candle seguinte, stop do tamanho de uma faixa típica de 30 minutos, alvo de 1,5 vez o stop, saída em até uma hora, com taxas e escorregão.
+- **A prova são os 40% finais:** mini índice de julho de 2022 a outubro de 2023 (137 pregões) e mini dólar de agosto de 2019 a janeiro de 2021 (364 pregões). O critério foi escrito antes: menos de 0,6% de chance de ser sorte e lucro nos dois ativos. **Nenhum passou.**
+
+Um terço das notas, as mais fortes, com 1 contrato e depois dos custos. No placar das famílias entra mais de um terço, porque muitas notas empatam:
+
+| Juiz | Mini índice: operações, acerto, líquido | Mini dólar: operações, acerto, líquido | Chance de ser sorte |
+|---|---|---|---|
+| Placar das famílias, sem IA | 1.055, 46%, −R$ 2.844 | 3.061, 44%, −R$ 42.136 | 1,4% |
+| Jev 1.16, só as leituras | 577, 43%, −R$ 3.276 | 1.745, 43%, −R$ 23.848 | 2,5% |
+| GLM (amostra) | 76, 54%, +R$ 128 | 244, 46%, −R$ 2.226 | 6,8% |
+| Conta estatística, sem IA | 531, 46%, −R$ 4.812 | 1.727, 45%, −R$ 23.035 | 20% |
+| ChatGPT (amostra) | 70, 44%, −R$ 899 | 177, 44%, −R$ 3.135 | 46% |
+| Situações parecidas, sem IA | 571, 47%, −R$ 2.970 | 1.764, 42%, −R$ 30.809 | 55% |
+| Jev 1.16, com as probabilidades | 566, 44%, −R$ 6.160 | 1.925, 43%, −R$ 32.320 | 67% |
+| Kimi (amostra) | 69, 35%, −R$ 1.822 | 132, 44%, −R$ 1.772 | 72% |
+
+- **Por que não funciona:** as probabilidades ficam perto da metade. Das leituras e padrões que apareceram 200 vezes ou mais, o mais desequilibrado foi para um lado em 57% das vezes (fundo duplo no mini índice, e mercado andando no Choppiness), e com mais de 300 contas algumas ficam assim por acaso. Os custos pedem mais do que isso.
+- **Mais contratos não consertam:** de 1 a 5 contratos pela força da nota, com até R$ 2.000 de perda no stop, o prejuízo cresceu nos dois ativos para todos os juízes, menos o GLM no mini índice (+R$ 648 em 76 operações, pouco para concluir).
+- **Limites:** ChatGPT, Kimi e GLM julgaram de 445 a 875 momentos, contra 6.928 do Jev, e uma vantagem pequena poderia escapar. São anos antigos, sem agressores nem livro de ofertas.
+
+Por isso nenhuma tela mostra esta decisão como sinal. As leituras e o histórico de cada indicador continuam em `#/b3/indicadores`.
+
 ### O placar: você, o Claude e o contrário do Claude
 
 `#/b3/placar` compara, por contrato e com os custos, as operações do dono, os sinais do Claude e o que daria fazer o contrário deles.

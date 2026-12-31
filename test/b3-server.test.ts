@@ -298,7 +298,7 @@ describe("B3 server", () => {
   });
 
   it("turns the phone on, tests it and copies, for the owner only", async () => {
-    for (const [m, p] of [["GET", "/b3/avisos"], ["POST", "/b3/avisos/celular"], ["POST", "/b3/avisos/teste"], ["POST", "/b3/avisos/copia"], ["POST", "/b3/avisos/nuvem"]] as const) expect((await call(m, p, {}, "{}")).status).toBe(401);
+    for (const [m, p] of [["GET", "/b3/avisos"], ["GET", "/b3/avisos/tabelas"], ["POST", "/b3/avisos/celular"], ["POST", "/b3/avisos/teste"], ["POST", "/b3/avisos/copia"], ["POST", "/b3/avisos/nuvem"]] as const) expect((await call(m, p, {}, "{}")).status).toBe(401);
     const s = await session();
     expect(JSON.parse((await call("GET", "/b3/avisos", s)).body)).toMatchObject({ phone: { topic: null }, copies: { last: null, apart: false } });
     expect((await call("POST", "/b3/avisos/celular", s, '{"on":"sim"}')).status).toBe(400);
@@ -312,6 +312,7 @@ describe("B3 server", () => {
     const { body: answer } = await call("POST", "/b3/avisos/nuvem", s, JSON.stringify({ url: "https://abcdefghijklmnopqrst.supabase.co/", key: "sb_secret_abcdefghijklmnop" }));
     expect(JSON.parse(answer)).toMatchObject({ cloud: { on: true, url: "https://abcdefghijklmnopqrst.supabase.co" } });
     expect(answer).not.toContain("sb_secret_");
+    expect(JSON.parse((await call("GET", "/b3/avisos/tabelas", s)).body).sql).toContain('create table if not exists public."sinais_live_results"');
     expect(JSON.parse((await call("POST", "/b3/avisos/nuvem", s, '{"apagar":true}')).body)).toMatchObject({ cloud: { on: false } });
     expect(copies).toBe(2); // asked for, and then the first one to be sent
     expect((await call("POST", "/b3/avisos/teste", { ...s, origin: "http://outro.site" })).status).toBe(403);

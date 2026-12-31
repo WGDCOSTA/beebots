@@ -10,7 +10,7 @@ interface Key {
 interface Care {
   phone: { topic: string | null; last: { at: number; error: string | null } | null };
   copies: { dest: string; apart: boolean; busy: boolean; last: number | null; days: number; error: string | null };
-  cloud: { on: boolean; url: string | null; busy: boolean; last: number | null; bytes: number; free: number; error: string | null };
+  cloud: { on: boolean; url: string | null; busy: boolean; last: number | null; bytes: number; free: number; error: string | null; tables: { state: "faltam" | "antigas" | "ok"; at: number } | null };
   news: Key;
   note: Key;
   jev: Key;
@@ -173,6 +173,7 @@ function CloudCard({ cloud, busy, save }: { cloud: Care["cloud"]; busy: Action |
               Apagar a chave
             </button>
           </div>
+          <CloudTables url={cloud.url!} tables={cloud.tables} />
         </>
       ) : (
         <form
@@ -194,6 +195,51 @@ function CloudCard({ cloud, busy, save }: { cloud: Care["cloud"]; busy: Action |
       )}
       <p className="b3-muted">Não vão as senhas, as chaves nem o canal do celular. A chave secreta abre o projeto inteiro: ela fica só neste computador. Use um projeto só para o Beebots.</p>
     </article>
+  );
+}
+
+/** The tables that can be read on Supabase's site. Only the owner can make them there; the program fills them. */
+function CloudTables({ url, tables }: { url: string; tables: Care["cloud"]["tables"] }) {
+  const [copied, setCopied] = useState<"sim" | "nao" | null>(null);
+  const project = new URL(url).hostname.split(".")[0];
+  const copy = async () => {
+    try {
+      const r = await fetch("/b3/avisos/tabelas", { cache: "no-store" });
+      if (!r.ok) throw new Error();
+      await navigator.clipboard.writeText(((await r.json()) as { sql: string }).sql);
+      setCopied("sim");
+    } catch {
+      setCopied("nao");
+    }
+  };
+  return (
+    <section aria-labelledby="b3-cloud-tables">
+      <h3 id="b3-cloud-tables">Tabelas no Supabase</h3>
+      <p>
+        <strong>{!tables ? "○ Serão conferidas no próximo envio" : tables.state === "ok" ? `● Preenchidas em ${at(tables.at)}` : tables.state === "faltam" ? "▲ Ainda não foram criadas" : "▲ O programa mudou: faltam partes novas"}</strong>
+      </p>
+      {tables?.state !== "ok" && (
+        <>
+          <p>Com elas, você lê e pesquisa no site do Supabase os sinais, resultados, votos, conversas e testes. Só você pode criá-las:</p>
+          <ol>
+            <li>
+              <button type="button" onClick={() => void copy()}>
+                Copiar o comando
+              </button>{" "}
+              <span role="status">{copied === "sim" ? "● Copiado." : copied === "nao" ? "■ Não foi possível copiar. O mesmo texto está em supabase/tabelas-b3.sql, na pasta do programa." : ""}</span>
+            </li>
+            <li>
+              Abra o{" "}
+              <a href={`https://supabase.com/dashboard/project/${project}/sql/new`} target="_blank" rel="noreferrer">
+                SQL Editor do seu projeto
+              </a>
+              , cole e aperte Run.
+            </li>
+            <li>Volte aqui e aperte “Copiar e enviar agora”. Depois disso elas se atualizam sozinhas, a cada cópia.</li>
+          </ol>
+        </>
+      )}
+    </section>
   );
 }
 
