@@ -1,7 +1,7 @@
 // The safety copy. The small databases, whole, in a folder per day; the laboratories and the files that B3 takes off
 // its site after a month, once each, brought up to date. No secret goes: neither the password nor the phone's channel.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { b3Date, b3Time } from "./calendar.js";
 
@@ -10,7 +10,9 @@ const LABS = ["scalp", "diario"].map((n) => `${n}.sqlite`);
 const FOLDERS = ["negocios", "agressao", "emendas", "regras"];
 const FILES = ["ajustes.csv", "noticias.json", "controles.json"];
 /** Written last: a folder without it is a copy that did not finish. */
-const DONE = "completa.json";
+export const DONE = "completa.json";
+/** The memory of the crypto bees, which another engine writes. */
+const CRYPTO = "cripto";
 const KEEP_DAYS = 7;
 const KEEP_MONTHS = 12;
 const CLOSED = "18:40";
@@ -21,7 +23,7 @@ export interface Copy {
   date: string;
   at: number;
 }
-type Place = { dir: string; dest: string };
+type Place = { dir: string; dest: string; crypto?: string[] };
 
 const textOf = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
@@ -80,7 +82,7 @@ const filesIn = (dir: string) => [
 ];
 
 /** Throws at the end when something could not be copied. The rest is copied all the same. */
-export function makeCopy({ dir, dest, now }: Place & { now: number }): void {
+export function makeCopy({ dir, dest, now, crypto = [] }: Place & { now: number }): void {
   if (`${resolve(dest)}${sep}`.startsWith(`${resolve(dir)}${sep}`)) throw new Error("A pasta das cópias não pode ficar dentro da pasta dos dados.");
   const daily = DAILY.filter((f) => existsSync(join(dir, f)));
   if (!daily.length) throw new Error("Ainda não há dados para copiar.");
@@ -96,14 +98,21 @@ export function makeCopy({ dir, dest, now }: Place & { now: number }): void {
   };
   for (const f of daily) attempt(f, () => copyDb(join(dir, f), join(day, f)));
   for (const f of LABS) if (existsSync(join(dir, f))) attempt(f, () => mirror(join(dir, f), join(dest, "arquivos", f), copyDb, false));
+  for (const f of crypto) if (existsSync(f)) attempt(basename(f), () => mirror(f, join(dest, "arquivos", CRYPTO, basename(f)), copyDb, false));
   for (const f of filesIn(dir)) attempt(f, () => mirror(join(dir, f), join(dest, "arquivos", f), copyFile, true));
   if (wrong.length) throw new Error(`${wrong.slice(0, 3).join("; ")}${wrong.length > 3 ? ` e mais ${wrong.length - 3}` : ""}`);
   put(join(day, DONE), (tmp) => writeFileSync(tmp, JSON.stringify({ at: now })));
 
   const copies = listCopies(dest);
-  const months = new Map(copies.map((c) => [c.date.slice(0, 7), c.date]).reverse() as Array<[string, string]>);
-  const keep = new Set([...copies.slice(0, KEEP_DAYS).map((c) => c.date), ...[...months.values()].sort().slice(-KEEP_MONTHS)]);
+  const keep = keptDays(copies.map((c) => c.date));
   for (const c of copies) if (!keep.has(c.date)) rmSync(join(dest, "dias", c.date), { recursive: true, force: true });
+}
+
+/** The last days, and the last one of each month. */
+export function keptDays(dates: string[]): Set<string> {
+  const all = [...dates].sort();
+  const months = new Map(all.map((d) => [d.slice(0, 7), d]));
+  return new Set([...all.slice(-KEEP_DAYS), ...[...months.values()].slice(-KEEP_MONTHS)]);
 }
 
 /** The newest first. */
@@ -124,7 +133,7 @@ export function listCopies(dest: string): Copy[] {
 }
 
 /** With the program closed. What the day replaces is put aside, never deleted; a laboratory is touched only when missing or broken. */
-export function restoreCopy({ dir, dest, now, date }: Place & { now: number; date?: string }): { date: string; aside: string } {
+export function restoreCopy({ dir, dest, now, date, crypto = [] }: Place & { now: number; date?: string }): { date: string; aside: string } {
   const copies = listCopies(dest);
   if (!copies.length) throw new Error(`Não há cópia em ${dest}.`);
   const copy = date ? copies.find((c) => c.date === date) : copies[0];
@@ -132,7 +141,8 @@ export function restoreCopy({ dir, dest, now, date }: Place & { now: number; dat
   const day = join(dest, "dias", copy.date);
   const labs = LABS.filter((f) => existsSync(join(dest, "arquivos", f)) && !sound(join(dir, f)));
   const back = [...DAILY.filter((f) => existsSync(join(day, f))).map((f) => [f, join(day, f)] as const), ...labs.map((f) => [f, join(dest, "arquivos", f)] as const)];
-  for (const [f, from] of back) if (!sound(from)) throw new Error(`A cópia de ${f} está com defeito. Nada foi alterado. Tente outro dia: ${copies.map((c) => c.date).join(", ")}.`);
+  const lost = crypto.map((f) => [f, join(dest, "arquivos", CRYPTO, basename(f))] as const).filter(([f, from]) => existsSync(from) && !sound(f));
+  for (const [f, from] of [...back, ...lost]) if (!sound(from)) throw new Error(`A cópia de ${f} está com defeito. Nada foi alterado. Tente outro dia: ${copies.map((c) => c.date).join(", ")}.`);
 
   let aside = join(dir, `antes-de-restaurar-${now}`);
   for (let i = 2; existsSync(aside); i++) aside = join(dir, `antes-de-restaurar-${now}-${i}`);
@@ -141,6 +151,11 @@ export function restoreCopy({ dir, dest, now, date }: Place & { now: number; dat
     // The journal of the old file must not be read into the new one.
     for (const x of ["", "-wal", "-shm"]) if (existsSync(join(dir, f + x))) renameSync(join(dir, f + x), join(aside, f + x));
     copyFile(from, join(dir, f));
+  }
+  for (const [f, from] of lost) {
+    mkdirSync(join(aside, CRYPTO), { recursive: true });
+    for (const x of ["", "-wal", "-shm"]) if (existsSync(f + x)) renameSync(f + x, join(aside, CRYPTO, basename(f) + x));
+    copyFile(from, f);
   }
   const kept = join(dest, "arquivos");
   for (const f of filesIn(kept)) if (!existsSync(join(dir, f))) copyFile(join(kept, f), join(dir, f));

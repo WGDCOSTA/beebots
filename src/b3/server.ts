@@ -57,6 +57,7 @@ import type { SceneBook } from "./stats/scenes.js";
 import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
+import type { Cloud } from "./cloud.js";
 import type { Ingest } from "./ingest.js";
 import type { Journal } from "./journal.js";
 import type { B3Market } from "./market.js";
@@ -89,7 +90,7 @@ const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b
 
 const BROKEN = "Salve os limites primeiro: o arquivo das suas escolhas está com defeito.";
 export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; jev: SecondVote; jevKey: NewsKey; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
-  scenes: SceneBook; phone: Phone; copier: Copier; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
+  scenes: SceneBook; phone: Phone; copier: Copier; cloud: Cloud; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -185,6 +186,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/celular":
       case "POST /b3/avisos/teste":
       case "POST /b3/avisos/copia":
+      case "POST /b3/avisos/nuvem":
       case "POST /b3/avisos/noticias":
       case "POST /b3/avisos/nota":
       case "POST /b3/avisos/openai":
@@ -353,8 +355,16 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       await tryIt();
     }
     if (path.endsWith("/teste")) await d.phone.send({ title: "Beebots B3", message: "Teste: os avisos chegam neste celular." });
-    if (path.endsWith("/copia")) await d.copier.copy();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, jev: { on: d.jevKey.get() !== null, error: d.jev.errorNow() }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
+    if (path.endsWith("/nuvem")) {
+      const body = (await readJson(req, 1024).catch(() => null)) as { apagar?: unknown } | null;
+      if (body?.apagar === true) d.cloud.clear();
+      else if (!d.cloud.set(body)) return send(res, 400, { error: "invalid key" });
+    }
+    // The answer does not wait for the sending, which may take long.
+    const { on } = d.cloud.view();
+    if (path.endsWith("/copia") || (path.endsWith("/nuvem") && on && !d.copier.view().last)) await d.copier.copy();
+    if (on && (path.endsWith("/copia") || path.endsWith("/nuvem"))) void d.cloud.send();
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), cloud: d.cloud.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, jev: { on: d.jevKey.get() !== null, error: d.jev.errorNow() }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
   }
 
   /** The owner asked for the opinions. They come later, one by one, in the view of the panel. */

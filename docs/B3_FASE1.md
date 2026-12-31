@@ -1,7 +1,3 @@
-
-
-
-
 # Beebots B3, fase 1: dados ao vivo
 
 Para usar a ProfitDLL em vez do MetaTrader 5, leia também [B3_PROFITDLL.md](B3_PROFITDLL.md). O teste de estratégias com dados diários está em [B3_DIARIO.md](B3_DIARIO.md), e o de operações curtas em [B3_SCALPER.md](B3_SCALPER.md).
@@ -59,7 +55,7 @@ navegador só libera o som quando você clica em qualquer lugar.
 
 ### Cópia de segurança
 É feita sozinha depois de cada pregão (ou quando você abrir o programa de novo) e também no fim do `pnpm b3:scalp diario`. Guarda o diário, as leituras, os testes e os arquivos
-de negócios da B3, que saem do ar em cerca de um mês. Ficam os últimos 7 dias e o último de cada mês. A senha da tela e o canal do celular não são copiados.
+de negócios da B3, que saem do ar em cerca de um mês. Ficam os últimos 7 dias e o último de cada mês. A memória das abelhas de cripto vai junto. A senha da tela, as chaves e o canal do celular não são copiados.
 Os arquivos dos anos antigos também não: baixe de novo com `pnpm b3:scalp antigos`.
 
 **Sem mudar nada, a cópia fica no mesmo disco** (`data\b3-copias`) e se perde se ele quebrar. Para usar um pen drive, um HD externo ou uma pasta
@@ -71,6 +67,27 @@ setx B3_COPIA_DIR "D:\beebots-copias"
 
 Para trazer uma cópia de volta, feche o motor e o leitor e rode `pnpm b3:cli restaurar`, ou `pnpm b3:cli restaurar --dia 2026-12-28`. O que havia antes não é apagado: fica
 em uma pasta `antes-de-restaurar-…`, dentro de `data\b3`. Em um computador novo, instale o Beebots, defina o mesmo `B3_COPIA_DIR` e rode esse comando.
+Feche também o motor de cripto: a memória dele só volta se estiver faltando ou com defeito.
+
+### Cópia no Supabase
+Depois de cada cópia, o que for novo pode ir para um espaço privado (`beebots-copias`) do seu próprio projeto no Supabase. Assim, os dados sobrevivem ao computador.
+
+1. No Supabase, crie um projeto **só para o Beebots**. Em **Settings**, **API Keys**, crie uma chave secreta (`sb_secret_…`).
+2. No Beebots B3, aba **Dados**, **Cópia no Supabase**, cole o endereço do projeto e a chave. O primeiro envio começa na hora.
+
+- **O que vai:** as mesmas coisas da cópia de segurança, comprimidas. Senhas e chaves não vão. A chave secreta abre o projeto inteiro: fica só neste computador, em `nuvem.json`. Nunca a cole em conversas nem no código.
+- **Envio cortado não estraga nada:** a cópia anterior continua inteira até a nova terminar. Na volta, cada arquivo é conferido.
+- **Espaço:** o plano grátis guarda 1 GB. Um mês de pregões usa perto de 90 MB, então ele pode encher em cerca de um ano; a tela avisa aos 80%. Projeto grátis sem uso por alguns dias é pausado pelo Supabase; se acontecer, reative-o no site.
+- **Dois computadores:** só um envia para cada projeto. Uma instalação nova não apaga a cópia da antiga: ela é recusada até você trazer a cópia de volta.
+
+Em um computador novo, com o Beebots instalado e fechado:
+
+```
+pnpm b3:cli nuvem-chave
+pnpm b3:cli nuvem-baixar
+```
+
+O segundo comando termina mostrando o comando `restaurar` com o dia certo. Para enviar à mão: `pnpm b3:cli nuvem`.
 
 Se algo parar, abra o atalho de novo: ele só religa o que não estiver funcionando.
 

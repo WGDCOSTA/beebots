@@ -9,6 +9,7 @@ import { log } from "../log.js";
 import { redactString } from "../redact.js";
 import { readAuth } from "./auth.js";
 import { Copier } from "./backup.js";
+import { Cloud } from "./cloud.js";
 import { b3Date, phaseAt, sessionOn } from "./calendar.js";
 import { loadB3Config } from "./config.js";
 import { NIGHT } from "./admin.js";
@@ -63,6 +64,8 @@ const DAY_MS = 86_400_000;
 const MOVE_MS = 10 * 60_000;
 const COPY_CHECK_MS = 60_000;
 const COPY_TIMEOUT_MS = 10 * 60_000;
+/** The first one takes everything, on the connection of a home. */
+const CLOUD_TIMEOUT_MS = 2 * 3_600_000;
 const toolAt = (name: string) => fileURLToPath(new URL(`../tools/${name}${import.meta.url.endsWith(".ts") ? ".ts" : ".js"}`, import.meta.url));
 const CLI = toolAt("b3");
 const TRIAL_TIMEOUT_MS = 3 * 60_000;
@@ -110,14 +113,17 @@ function main(): void {
     alerts.send(`B3: ${text}`);
     void phone.send({ title: "Beebots B3: atenção", message: text });
   };
-  const copier = new Copier({ ...cfg.copies, tell: (text) => tell(redactString(text)), run: async () => {
+  const outside = (command: string, timeout: number) => async () => {
     try {
-      await promisify(execFile)(process.execPath, [...process.execArgv, CLI, "copia"], { timeout: COPY_TIMEOUT_MS, windowsHide: true });
+      await promisify(execFile)(process.execPath, [...process.execArgv, CLI, command], { timeout, windowsHide: true });
     } catch (err) {
       const said = String((err as { stderr?: string }).stderr ?? "").trim().split("\n").at(-1);
-      throw new Error(said || "a cópia não terminou");
+      throw new Error(redactString(said || "a cópia não terminou"));
     }
-  } });
+  };
+  const copier = new Copier({ ...cfg.copies, tell, run: outside("copia", COPY_TIMEOUT_MS) });
+  const cloud = new Cloud({ dir: cfg.dir, dest: cfg.copies.dest, tell, run: outside("nuvem", CLOUD_TIMEOUT_MS) });
+  const copy = () => void copier.tick().then(() => cloud.tick());
   store.prune(Date.now());
 
   const file = join(cfg.dir, "sinais.sqlite");
@@ -225,10 +231,10 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
-    void copier.tick();
+    copy();
   });
   server.on("error", (err: NodeJS.ErrnoException) => {
     store.close();
@@ -240,7 +246,7 @@ function main(): void {
     const open = ASSETS.some((a) => phaseAt(a.kind, now) === "open");
     for (const w of watch.check(market.snapshot().warnings, open)) tell(w);
   }, CHECK_MS);
-  const copies = setInterval(() => void copier.tick(), COPY_CHECK_MS);
+  const copies = setInterval(copy, COPY_CHECK_MS);
   const prune = setInterval(() => store.prune(Date.now()), DAY_MS);
 
   let stopping = false;

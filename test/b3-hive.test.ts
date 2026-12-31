@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { BrainError } from "../src/brains/llm.js";
 import { b3Time } from "../src/b3/calendar.js";
-import { ideaOf, mostOf, questionOf, speechOf, strange, type Told, type Topic } from "../src/b3/hive/council.js";
+import { checkedBy, ideaId, lessonId, type Check } from "../src/b3/hive/checks.js";
+import { checksOf, ideaOf, mostOf, questionOf, speechOf, strange, type Told, type Topic } from "../src/b3/hive/council.js";
 import { factsOf, type Past } from "../src/b3/hive/facts.js";
 import { Hive } from "../src/b3/hive/hive.js";
 import { suggestionsOf } from "../src/b3/hive/ideas.js";
@@ -119,7 +120,9 @@ describe("what the bees tell each other", () => {
   });
 });
 
-const told = (text: string, more: Partial<Told> = {}): Told => ({ to: null, text, lesson: null, idea: null, bees: [], model: "m", usd: 0.02, ...more });
+const told = (text: string, more: Partial<Told> = {}): Told => ({ to: null, text, lesson: null, idea: null, bees: [], checks: [], model: "m", usd: 0.02, ...more });
+const yes = (id: string, why = "Os dados mostram isso."): Check => ({ id, agree: true, why });
+const no = (id: string, why = "A Aurora mostra o contrário."): Check => ({ id, agree: false, why });
 function setup(answers: Partial<Record<Who, Told | Error>>, { days = [day(D1, [entry(MOLA, D1, "10:00", 1, 100)]), day(D1, [], { asset: "WDO" })], path = ":memory:", most = 0.1, chosen = () => null, ideas = {} }: { days?: DiaryDay[]; path?: string; most?: number; chosen?: (m: string) => Who | null; ideas?: Partial<Past> } = {}) {
   const s = {
     now: b3Time(D1, "21:30"), days, stamp: "1", answers, asked: [] as Array<[Who, Topic]>, logs: [] as string[],
@@ -214,7 +217,7 @@ describe("the talk of the AIs", () => {
 
   it("remembers the lessons and what was said after closing, and gives them to the next session", async () => {
     const path = join(mkdtempSync(join(tmpdir(), "hive-")), "colmeia.sqlite");
-    const s = setup({ claude: told("Um.", { lesson: "Vale ver a Mola de manhã." }) }, { path });
+    const s = setup({ claude: told("Um.", { lesson: "Vale ver a Mola de manhã." }), openai: told("Dois.", { checks: [yes(lessonId("claude", null))] }) }, { path });
     s.hive.setCeiling(1);
     await s.go();
     s.hive.stop();
@@ -222,9 +225,9 @@ describe("the talk of the AIs", () => {
     s.days = [...s.days, day(D2), day(D2, [], { asset: "WDO" })];
     s.now = b3Time(D2, "21:30");
     const v = await s.go();
-    expect(s.asked.at(-1)![1]).toMatchObject({ date: D2, lessons: [{ date: D1, brain: "claude", text: "Vale ver a Mola de manhã." }] });
+    expect(s.asked.find(([, t]) => t.date === D2)![1]).toMatchObject({ lessons: [{ date: D1, brain: "claude", text: "Vale ver a Mola de manhã.", state: "confirmada" }] });
     expect(v.talks.map((t) => t.date)).toEqual([D2, D1]);
-    expect(v.talks[1]!.messages.at(-1)).toMatchObject({ from: "claude", kind: "opiniao", text: "Um." });
+    expect(v.talks[1]!.messages).toContainEqual(expect.objectContaining({ from: "claude", kind: "opiniao", text: "Um." }));
   });
 
   it("marks the numbers that were not in the data", async () => {
@@ -245,9 +248,60 @@ describe("the talk of the AIs", () => {
   });
 });
 
+describe("the AIs check each other", () => {
+  const [CLAUDE, OF_MOLA] = [lessonId("claude", null), lessonId("claude", MOLA)];
+  const many = [day(D1, Array.from({ length: 30 }, () => entry(MOLA, D1, "10:00", 1, 100))), day(D1, [], { asset: "WDO" })];
+  const chosen = (): Who => "claude";
+  const teacher = told("Um.", { lesson: "Ver a manhã.", idea: { id: `${MOLA}~magitado`, why: "Ganhou 30 de 30." }, bees: [{ method: MOLA, text: "Ganhei.", lesson: "Olhar a manhã." }] });
+
+  it("needs more of the others to agree than to disagree", () => {
+    const by = (...agree: boolean[]) => checkedBy("x", agree.map((a, i) => ({ brain: (["openai", "kimi", "zai"] as const)[i]!, checks: [a ? yes("x") : no("x")] }))).state;
+    expect([by(), by(true), by(false), by(true, false), by(true, true, false), by(true, false, false)]).toEqual(["espera", "confirmada", "contestada", "contestada", "confirmada", "contestada"]);
+  });
+
+  it("asks in the second round, about the first, and never about one's own", async () => {
+    const s = setup({ claude: teacher, openai: told("Dois.") }, { days: many, chosen });
+    s.hive.setCeiling(2);
+    await s.go();
+    const asked = (w: Who, round: number) => s.asked.find(([x, t]) => x === w && t.round === round)![1];
+    expect(s.asked.filter(([, t]) => t.round === 1).every(([, t]) => t.check.length === 0)).toBe(true);
+    expect(asked("openai", 2).check.map((c) => c.id).sort()).toEqual([ideaId("claude"), CLAUDE, OF_MOLA].sort());
+    expect(asked("claude", 2).check).toEqual([]);
+    const { conferir } = JSON.parse(questionOf("openai", asked("openai", 2)).user) as { conferir: Array<{ codigo: string; tipo: string }> };
+    expect(conferir.map((c) => c.codigo)).toEqual(["c1", "c2", "c3"]);
+    expect(checksOf([{ code: "C2", agree: false, why: "Não." }, { code: "c2", agree: true, why: "Sim." }, { code: "c9", agree: true, why: "?" }], asked("openai", 2))).toEqual([{ id: asked("openai", 2).check[1]!.id, agree: false, why: "Não." }]);
+  });
+
+  it("keeps the confirmed for later sessions, and shows the contested without passing it on or testing it", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "hive-")), "colmeia.sqlite");
+    const s = setup({ claude: teacher, openai: told("Dois.", { checks: [yes(OF_MOLA), no(CLAUDE), no(ideaId("claude"))] }) }, { days: many, chosen, path });
+    s.hive.setCeiling(2);
+    const v = await s.go();
+    expect(v.lessons.map((l) => [l.text, l.state, l.checks.map((c) => c.brain)])).toEqual(expect.arrayContaining([["Olhar a manhã.", "confirmada", ["openai"]], ["Ver a manhã.", "contestada", ["openai"]]]));
+    expect(v.lessons).toHaveLength(2);
+    expect(v.talks[0]!.messages.find((m) => m.idea)!.idea).toMatchObject({ state: "contestada", checks: [{ brain: "openai", agree: false }] });
+    expect(suggestionsOf(path)).toEqual([]);
+    expect(s.hive.graph.out(`bee:${MOLA}`, "learned")).toHaveLength(1);
+    expect(s.hive.graph.out("brain:claude", "learned")).toEqual([]);
+    s.days = [...s.days, day(D2), day(D2, [], { asset: "WDO" })];
+    s.now = b3Time(D2, "21:30");
+    s.stamp = "2";
+    await s.go();
+    const next = s.asked.find(([w, t]) => w === "claude" && t.date === D2)![1];
+    expect(next.lessons).toEqual([]);
+    expect(next.mine.find((b) => b.method === MOLA)!.lessons).toEqual(["Olhar a manhã."]);
+  });
+
+  it("does not count a check with a number that is not in the data", async () => {
+    const s = setup({ claude: teacher, openai: told("Dois.", { checks: [yes(CLAUDE, "Acerta 73% das vezes.")] }) }, { days: many, chosen });
+    s.hive.setCeiling(2);
+    expect((await s.go()).lessons.find((l) => l.bee === null)).toMatchObject({ state: "espera", checks: [] });
+  });
+});
+
 describe("the memory's graph", () => {
   it("is written again without piling up, and keeps facts apart from what was said", async () => {
-    const s = setup({ claude: told("Um.", { lesson: "Lição." }) });
+    const s = setup({ claude: told("Um.", { lesson: "Lição." }), openai: told("Dois.", { checks: [yes(lessonId("claude", null))] }) });
     s.hive.setCeiling(1);
     await s.go();
     const before = s.hive.graph.stats();
@@ -291,7 +345,7 @@ describe("what the AIs suggest testing", () => {
   });
 
   it("a wrong suggestion does not spoil an answer that was paid", () => {
-    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } });
+    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], check: [], round: 1, open: { bees: [], tried: [] } });
     expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null, idea: { bee: 3 } })).toMatchObject({ comment: "Oi.", idea: null });
     expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null })).toMatchObject({ idea: null });
   });
@@ -303,8 +357,8 @@ describe("what the AIs suggest testing", () => {
     s.hive.setCeiling(2);
     const v = await s.go();
     const ideas = v.talks[0]!.messages.filter((m) => m.kind === "opiniao").map((m) => m.idea);
-    expect(ideas).toContainEqual({ label: "Mola, só com mercado agitado", why: "Ganhou 30 de 30.", state: "espera" });
-    expect(ideas).toContainEqual({ label: "Mola, stop 2 vezes", why: "Acerta 73% assim.", state: "recusada" });
+    expect(ideas).toContainEqual({ label: "Mola, só com mercado agitado", why: "Ganhou 30 de 30.", state: "espera", checks: [] });
+    expect(ideas).toContainEqual({ label: "Mola, stop 2 vezes", why: "Acerta 73% assim.", state: "recusada", checks: [] });
     expect(s.asked.at(-1)![1].said.some((x) => x.idea === `${MOLA}~magitado`)).toBe(true);
     s.hive.stop();
     const out = suggestionsOf(path);
@@ -315,7 +369,7 @@ describe("what the AIs suggest testing", () => {
 
 describe("the question", () => {
   const p = past([day(D1, [entry(MOLA, D1, "10:00", 1, 100)])]);
-  const topic: Topic = { date: D1, facts: factsOf(p), notes: notesOf(D1, p), lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } };
+  const topic: Topic = { date: D1, facts: factsOf(p), notes: notesOf(D1, p), lessons: [], said: [], mine: [], check: [], round: 1, open: { bees: [], tried: [] } };
 
   it("calls the bees by name and carries only what was measured", () => {
     const q = JSON.parse(questionOf("claude", topic).user) as { memoria: { abelhas: Array<{ nome: string }> }; recados_de_hoje: Array<{ de: string }> };
@@ -356,11 +410,12 @@ describe("the voice of each bee", () => {
     expect(s.asked.find(([w]) => w === "openai")![1].open.bees).toEqual([]);
     expect(c2!.mine.some((b) => b.speaks)).toBe(false);
     expect(v.talks[0]!.messages.filter((m) => m.by).map((m) => [m.from, m.by, m.strange])).toEqual(expect.arrayContaining([[MOLA, "claude", []], [AURORA, "openai", ["73"]]]));
-    expect(v.lessons).toContainEqual({ date: D1, brain: "claude", text: "Olhar a manhã.", bee: MOLA });
+    expect(v.lessons).toContainEqual({ date: D1, brain: "claude", text: "Olhar a manhã.", bee: MOLA, state: "espera", checks: [] });
     // A lesson with a made-up number is not kept.
     expect(v.lessons.some((l) => l.bee === AURORA)).toBe(false);
     expect(c2!.lessons).toEqual([]);
-    expect(c2!.mine.find((b) => b.method === MOLA)!.lessons).toContain("Olhar a manhã.");
+    // Nor given to anyone before another AI confirms it.
+    expect(c2!.mine.find((b) => b.method === MOLA)!.lessons).toEqual([]);
   });
 
   it("ignores a line for a bee of another AI, and a broken one", () => {
@@ -368,7 +423,7 @@ describe("the voice of each bee", () => {
     const t = { mine } as unknown as Topic;
     const line = (bee: string) => ({ bee, text: "Oi.", lesson: "" });
     expect(speechOf([line("mola"), line("Aurora"), line("Faísca")], t)).toEqual([{ method: MOLA, text: "Oi.", lesson: null }]);
-    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], round: 1, open: { bees: [], tried: [] } });
+    const { validate } = questionOf("claude", { date: D1, facts: factsOf(past([])), notes: [], lessons: [], said: [], mine: [], check: [], round: 1, open: { bees: [], tried: [] } });
     expect(validate.parse({ to: "todos", comment: "Oi.", lesson: null, idea: null, bees: [{ bee: "Mola", text: "Oi." }, { bee: 1 }, null] })).toMatchObject({ bees: [{ bee: "Mola", text: "Oi.", lesson: null }] });
   });
 

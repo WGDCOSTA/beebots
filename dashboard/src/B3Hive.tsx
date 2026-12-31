@@ -1,7 +1,7 @@
 // #/b3/colmeia: what the bees of the mini index and the mini dollar tell each other after each session, the AIs' comments
 // under the owner's ceiling, and what the hive remembers. Measured things and opinions never look alike.
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import type { HiveView, Message } from "../../src/b3/hive/hive.js";
+import type { HiveView, Lesson, Message } from "../../src/b3/hive/hive.js";
 import type { BeeFact, Tally } from "../../src/b3/hive/facts.js";
 import { BeeFace, beeName } from "./B3Bee";
 import { Choice, date, digits, Head, Login, money, Num, number, signed, Table, type Asset } from "./B3Shell";
@@ -26,7 +26,14 @@ const IDEA: Record<NonNullable<Message["idea"]>["state"], string> = {
   espera: "○ Espera a próxima busca da semana.",
   "virou ideia": "● Está no mapa das ideias.",
   recusada: "■ Não será testada: o motivo tem número que não está nos dados.",
+  contestada: "■ Não será testada: as outras IAs contestaram.",
   venceu: "■ Passou de 14 dias sem lugar na busca.",
+};
+
+const LESSON: Record<Lesson["state"], string> = {
+  confirmada: "● Confirmada, entra na memória.",
+  contestada: "■ Contestada, fica fora da memória.",
+  espera: "○ Nenhuma outra IA conferiu, fica fora da memória.",
 };
 
 export const HiveNav = ({ at }: { at: "conversa" | "mapa" | "jev" }) => (
@@ -149,12 +156,24 @@ function Said({ m }: { m: Message }) {
         {m.idea && (
           <p>
             <strong>Sugeriu testar: {m.idea.label}.</strong> {m.idea.why} <span className="b3-muted">{IDEA[m.idea.state]}</span>
+            <Checks checks={m.idea.checks} />
           </p>
         )}
       </div>
     </li>
   );
 }
+
+/** What the other AIs said of it, with their reasons. */
+const Checks = ({ checks }: { checks: Lesson["checks"] }) => (
+  <>
+    {checks.map((c) => (
+      <span key={c.brain} className="b3-muted b3-sub">
+        {nameOf(c.brain)} {c.agree ? "concordou" : "contestou"}: {c.why}
+      </span>
+    ))}
+  </>
+);
 
 const Mark = ({ id }: { id: string }) => (id in SPEAKER ? <span className="b3-colmeia-mark" aria-hidden>{nameOf(id).slice(0, 2)}</span> : <BeeFace method={id} size={40} />);
 
@@ -300,13 +319,17 @@ function Memory({ view }: { view: HiveView }) {
         </Table>
       ))}
       {part("Lições das IAs, ainda sem prova", !lessons.length, (
-        <ul className="b3-reasons">
-          {lessons.map((l) => (
-            <li key={`${l.date}${l.brain}${l.bee}${l.text}`}>
-              {l.text} <span className="b3-muted">{l.bee ? `${beeName(l.bee)}, na voz de ${nameOf(l.brain)}` : nameOf(l.brain)}, {date(l.date)}</span>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p className="b3-lead">Cada lição é conferida pelas outras IAs. Só a confirmada pela maioria delas é lembrada nos próximos pregões.</p>
+          <ul className="b3-reasons">
+            {lessons.map((l) => (
+              <li key={`${l.date}${l.brain}${l.bee}${l.text}`}>
+                {l.text} <span className="b3-muted">{l.bee ? `${beeName(l.bee)}, na voz de ${nameOf(l.brain)}` : nameOf(l.brain)}, {date(l.date)}. {LESSON[l.state]}</span>
+                <Checks checks={l.checks} />
+              </li>
+            ))}
+          </ul>
+        </>
       ))}
     </section>
   );

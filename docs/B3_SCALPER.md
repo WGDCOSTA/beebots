@@ -267,6 +267,7 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 - **Conversa das IAs:** cada IA com chave comenta na sua vez, lendo as anteriores; depois, havendo duas ou mais, cada uma responde uma vez. A tela marca "Opinião da IA" e avisa quando um número citado não está nos dados.
 - **Voz de cada abelha:** em **Painel geral**, **Agentes**, você escolhe qual IA (Claude, ChatGPT, Kimi ou GLM) fala por cada abelha dos minis. Sem escolha, elas são divididas em rodízio entre as IAs que têm chave. A IA fala uma vez por pregão pelas suas abelhas que operaram, até 8, guarda as lições de cada uma e só sugere testes para elas. Tudo vai em uma pergunta só, dentro do mesmo teto. A voz não muda entrada, stop nem tamanho. Uma IA escolhida que está sem chave não é trocada por outra: a abelha fica sem voz.
 - **Qual IA sugere melhor:** a tabela conta, para cada IA, as sugestões, quantas foram testadas e quantas passaram em cada prova. Lição com número que não está nos dados não é guardada.
+- **Uma IA confere a outra:** na primeira rodada cada IA escreve suas lições e sugestões; na segunda, só confere as das outras com os dados. Uma lição só é lembrada nos próximos pregões se mais IAs concordarem do que discordarem. Empate conta como contestada. A contestada fica na tela, com o motivo, e não é repassada; a sugestão contestada não é testada. Com uma IA só, ninguém confere: as lições aparecem, mas não entram na memória.
 - **Teto por dia:** começa em zero, com as IAs desligadas. As opções são US$ 0,25, 0,50, 1 e 2, somando todas. Uma pergunta só começa se o pior custo estimado couber; se a resposta se perder, conta esse pior custo. O botão Analisar tem limite próprio.
 - **Ensaio:** antes de 04/01/2027 os números são de ensaio. Eles saem da memória quando o primeiro pregão que conta chegar.
 
@@ -274,7 +275,7 @@ O parecer está em observação: nenhuma abelha usa e nenhuma ordem sai dele. Co
 
 A colmeia não abre operação, não muda limite nem altera regra. Dela saem só as sugestões, e um teste do código confere isso. As lições das IAs são opiniões, ainda sem prova.
 
-**Limites:** só entram o mini índice e o mini dólar. O tipo de mercado só existe nos pregões escritos a partir de 30/12/2026. As IAs foram testadas com respostas imitadas; falta a primeira conversa com chaves de verdade.
+**Limites:** só entram o mini índice e o mini dólar. O tipo de mercado só existe nos pregões escritos a partir de 30/12/2026. ChatGPT, Kimi e GLM já conversaram com chaves de verdade, em uma cópia do pregão de 28/12/2026 (cerca de US$ 0,16 as três). Em outro teste, as três contestaram duas lições erradas e aprovaram a certa. O Claude ainda não foi testado com chave de verdade.
 
 - **Tipo de mercado:** o diário guarda, para cada operação, se o mercado estava agitado ou calmo e em tendência ou de lado no fechamento que deu o sinal, nos candles da própria regra. É a mesma medida das ideias “só com mercado agitado”. Só observa: nenhuma regra muda por causa disso.
 
@@ -291,7 +292,18 @@ A colmeia não abre operação, não muda limite nem altera regra. Dela saem só
 - **Uma conclusão só**, com os primeiros 40 pregões com voto a partir de 04/01/2027 e os dois ativos juntos. Precisa de 30 operações de cada lado. Para o voto servir, os sinais recusados têm de ter perdido dinheiro, e a diferença precisa ter menos de 5% de chance de ser sorte, contada por pregão.
 - Trocar o modelo, a pergunta ou os dados recomeça a contagem (`VOTE` em `src/b3/jev/second.ts`). Os votos ficam em `jev.sqlite`; a chave, em `jev.json`, fora da cópia de segurança.
 
-Se ele passar, barrar entradas ainda será outra versão das regras, contada à parte. O Jev foi testado com respostas imitadas; falta a primeira votação com chave de verdade.
+Se ele passar, barrar entradas ainda será outra versão das regras, contada à parte.
+
+**A prova nos anos antigos (31/12/2026): o Jev não separou os bons sinais dos ruins.** Ele votou, com a mesma pergunta e o mesmo modelo, em 5.138 operações de 22 regras: mini índice de 2021 a 2023 e mini dólar de 2017 a 2021. Com 1 contrato:
+
+| Ativo | O Jev disse | Ganhas | Pontos | Bruto | Com as taxas | Por operação |
+|---|---|---|---|---|---|---|
+| Mini índice | Entrar | 109 de 207 | +14.460 | R$ 2.892 | R$ 2.789 | R$ 13,47 |
+| Mini índice | Ficar de fora | 702 de 1.456 | +168.090 | R$ 33.618 | R$ 32.890 | R$ 22,59 |
+| Mini dólar | Entrar | 227 de 447 | +1.339 | R$ 13.390 | R$ 12.317 | R$ 27,55 |
+| Mini dólar | Ficar de fora | 1.493 de 3.028 | +13.387 | R$ 133.870 | R$ 126.603 | R$ 41,81 |
+
+A sorte faria melhor do que ele em 89% das vezes. Dentro de cada regra, o resultado é o mesmo, e a certeza dele também não ajuda. O critério foi escrito antes do primeiro voto. As regras foram escolhidas também por esses anos, então o lucro delas ali é otimista; a comparação é entre os dois grupos. Esses anos não têm os agressores, que o Jev recebe ao vivo: a contagem dos 40 pregões continua, e até lá nada muda nas abelhas.
 
 ### O placar: você, o Claude e o contrário do Claude
 

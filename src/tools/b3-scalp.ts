@@ -46,7 +46,7 @@ function table(r: ScalpReport): void {
 }
 
 async function main(): Promise<number> {
-  const { dir, copies } = loadB3Config(process.env);
+  const { dir, copies, cryptoDbs } = loadB3Config(process.env);
   const [command, method, typedAsset] = process.argv.slice(2);
   const store = new ScalpStore(join(dir, "scalp.sqlite"));
   const now = new Date().toISOString();
@@ -113,7 +113,7 @@ async function main(): Promise<number> {
           diary.close();
         }
         try {
-          makeCopy({ dir, dest: copies.dest, now: Date.now() });
+          makeCopy({ crypto: cryptoDbs, dir, dest: copies.dest, now: Date.now() });
           log(`Cópia de segurança pronta em ${copies.dest}.`);
         } catch (err) {
           log(`A cópia de segurança falhou: ${err instanceof Error ? err.message : String(err)}`);

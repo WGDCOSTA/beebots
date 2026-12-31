@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { writeAuth } from "../b3/auth.js";
 import { makeCopy, restoreCopy } from "../b3/backup.js";
+import { fetchCopy, sendCopy, setCloud } from "../b3/cloud.js";
 import { b3Date } from "../b3/calendar.js";
 import { compareBars, onlySession, parseProfitCsv } from "../b3/compare.js";
 import { loadB3Config } from "../b3/config.js";
@@ -16,7 +17,10 @@ const HELP = `Uso:
   pnpm b3:cli comparar --arquivo x.csv --ativo WING27    compara com um arquivo de 1 minuto exportado do Profit
   pnpm b3:cli relatorio                                  histórico, atraso, contratos e dados recusados
   pnpm b3:cli copia                                      faz agora a cópia de segurança
-  pnpm b3:cli restaurar [--dia 2026-12-28]               traz de volta a última cópia, ou a do dia pedido`;
+  pnpm b3:cli restaurar [--dia 2026-12-28]               traz de volta a última cópia, ou a do dia pedido
+  pnpm b3:cli nuvem                                      envia agora a cópia para o seu Supabase
+  pnpm b3:cli nuvem-chave                                salva o endereço e a chave do Supabase, em um computador novo
+  pnpm b3:cli nuvem-baixar                               baixa as cópias do Supabase; depois, use restaurar`;
 const PASS_PCT = 99;
 
 /** Reads a line from the terminal without showing it. */
@@ -90,6 +94,11 @@ function compare(dir: string, file: string, symbol: string): boolean {
   return ok;
 }
 
+/** Nothing is put back under a program that is writing. */
+async function closed({ bind, port }: { bind: string; port: number }): Promise<void> {
+  if (await fetch(`http://${bind}:${port}/b3/health`).then(() => true, () => false)) throw new Error("O Beebots B3 está aberto. Feche a janela do motor e tente de novo.");
+}
+
 async function main(): Promise<number> {
   const cfg = loadB3Config(process.env);
   const { positionals, values } = parseArgs({ allowPositionals: true, options: { arquivo: { type: "string" }, ativo: { type: "string" }, dia: { type: "string" } } });
@@ -107,14 +116,31 @@ async function main(): Promise<number> {
       return 0;
     }
     case "copia":
-      makeCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now() });
+      makeCopy({ crypto: cfg.cryptoDbs, dir: cfg.dir, dest: cfg.copies.dest, now: Date.now() });
       console.log(`Cópia pronta em ${cfg.copies.dest}.`);
       return 0;
     case "restaurar": {
-      if (await fetch(`http://${cfg.bind}:${cfg.port}/b3/health`).then(() => true, () => false)) throw new Error("O Beebots B3 está aberto. Feche a janela do motor e tente de novo.");
-      const { date, aside } = restoreCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now(), ...(values.dia ? { date: values.dia } : {}) });
+      await closed(cfg);
+      const { date, aside } = restoreCopy({ crypto: cfg.cryptoDbs, dir: cfg.dir, dest: cfg.copies.dest, now: Date.now(), ...(values.dia ? { date: values.dia } : {}) });
       console.log(`Cópia de ${brDate(date)} de volta. O que havia antes ficou em ${aside}.`);
       if (!existsSync(join(cfg.dir, "auth.json"))) console.log("Falta criar a senha da tela: pnpm b3:cli senha");
+      return 0;
+    }
+    case "nuvem": {
+      const { sent, bytes } = await sendCopy({ dir: cfg.dir, dest: cfg.copies.dest, now: Date.now() });
+      console.log(`Cópia enviada: ${sent} arquivos novos. A nuvem usa ${(bytes / 1024 ** 2).toFixed(1).replace(".", ",")} MB.`);
+      return 0;
+    }
+    case "nuvem-chave": {
+      const url = await askHidden("Endereço do projeto (https://….supabase.co): ");
+      if (!setCloud(cfg.dir, { url, key: await askHidden("Chave secreta (sb_secret_…): ") })) throw new Error("O endereço ou a chave não parecem certos. Nada foi salvo.");
+      console.log("Salvo neste computador.");
+      return 0;
+    }
+    case "nuvem-baixar": {
+      await closed(cfg);
+      const { files, days } = await fetchCopy({ dir: cfg.dir, dest: cfg.copies.dest });
+      console.log(`${files} arquivos baixados para ${cfg.copies.dest}. Dias: ${days.map(brDate).join(", ")}. Agora rode: pnpm b3:cli restaurar --dia ${days[0]}`);
       return 0;
     }
     default:

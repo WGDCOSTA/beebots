@@ -2782,6 +2782,7 @@ body:has(.b3),
   align-items: center;
   gap: 10px;
 }
+.b3-colmeia li .b3-sub,
 .b3-colmeia .b3-trilha-who .b3-sub {
   white-space: normal;
 }

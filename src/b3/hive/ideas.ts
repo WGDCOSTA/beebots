@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { BRAIN, type Who } from "../opinion/brains.js";
 import type { Suggestion } from "../scalp/learn.js";
+import { checkedBy, ideaId, type Check } from "./checks.js";
 
 /** What an AI suggested: one of the bees with a single piece changed. Its id is the recipe. */
 export interface Suggested {
@@ -13,7 +14,7 @@ export interface Suggested {
   strange: string[];
 }
 
-/** In the order they were said. A motive with made-up numbers does not count. */
+/** In the order they were said. One with made-up numbers, or that the other AIs contest, does not count. */
 export function suggestionsOf(path: string): Suggestion[] {
   if (!existsSync(path)) return [];
   const db = new DatabaseSync(path, { readOnly: true });
@@ -21,9 +22,10 @@ export function suggestionsOf(path: string): Suggestion[] {
     db.exec("PRAGMA busy_timeout = 5000;");
     if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'talks'").get()) return [];
     const rows = db.prepare("SELECT date, brain, body FROM talks WHERE failed = 0 ORDER BY at, rowid").all() as Array<{ date: string; brain: Who; body: string }>;
-    return rows.flatMap(({ date, brain, body }) => {
-      const { idea } = JSON.parse(body) as { idea?: Suggested | null };
-      return idea && !idea.strange.length ? [{ id: idea.id, why: idea.why, by: BRAIN[brain].label, date }] : [];
+    const said = rows.map(({ date, brain, body }) => ({ date, brain, ...(JSON.parse(body) as { idea?: Suggested | null; checks?: Check[] }) }));
+    return said.flatMap(({ date, brain, idea }) => {
+      const contested = checkedBy(ideaId(brain), said.filter((s) => s.date === date)).state === "contestada";
+      return idea && !idea.strange.length && !contested ? [{ id: idea.id, why: idea.why, by: BRAIN[brain].label, date }] : [];
     });
   } finally {
     db.close();

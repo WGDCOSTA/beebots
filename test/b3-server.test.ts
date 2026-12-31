@@ -34,6 +34,7 @@ import { Ingest } from "../src/b3/ingest.js";
 import { B3Market } from "../src/b3/market.js";
 import { Agenda } from "../src/b3/scalp/news.js";
 import { Team } from "../src/b3/scalp/team.js";
+import { Cloud } from "../src/b3/cloud.js";
 import { Copier } from "../src/b3/backup.js";
 import { Phone } from "../src/b3/phone.js";
 import { Board } from "../src/b3/indicators/board.js";
@@ -131,7 +132,7 @@ describe("B3 server", () => {
     const hive = new Hive({ path: ":memory:", stamp: () => "a", past: () => ({ days: [], rules: [], retired: [], ideas: [], events: [], alerts: [] }), key: () => null, most: () => 0, ask: async () => { throw new Error("sem chave"); }, now: clock, log: () => {} });
     const jevKey = new NewsKey(dir, JEV_KEY);
     const jev = new SecondVote({ path: ":memory:", key: jevKey.get, jev: () => ({ decide: async () => { throw new Error("sem internet"); } }), check: async () => null, signals: () => [], result: () => null, scene: () => ({}), now: clock, log: () => {} });
-    server = startB3Server({ hive, jev, jevKey, duel: new Duel({ path: ":memory:", signals: () => [], now: clock }), workshop, cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, operator, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
+    server = startB3Server({ hive, jev, jevKey, duel: new Duel({ path: ":memory:", signals: () => [], now: clock }), workshop, cfg: { dir, copies: { dest: "", apart: false }, port: 0, bind: "127.0.0.1", webDir, cryptoUrl: "http://127.0.0.1:9" }, auth, ingest: new Ingest(store, clock), market, signals, operator, team: new Team({ limits: controls.limits, paused: controls.paused, live, days: () => [], pause: () => null, now: clock, log: () => {} }), agenda: new Agenda(dir), gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now: clock, log: () => {} }), forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now: clock, log: () => {} }), night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now: clock, log: () => {} }), newsKey, claudeKey, critic, panel, aiKeys, newsroom: new Newsroom({ path: ":memory:", key: () => newsKey.get(), fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now: clock, log: () => {} }), world: new World({ fetch: async () => new Response("", { status: 503 }), now: clock }), live, pressure: new Pressure(store, clock), tape: new Tape(clock), readings: new Readings(store, clock), brokers: new Brokers(dir), scenes: new SceneBook(store, clock), phone, copier, cloud: new Cloud({ dir, dest: "", run: async () => {}, tell: () => {}, now: clock }), controls, journal: new Journal(clock), crypto: new CryptoBridge(cryptoUrl), board: new Board({ store, before: (a) => signals.earlier(a), gold: async () => { throw new Error("sem internet"); }, now: clock }), now: clock });
     await new Promise<void>((r) => server.once("listening", r));
     port = (server.address() as AddressInfo).port;
   });
@@ -297,7 +298,7 @@ describe("B3 server", () => {
   });
 
   it("turns the phone on, tests it and copies, for the owner only", async () => {
-    for (const [m, p] of [["GET", "/b3/avisos"], ["POST", "/b3/avisos/celular"], ["POST", "/b3/avisos/teste"], ["POST", "/b3/avisos/copia"]] as const) expect((await call(m, p, {}, "{}")).status).toBe(401);
+    for (const [m, p] of [["GET", "/b3/avisos"], ["POST", "/b3/avisos/celular"], ["POST", "/b3/avisos/teste"], ["POST", "/b3/avisos/copia"], ["POST", "/b3/avisos/nuvem"]] as const) expect((await call(m, p, {}, "{}")).status).toBe(401);
     const s = await session();
     expect(JSON.parse((await call("GET", "/b3/avisos", s)).body)).toMatchObject({ phone: { topic: null }, copies: { last: null, apart: false } });
     expect((await call("POST", "/b3/avisos/celular", s, '{"on":"sim"}')).status).toBe(400);
@@ -307,7 +308,12 @@ describe("B3 server", () => {
     expect(tested.phone.last).toEqual({ at: now, error: null });
     expect(posted).toMatchObject([{ topic: on.phone.topic }]);
     expect((await call("POST", "/b3/avisos/copia", s)).status).toBe(200);
-    expect(copies).toBe(1);
+    expect((await call("POST", "/b3/avisos/nuvem", s, JSON.stringify({ url: "https://outro.site", key: "sb_secret_abcdefghijklmnop" }))).status).toBe(400);
+    const { body: answer } = await call("POST", "/b3/avisos/nuvem", s, JSON.stringify({ url: "https://abcdefghijklmnopqrst.supabase.co/", key: "sb_secret_abcdefghijklmnop" }));
+    expect(JSON.parse(answer)).toMatchObject({ cloud: { on: true, url: "https://abcdefghijklmnopqrst.supabase.co" } });
+    expect(answer).not.toContain("sb_secret_");
+    expect(JSON.parse((await call("POST", "/b3/avisos/nuvem", s, '{"apagar":true}')).body)).toMatchObject({ cloud: { on: false } });
+    expect(copies).toBe(2); // asked for, and then the first one to be sent
     expect((await call("POST", "/b3/avisos/teste", { ...s, origin: "http://outro.site" })).status).toBe(403);
     expect(JSON.parse((await call("POST", "/b3/avisos/celular", s, '{"on":false}')).body).phone.topic).toBeNull();
   });

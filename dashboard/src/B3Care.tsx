@@ -10,13 +10,14 @@ interface Key {
 interface Care {
   phone: { topic: string | null; last: { at: number; error: string | null } | null };
   copies: { dest: string; apart: boolean; busy: boolean; last: number | null; days: number; error: string | null };
+  cloud: { on: boolean; url: string | null; busy: boolean; last: number | null; bytes: number; free: number; error: string | null };
   news: Key;
   note: Key;
   jev: Key;
   ais: Record<Ai, Key>;
 }
 type Ai = "openai" | "kimi" | "zai";
-type Action = "celular" | "teste" | "copia" | "noticias" | "nota" | "jev" | Ai;
+type Action = "celular" | "teste" | "copia" | "nuvem" | "noticias" | "nota" | "jev" | Ai;
 const AIS: Array<{ id: Ai; name: string; vendor: string; site: string }> = [
   { id: "openai", name: "ChatGPT", vendor: "OpenAI", site: "platform.openai.com" },
   { id: "kimi", name: "Kimi", vendor: "Moonshot", site: "platform.kimi.ai" },
@@ -33,6 +34,12 @@ export function B3Care() {
   useEffect(() => {
     if (first.kind === "ok") setCare(first.data);
   }, [first]);
+  const sending = care?.cloud.busy ?? false;
+  useEffect(() => {
+    if (!sending) return;
+    const t = setInterval(() => void fetch("/b3/avisos", { cache: "no-store" }).then(async (r) => r.ok && setCare((await r.json()) as Care)).catch(() => undefined), 5_000);
+    return () => clearInterval(t);
+  }, [sending]);
   if (!care) return null;
 
   const act = async (what: Action, body?: object) => {
@@ -47,7 +54,7 @@ export function B3Care() {
     }
     setBusy(null);
   };
-  const { phone, copies, news, note, jev, ais } = care;
+  const { phone, copies, cloud, news, note, jev, ais } = care;
   return (
     <section className="b3-care">
       <article>
@@ -101,12 +108,13 @@ export function B3Care() {
           Pasta: <code>{copies.dest}</code>
         </p>
         {!copies.apart && (
-          <p className="b3-warning">▲ A cópia está no mesmo disco dos dados: se ele quebrar, as duas se perdem. Veja em docs/B3_FASE1.md como escolher um pen drive ou uma pasta na nuvem.</p>
+          <p className="b3-warning">▲ A cópia está no mesmo disco dos dados: se ele quebrar, as duas se perdem. {cloud.on ? "A do Supabase, ao lado, protege disso." : "Ligue a cópia no Supabase, ao lado, ou veja em docs/B3_FASE1.md como escolher um pen drive."}</p>
         )}
         <button type="button" disabled={busy !== null} onClick={() => void act("copia")}>
           {busy === "copia" ? "Copiando…" : "Copiar agora"}
         </button>
       </article>
+      <CloudCard cloud={cloud} busy={busy} save={act} />
       <KeyCard title="Notícias da Finnhub" label="API Key da sua conta na finnhub.io" to="a Finnhub" of={news} busy={busy} what="noticias" save={act}>
         <p>Junta as manchetes internacionais da Finnhub às dos sites que a Gazeta já lê.</p>
       </KeyCard>
@@ -133,6 +141,59 @@ export function B3Care() {
         </p>
       )}
     </section>
+  );
+}
+
+const megas = (bytes: number) => `${(bytes / 1024 ** 2).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
+const NEAR_FULL = 0.8;
+
+/** The copy that survives this computer, in the owner's own Supabase. */
+function CloudCard({ cloud, busy, save }: { cloud: Care["cloud"]; busy: Action | null; save: (what: Action, body?: object) => Promise<void> }) {
+  const [place, setPlace] = useState({ url: "", key: "" });
+  return (
+    <article>
+      <h2>Cópia no Supabase</h2>
+      <p role="status">
+        <strong>{!cloud.on ? "○ Desligada" : cloud.error ? "■ Com problema" : cloud.busy ? "● Enviando…" : cloud.last ? `● Última em ${at(cloud.last)}` : "○ Ainda não enviada"}</strong>
+        {cloud.last !== null && ` · ${megas(cloud.bytes)}`}
+      </p>
+      {cloud.error && <p className="b3-warning">■ {cloud.error}</p>}
+      {cloud.bytes > NEAR_FULL * cloud.free && <p className="b3-warning">▲ Passou de 80% do espaço do plano grátis, que é de 1 GB. Sem espaço, o envio para.</p>}
+      <p>Depois de cada cópia de segurança, o que for novo vai para um espaço privado do seu projeto. Se este computador quebrar, dá para trazer tudo de volta em outro.</p>
+      {cloud.on ? (
+        <>
+          <p className="b3-muted">
+            Projeto: <code>{cloud.url}</code>
+          </p>
+          <div className="b3-buttons">
+            <button type="button" disabled={busy !== null || cloud.busy} onClick={() => void save("copia")}>
+              Copiar e enviar agora
+            </button>
+            <button type="button" disabled={busy !== null} onClick={() => void save("nuvem", { apagar: true })}>
+              Apagar a chave
+            </button>
+          </div>
+        </>
+      ) : (
+        <form
+          className="b3-buttons"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save("nuvem", place);
+            setPlace({ ...place, key: "" });
+          }}
+        >
+          <label htmlFor="b3-cloud-url">Endereço do projeto</label>
+          <input id="b3-cloud-url" type="url" autoComplete="off" placeholder="https://….supabase.co" value={place.url} onChange={(e) => setPlace({ ...place, url: e.target.value })} />
+          <label htmlFor="b3-cloud-key">Chave secreta (sb_secret_…)</label>
+          <input id="b3-cloud-key" type="password" autoComplete="off" value={place.key} onChange={(e) => setPlace({ ...place, key: e.target.value })} />
+          <button type="submit" disabled={busy !== null || !place.url.trim() || !place.key.trim()}>
+            {busy === "nuvem" ? "Salvando…" : "Salvar e enviar"}
+          </button>
+        </form>
+      )}
+      <p className="b3-muted">Não vão as senhas, as chaves nem o canal do celular. A chave secreta abre o projeto inteiro: ela fica só neste computador. Use um projeto só para o Beebots.</p>
+    </article>
   );
 }
 

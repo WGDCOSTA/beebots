@@ -7,6 +7,8 @@ export interface B3Config {
   webDir: string;
   /** Where the safety copies go, and whether the owner chose it. */
   copies: { dest: string; apart: boolean };
+  /** The databases of the crypto bees, which go in the copies. */
+  cryptoDbs?: string[];
   /** The crypto engine that the panel also shows. */
   cryptoUrl: string;
   alertWebhookUrl?: string;
@@ -30,6 +32,7 @@ export function loadB3Config(env: NodeJS.ProcessEnv): B3Config {
   return {
     dir,
     copies: { dest: resolve(env.B3_COPIA_DIR || `${dir}-copias`), apart: Boolean(env.B3_COPIA_DIR) },
+    cryptoDbs: [...["dry", "demo", "live"].map((mode) => (env.DB_PATH || "./data/bees-{mode}.sqlite").replaceAll("{mode}", mode)), env.GRAPH_PATH || "./data/lab/hive-mind.sqlite"].map((f) => resolve(f)).filter((f, i, all) => all.indexOf(f) === i),
     cryptoUrl: cryptoUrl(env.B3_CRIPTO_URL || "http://127.0.0.1:8080"),
     port,
     bind: "127.0.0.1",
