@@ -226,7 +226,7 @@ describe("B3 server", () => {
   it("takes Jev's daily ceiling and the voice of a bee, for the owner only", async () => {
     for (const [m, p] of [["GET", "/b3/jev"], ["POST", "/b3/jev"], ["POST", "/b3/admin/voz"]] as const) expect((await call(m, p, {}, m === "POST" ? "{}" : undefined)).status, p).toBe(401);
     const s = await session();
-    expect(JSON.parse((await call("GET", "/b3/jev", s)).body)).toMatchObject({ state: "sem-chave", verdict: null, latest: [] });
+    expect(JSON.parse((await call("GET", "/b3/jev", s)).body)).toMatchObject({ state: "sem-chave", verdict: { WIN: null, WDO: null }, latest: [] });
     for (const body of ['{"teto":50}', "{}", "x"]) expect((await call("POST", "/b3/jev", s, body)).status, body).toBe(400);
     expect(JSON.parse((await call("POST", "/b3/jev", s, '{"teto":0.25}')).body)).toMatchObject({ ceiling: 0.25 });
     const voice = (id: string, voz: unknown) => call("POST", "/b3/admin/voz", s, JSON.stringify({ id, voz }));

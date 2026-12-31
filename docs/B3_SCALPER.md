@@ -289,21 +289,38 @@ A colmeia não abre operação, não muda limite nem altera regra. Dela saem só
 - **O que ele não faz:** a abelha não espera nem lê o voto. Ele não abre, não barra e não encerra operação, e não muda stop nem número de contratos. Um teste do código confere que nada que opera recebe o voto.
 - **Para ligar:** cole a sua chave da TypeSafe em **Dados**, **Jev: segundo voto**. Ele passa a votar, com teto de US$ 0,10 por dia; na tela dá para mudar para US$ 0,25, 0,50 ou 1, ou desligar.
 - **Voto atrasado não conta:** depois de 10 segundos do sinal, ou se o Jev falhar, o sinal fica sem voto e não é perguntado de novo.
-- **Uma conclusão só**, com os primeiros 40 pregões com voto a partir de 04/01/2027 e os dois ativos juntos. Precisa de 30 operações de cada lado. Para o voto servir, os sinais recusados têm de ter perdido dinheiro, e a diferença precisa ter menos de 5% de chance de ser sorte, contada por pregão.
-- Trocar o modelo, a pergunta ou os dados recomeça a contagem (`VOTE` em `src/b3/jev/second.ts`). Os votos ficam em `jev.sqlite`; a chave, em `jev.json`, fora da cópia de segurança.
+- **O que conta como “entrar”:** a chance que o Jev dá de entrar passa de um corte fixado antes da contagem: 12% no mini índice e 35% no mini dólar. O modelo atual dá notas baixas a quase tudo; o corte fica perto do meio do que ele deu em dezembro de 2026.
+- **Uma conclusão para cada ativo**, com os primeiros 40 pregões com voto a partir de 04/01/2027. Precisa de 30 operações de cada lado. Para o voto servir, os sinais recusados têm de ter perdido dinheiro, e a diferença precisa ter menos de 2,5% de chance de ser sorte, contada por pregão.
+- **Rapidez:** ele responde em cerca de 0,1 segundo (medido na nuvem; na sua internet pode ser mais). Sinais do mesmo fechamento são perguntados ao mesmo tempo.
+- Trocar o modelo, a pergunta, o corte ou os dados recomeça a contagem (`VOTE` em `src/b3/jev/second.ts`). Os votos ficam em `jev.sqlite`; a chave, em `jev.json`, fora da cópia de segurança.
 
 Se ele passar, barrar entradas ainda será outra versão das regras, contada à parte.
 
-**A prova nos anos antigos (31/12/2026): o Jev não separou os bons sinais dos ruins.** Ele votou, com a mesma pergunta e o mesmo modelo, em 5.138 operações de 22 regras: mini índice de 2021 a 2023 e mini dólar de 2017 a 2021. Com 1 contrato:
+**A prova nos anos antigos (31/12/2026).** Oito juízes deram nota às mesmas operações de 22 regras. Os primeiros 60% dos pregões serviram para escolher cortes e pesos; os números abaixo são dos 40% finais. O critério foi escrito antes dos votos: menos de 0,6% de chance de ser sorte, e os sinais recusados no prejuízo. **Nenhum passou.**
+
+| Juiz | Operações julgadas | Chance de ser sorte |
+|---|---|---|
+| Jev 1.16, a mesma pergunta (o que ficou) | 2.131 | 2,5% |
+| GLM 5.4 | 2.110 | 21% |
+| Jev 1.16 com nove perguntas estreitas, junto com a conta sem IA | 2.131 | 31% |
+| Conta sem IA, com os mesmos dados | 2.131 | 33% |
+| ChatGPT 6.2 | 1.610 | 45% |
+| Kimi K3.1 | 490 | 56% |
+| Jev 1.13, a mesma pergunta (o de antes) | 2.131 | 60% |
+| Jev 1.16 com nove perguntas estreitas | 2.131 | 65% |
+
+O Jev 1.16, com 1 contrato e o corte de cada ativo tirado dos primeiros 60%:
 
 | Ativo | O Jev disse | Ganhas | Pontos | Bruto | Com as taxas | Por operação |
 |---|---|---|---|---|---|---|
-| Mini índice | Entrar | 109 de 207 | +14.460 | R$ 2.892 | R$ 2.789 | R$ 13,47 |
-| Mini índice | Ficar de fora | 702 de 1.456 | +168.090 | R$ 33.618 | R$ 32.890 | R$ 22,59 |
-| Mini dólar | Entrar | 227 de 447 | +1.339 | R$ 13.390 | R$ 12.317 | R$ 27,55 |
-| Mini dólar | Ficar de fora | 1.493 de 3.028 | +13.387 | R$ 133.870 | R$ 126.603 | R$ 41,81 |
+| Mini índice | Entrar | 193 de 375 | +40.110 | R$ 8.022 | R$ 7.834 | R$ 20,89 |
+| Mini índice | Ficar de fora | 165 de 352 | +39.960 | R$ 7.992 | R$ 7.816 | R$ 22,20 |
+| Mini dólar | Entrar | 424 de 811 | +5.646 | R$ 56.460 | R$ 54.514 | R$ 67,22 |
+| Mini dólar | Ficar de fora | 271 de 593 | +1.840 | R$ 18.400 | R$ 16.977 | R$ 28,63 |
 
-A sorte faria melhor do que ele em 89% das vezes. Dentro de cada regra, o resultado é o mesmo, e a certeza dele também não ajuda. O critério foi escrito antes do primeiro voto. As regras foram escolhidas também por esses anos, então o lucro delas ali é otimista; a comparação é entre os dois grupos. Esses anos não têm os agressores, que o Jev recebe ao vivo: a contagem dos 40 pregões continua, e até lá nada muda nas abelhas.
+O sinal existe só no mini dólar, e nos primeiros 60% ele não aparece. As regras foram escolhidas também por esses anos, então o lucro delas ali é otimista; a comparação é entre os dois grupos. Esses anos não têm os agressores, que o Jev recebe ao vivo. ChatGPT, Kimi e GLM julgaram dez operações por pergunta, para custar menos.
+
+Uma primeira versão desta prova, do mesmo dia, mandou ao Jev a distância errada até o stop. Os números dela foram trocados por estes; a conclusão não mudou.
 
 ### O placar: você, o Claude e o contrário do Claude
 

@@ -11,8 +11,11 @@ import { COST } from "../scalp/sim.js";
 import type { Asset } from "../scalp/download.js";
 
 /** Another question, another model or other data are another judge: whoever changes them adds one, and the count starts over. */
-export const VOTE = 1;
-export const MODEL = "jev-1.13.0";
+export const VOTE = 2;
+export const MODEL = "jev-1.16.0";
+/** From this chance of ENTER on it counts as going in. This model almost never gives half to anything, so the cut is about
+ * the middle of what it gave to the signals of December 2026, fixed before the first session that counts. */
+export const CUT: Record<Asset, number> = { WIN: 0.12, WDO: 0.35 };
 export const TIMEOUT_MS = 2_000;
 /** Dollars a day. Zero: it does not vote. */
 export const JEV_CEILINGS = [0, 0.1, 0.25, 0.5, 1] as const;
@@ -23,8 +26,8 @@ export const PRICE = 0.042;
 const MOST = (8_000 * PRICE) / 1e6;
 /** Later than this the price of the signal is gone, and a vote could have seen what came next. */
 const ON_TIME = 10_000;
-/** Sessions of the one judgement, and how many trades it needs on each side. */
-export const JUDGED = { sessions: 40, each: 30, luck: 0.05 } as const;
+/** Sessions of the one judgement of each market, how many trades it needs on each side, and the luck allowed: 5% shared by the two. */
+export const JUDGED = { sessions: 40, each: 30, luck: 0.025 } as const;
 const FLIPS = 4_000;
 const DAY = 86_400_000;
 const LATEST = 12;
@@ -86,7 +89,7 @@ interface Row extends Key {
   body: string;
 }
 interface Body {
-  /** From 0 to 1, of what it chose. */
+  /** From 0 to 1, of going in. */
   sure: number;
   level: number;
   latency: number;
@@ -113,7 +116,8 @@ export interface JevView {
   sides: Record<"yes" | "no", Record<Asset, VoteTally>>;
   sessions: number;
   judged: typeof JUDGED;
-  verdict: Verdict | null;
+  verdict: Record<Asset, Verdict | null>;
+  cut: typeof CUT;
   /** Signals that got no answer. */
   silent: number;
   from: string;
@@ -146,6 +150,8 @@ export class SecondVote {
   private running: Promise<void> | null = null;
   private error: string | null = null;
   private stopped = false;
+  /** Asked and not answered yet: the ceiling counts them. */
+  private flying = 0;
 
   constructor(private d: Deps) {
     this.db = new DatabaseSync(d.path);
@@ -162,7 +168,8 @@ export class SecondVote {
 
   private async go(): Promise<void> {
     const waiting = () => this.stopped ? [] : this.d.signals(b3Date(this.now())).filter((s) => !s.late && s.entry !== null && this.now() - s.shownAt <= ON_TIME && !this.has(s));
-    for (let [s] = waiting(); s; [s] = waiting()) await this.vote(s);
+    // Bees that signal at the same close do not wait for one another.
+    for (let some = waiting(); some.length; some = waiting()) await Promise.all(some.map((s) => this.vote(s)));
   }
   private has = (s: Key): boolean => this.db.prepare("SELECT 1 FROM votes WHERE version = ? AND asset = ? AND date = ? AND method = ? AND signalAt = ?").get(VOTE, s.asset, s.date, s.method, s.signalAt) !== undefined;
 
@@ -175,6 +182,7 @@ export class SecondVote {
     if (!key || this.state() !== "ligado") return save(null, 0, 0, {}, silent("teto"));
     if (this.client?.key !== key) this.client = { key, jev: this.d.jev(key) };
     let state: Record<string, unknown> = {};
+    this.flying++;
     try {
       state = this.d.scene(s);
       const r = await this.client.jev.decide(askOf(s, state));
@@ -182,10 +190,13 @@ export class SecondVote {
       const late = this.now() - s.shownAt > ON_TIME;
       this.error = errorOf(r);
       if (!r.ok || late) return save(null, r.ok ? r.costUsd : 0, r.ok ? r.costUsd : MOST, state, { ...silent(r.ok ? "atrasado" : (r.error?.code ?? r.reason)), latency: r.latencyMs });
-      save(r.choice === "ENTER" ? 1 : 0, r.costUsd, r.costUsd, state, { sure: r.probabilities[r.choice] ?? r.confidence, level: r.conviction, latency: r.latencyMs, model: r.model });
+      const chance = r.probabilities["ENTER"] ?? 0;
+      save(chance >= CUT[s.asset] ? 1 : 0, r.costUsd, r.costUsd, state, { sure: chance, level: r.conviction, latency: r.latencyMs, model: r.model });
     } catch (err) {
       this.d.log(`O voto do Jev falhou: ${String(err)}`);
       save(null, 0, MOST, state, silent("falha"));
+    } finally {
+      this.flying--;
     }
   }
 
@@ -195,7 +206,7 @@ export class SecondVote {
     const ceiling = this.ceiling();
     if (!ceiling) return "desligado";
     const { held } = this.db.prepare("SELECT COALESCE(SUM(held), 0) AS held FROM votes WHERE at >= ?").get(this.midnight()) as { held: number };
-    return held + MOST > ceiling ? "teto" : "ligado";
+    return held + (this.flying + 1) * MOST > ceiling ? "teto" : "ligado";
   }
   private midnight = (): number => b3Time(b3Date(this.now()), "00:00");
   /** The owner's. False when it is none of those offered. */
@@ -237,9 +248,10 @@ export class SecondVote {
     const last = dates[JUDGED.sessions - 1];
     const first = last ? counted.filter((v) => v.date <= last && v.yes !== null) : [];
     const done = last !== undefined && last < b3Date(this.now()) && first.every((v) => v.ended);
+    const verdict = (asset: Asset) => (done ? verdictOf(first.flatMap((v) => (v.asset === asset && v.end ? [{ date: v.date, yes: v.yes === 1, reais: v.end.reais }] : []))) : null);
     return {
       on: this.d.key() !== null, error: this.errorNow(), ceiling: this.ceiling(), ceilings: JEV_CEILINGS, ...this.spent(), state: this.state(),
-      sides, sessions: dates.length, judged: JUDGED, verdict: done ? verdictOf(first.flatMap((v) => (v.end ? [{ date: v.date, yes: v.yes === 1, reais: v.end.reais }] : []))) : null,
+      sides, sessions: dates.length, judged: JUDGED, verdict: { WIN: verdict("WIN"), WDO: verdict("WDO") }, cut: CUT,
       silent: counted.filter((v) => v.yes === null).length, from: FROZEN.from,
       latest: all.slice(-LATEST).reverse().map(({ asset, date, method, signalAt, side, entry, yes, body, end }) => ({ asset, date, method, signalAt, side, entry, yes: yes === null ? null : yes === 1, sure: yes === null ? null : (JSON.parse(body) as Body).sure, points: end?.points ?? null, reais: end?.reais ?? null, example: date < FROZEN.from })),
     };

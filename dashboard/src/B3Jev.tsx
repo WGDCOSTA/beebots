@@ -1,6 +1,6 @@
 // #/b3/colmeia/jev: Jev's second vote on each signal of the bees, and whether what it would refuse did worse.
 import { useCallback, useEffect, useState } from "react";
-import type { JevView, VoteTally } from "../../src/b3/jev/second.js";
+import type { JevView, Verdict, VoteTally } from "../../src/b3/jev/second.js";
 import { beeName } from "./B3Bee";
 import { HiveNav } from "./B3Hive";
 import { Choice, date, digits, Head, Login, money, Num, number, signed, Table, type Asset } from "./B3Shell";
@@ -13,7 +13,7 @@ const STATE: Record<JevView["state"], string> = {
   teto: "■ O teto de hoje foi alcançado. Ele volta a votar amanhã.",
   ligado: "● Ligado. Vota em cada sinal, e o voto só é gravado.",
 };
-const VERDICT: Record<NonNullable<JevView["verdict"]>, string> = {
+const VERDICT: Record<Verdict, string> = {
   separa: "● Os sinais que o Jev recusou perderam dinheiro, mais do que a sorte explica. Vale planejar uma versão que ouça o voto, contada à parte.",
   "nao-separa": "■ O voto do Jev não separou os bons sinais dos ruins. Ele não deve barrar entradas.",
   poucos: "○ Um dos lados teve operações de menos para concluir.",
@@ -104,14 +104,14 @@ const Line = ({ asset, label, t }: { asset: Asset; label: string; t: VoteTally }
 
 function Compare({ view }: { view: JevView }) {
   const [asset, setAsset] = useState<Asset>("WIN");
-  const { sides, judged, sessions, silent } = view;
-  const of = (key: "yes" | "no") => sides[key].WIN.trades + sides[key].WDO.trades;
+  const { sides, judged, sessions, silent, cut } = view;
+  const verdict = view.verdict[asset];
   return (
     <section aria-label="Comparação">
       <p role="status">
-        {view.verdict
-          ? VERDICT[view.verdict]
-          : `○ Ainda sem conclusão: ${sessions} de ${judged.sessions} pregões. No fim, precisa de ${judged.each} operações de cada lado; hoje são ${of("yes")} e ${of("no")}.`}
+        {verdict
+          ? VERDICT[verdict]
+          : `○ Ainda sem conclusão: ${sessions} de ${judged.sessions} pregões. No fim, precisa de ${judged.each} operações de cada lado; hoje são ${sides.yes[asset].trades} e ${sides.no[asset].trades}.`}
       </p>
       <Choice label="Ativo" options={ASSETS} value={asset} onChange={setAsset} />
       <Table head={["O Jev disse", "Operações", "Ganhas", "Pontos", "Bruto", "Com as taxas"]}>
@@ -119,17 +119,17 @@ function Compare({ view }: { view: JevView }) {
         <Line asset={asset} label="Ficar de fora" t={sides.no[asset]} />
       </Table>
       <p className="b3-muted">
-        Só sinais a partir de {date(view.from)}, com 1 contrato, já encerrados. A conclusão sai uma vez, com os dois ativos juntos. Para o voto servir, os sinais recusados precisam ter perdido dinheiro, com menos de 5% de chance de ser sorte.
+        Só sinais a partir de {date(view.from)}, com 1 contrato, já encerrados. “Entrar” é chance de {number(100 * cut[asset])}% ou mais na resposta do Jev, que dá notas baixas a quase tudo. A conclusão sai uma vez para cada ativo. Para o voto servir, os sinais recusados precisam ter perdido dinheiro, com menos de 2,5% de chance de ser sorte.
         {silent > 0 && ` ${silent} ${silent === 1 ? "sinal ficou" : "sinais ficaram"} sem voto.`}
       </p>
     </section>
   );
 }
 
-/** Measured once, on 31/12/2026, with the same question and model, over 5,138 trades of the rules. */
+/** Measured on 31/12/2026 with this model and question, on the last 40% of the old sessions, which chose nothing. The cut came from the others. */
 const OLD = {
-  WIN: { yes: { trades: 207, won: 109, points: 14_460, gross: 2_892, reais: 2_789 }, no: { trades: 1_456, won: 702, points: 168_090, gross: 33_618, reais: 32_890 } },
-  WDO: { yes: { trades: 447, won: 227, points: 1_339, gross: 13_390, reais: 12_317 }, no: { trades: 3_028, won: 1_493, points: 13_387, gross: 133_870, reais: 126_603 } },
+  WIN: { yes: { trades: 375, won: 193, points: 40_110, gross: 8_022, reais: 7_834 }, no: { trades: 352, won: 165, points: 39_960, gross: 7_992, reais: 7_816 } },
+  WDO: { yes: { trades: 811, won: 424, points: 5_646, gross: 56_460, reais: 54_514 }, no: { trades: 593, won: 271, points: 1_840, gross: 18_400, reais: 16_977 } },
 } as const satisfies Record<Asset, Record<"yes" | "no", VoteTally>>;
 
 function OldYears() {
@@ -137,13 +137,13 @@ function OldYears() {
     <section aria-label="Prova nos anos antigos">
       <h2>A prova nos anos antigos</h2>
       <p>
-        <strong>■ O Jev não separou os bons sinais dos ruins.</strong> O que ele mandaria deixar de fora rendeu mais, por operação, do que o que ele aprovou.
+        <strong>■ Ainda não serve para barrar entradas.</strong> No mini índice, o Jev não separou nada. No mini dólar, o que ele aprovou rendeu mais por operação, mas o que ele recusou também deu lucro, e a diferença não passou na prova.
       </p>
       <Table head={["O Jev disse", "Operações", "Ganhas", "Pontos", "Bruto", "Com as taxas"]}>
         {ASSETS.flatMap(([asset, name]) => (["yes", "no"] as const).map((side) => <Line key={`${asset}${side}`} asset={asset} label={`${name}: ${side === "yes" ? "entrar" : "ficar de fora"}`} t={OLD[asset][side]} />))}
       </Table>
       <p className="b3-muted">
-        Com 1 contrato, em 22 regras: mini índice de 2021 a 2023 e mini dólar de 2017 a 2021. As regras foram escolhidas também por esses anos, então o lucro delas aqui é otimista; o que se compara é um grupo com o outro. Esses anos não têm os agressores. Se com eles o voto melhora, só a contagem ao vivo dirá.
+        Com 1 contrato, em 22 regras: mini índice de 2022 a 2023 e mini dólar de 2019 a 2021. As regras foram escolhidas também por esses anos, então o lucro delas aqui é otimista; o que se compara é um grupo com o outro. Esses anos não têm os agressores. ChatGPT, GLM, Kimi e uma conta sem IA fizeram a mesma prova e também não passaram.
       </p>
     </section>
   );
@@ -154,7 +154,7 @@ function Latest({ view: { latest } }: { view: JevView }) {
     <section aria-label="Últimos votos">
       <h2>Últimos votos</h2>
       {latest.length ? (
-        <Table head={["Sinal", "Entrada", "O Jev disse", "Certeza", "Como terminou"]}>
+        <Table head={["Sinal", "Entrada", "O Jev disse", "Chance que ele deu", "Como terminou"]}>
           {latest.map((v) => (
             <tr key={`${v.asset}${v.method}${v.signalAt}`} className="b3-row">
               <th scope="row" className="b3-name">
@@ -167,7 +167,7 @@ function Latest({ view: { latest } }: { view: JevView }) {
               </th>
               <Num label="Entrada">{number(v.entry, digits(v.asset))}</Num>
               <Num label="O Jev disse">{v.yes === null ? "○ Sem voto" : v.yes ? "● Entrar" : "■ Ficar de fora"}</Num>
-              <Num label="Certeza">{v.sure === null ? "—" : `${number(100 * v.sure)}%`}</Num>
+              <Num label="Chance que ele deu">{v.sure === null ? "—" : `${number(100 * v.sure)}%`}</Num>
               <Num label="Como terminou">
                 {v.points === null ? "—" : `${signed(v.points, digits(v.asset))} pontos`}
                 {v.reais !== null && <span className="b3-muted b3-sub">{money(v.reais)} com as taxas</span>}

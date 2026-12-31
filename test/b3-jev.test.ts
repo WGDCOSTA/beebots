@@ -5,7 +5,7 @@ import type { JevAsk, JevResult } from "../src/jev.js";
 import { b3Time } from "../src/b3/calendar.js";
 import { factsOf } from "../src/b3/hive/facts.js";
 import { sceneOf } from "../src/b3/jev/scene.js";
-import { askOf, JUDGED, luckOf, SecondVote, verdictOf, type Judged } from "../src/b3/jev/second.js";
+import { askOf, CUT, JUDGED, luckOf, SecondVote, verdictOf, type Judged } from "../src/b3/jev/second.js";
 import type { C } from "../src/b3/scalp/candles.js";
 import { FROZEN } from "../src/b3/scalp/frozen.js";
 import type { LiveSignal, Result } from "../src/b3/scalp/live-store.js";
@@ -43,7 +43,28 @@ describe("Jev's second vote", () => {
     await s.go();
     expect(s.asked).toHaveLength(1);
     s.results.set(s.signals[0]!.signalAt, { at: s.now, price: 169_700, why: "stop", reais: -60.5, estimated: false } as Result);
-    expect(s.vote.view()).toMatchObject({ sessions: 1, verdict: null, today: { n: 1 }, sides: { yes: { WIN: { trades: 1, won: 0, points: -300, gross: -60, reais: -60.5 } }, no: { WIN: { trades: 0 } } } });
+    expect(s.vote.view()).toMatchObject({ sessions: 1, verdict: { WIN: null, WDO: null }, today: { n: 1 }, sides: { yes: { WIN: { trades: 1, won: 0, points: -300, gross: -60, reais: -60.5 } }, no: { WIN: { trades: 0 } } } });
+  });
+
+  it("goes in from the cut of each market on, whatever the choice", async () => {
+    const s = setup(async () => ok("SKIP", { probabilities: { ENTER: 0.2, SKIP: 0.8 } }));
+    expect(CUT.WIN < 0.2 && CUT.WDO > 0.2).toBe(true);
+    s.signals = [signal(), signal(D1, "10:00", { asset: "WDO", method: "macd-topo" })];
+    const { latest } = await s.go();
+    expect(Object.fromEntries(latest.map((v) => [v.asset, [v.yes, v.sure]]))).toEqual({ WIN: [true, 0.2], WDO: [false, 0.2] });
+  });
+
+  it("asks about signals of the same close at the same time", async () => {
+    let [now, most] = [0, 0];
+    const s = setup(async () => {
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, 5));
+      now--;
+      return ok("ENTER");
+    });
+    s.signals = ["a", "b", "c"].map((method) => signal(D1, "10:00", { method }));
+    await s.go();
+    expect([most, s.asked.length]).toEqual([3, 3]);
   });
 
   it("votes only on what is fresh and on time", async () => {
@@ -78,6 +99,7 @@ describe("Jev's second vote", () => {
     expect((await s.go()).state).toBe("desligado");
     expect(s.asked).toEqual([]);
     const dear = setup(async () => ok("ENTER", { costUsd: 0.1 }));
+    await dear.go();
     dear.signals = [signal(), signal(D1, "10:00", { method: "varrida-queda" })];
     expect(await dear.go()).toMatchObject({ state: "teto", silent: 1 });
     expect(dear.asked).toHaveLength(1);
