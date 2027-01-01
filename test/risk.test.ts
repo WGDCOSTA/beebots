@@ -29,6 +29,32 @@ describe("caps", () => {
     expect(evaluateCaps(ctx("boozy", bee("boozy", { equityUsd: 134, dayStartEquityUsd: 134 }), V)).cap).toBeNull();
   });
 
+  it("a bunny that is still losing after enough trades stops for good, whatever its style", () => {
+    const at = (orders: number, equityUsd: number) => {
+      const b = bee("boozy", { equityUsd, dayStartEquityUsd: equityUsd });
+      b.totals.orders = orders;
+      return b;
+    };
+    // 200 trades = 400 orders (one in, one out).
+    expect(evaluateCaps(ctx("boozy", at(400, 332.9), V))).toEqual({ cap: "retired", tripped: "retired" });
+    expect(evaluateCaps(ctx("boozy", at(399, 332.9), V)).cap).toBeNull();
+    expect(evaluateCaps(ctx("boozy", at(5000, 333), V)).cap).toBeNull();
+    const held = { ...at(400, 300), dayStartEquityUsd: 300, position: position(SOL), flatSince: null };
+    const r = run(ctx("boozy", held, V), boozy, prop({ kind: "hold" }));
+    expect(r.action).toEqual({ kind: "close", reason: "retired" });
+    expect(r.status).toBe("retired for good (still losing after 200 trades, costs included)");
+  });
+
+  it("the losing-after-N-trades rule can be turned off, and the deep-loss reason keeps its own words", () => {
+    const b = bee("boozy", { equityUsd: 300, dayStartEquityUsd: 300 });
+    b.totals.orders = 5000;
+    const c = ctx("boozy", b, V);
+    c.cfg = { ...c.cfg, risk: { ...c.cfg.risk, retireAfterTrades: 0 } };
+    expect(evaluateCaps(c).cap).toBeNull();
+    const deep = run(ctx("boozy", bee("boozy", { equityUsd: 100, dayStartEquityUsd: 100 }), V), boozy, null);
+    expect(deep.status).toBe("retired for good (equity below the retire line)");
+  });
+
   it("trade cap trips at the max and not one below", () => {
     expect(evaluateCaps(ctx("bizzy", bee("bizzy", { tradesToday: 1 }), V)).cap).toBe("trade_cap");
     expect(evaluateCaps(ctx("bizzy", bee("bizzy", { tradesToday: 0 }), V)).cap).toBeNull();

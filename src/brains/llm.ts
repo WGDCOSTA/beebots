@@ -106,7 +106,7 @@ export interface JsonAsk<T> {
   /** Short name for the schema (OpenAI requires one). */
   name: string;
   /** Final check; the schema alone is not trusted. */
-  validate: z.ZodType<T>;
+  validate: z.ZodType<T, z.ZodTypeDef, unknown>;
   maxTokens?: number;
   /** How hard to think for this call (Claude): routine upkeep low, rescue councils high. Default: the brain's setting. */
   effort?: "low" | "medium" | "high";
@@ -138,7 +138,7 @@ export interface LlmClient {
   json<T>(ask: JsonAsk<T>): Promise<JsonAnswer<T>>;
 }
 
-function parseAndCheck<T>(brain: BrainId, raw: string | undefined, v: z.ZodType<T>): T {
+function parseAndCheck<T>(brain: BrainId, raw: string | undefined, v: z.ZodType<T, z.ZodTypeDef, unknown>): T {
   if (!raw) throw new BrainError(brain, 502, "empty answer");
   let j: unknown;
   try {
@@ -261,6 +261,8 @@ export class CompatBrain implements LlmClient {
     private base: string,
     private jsonMode: JsonMode = "object",
     private timeoutMs = 120_000,
+    /** Fields that only this vendor knows, over the common ones. */
+    private extra: Record<string, unknown> = {},
   ) {}
 
   async json<T>(ask: JsonAsk<T>): Promise<JsonAnswer<T>> {
@@ -282,6 +284,7 @@ export class CompatBrain implements LlmClient {
           ],
           ...format,
           max_tokens: ask.maxTokens ?? 4000,
+          ...this.extra,
         }),
       });
       if (!res.ok) await httpFail(this.brain, res);

@@ -188,7 +188,7 @@ export const en = {
   "risk.jev_unreachable": "The model could not answer, so it held",
   "risk.jev_daily_cap": "Today's decision budget is used up",
   "risk.loss_stop": "Daily loss limit reached",
-  "risk.retired": "Retired after a deep loss",
+  "risk.retired": "Retired by its loss rule",
   "risk.experiment_closed": "Closed because it was stopped",
   "risk.trade_cap": "Trade limit for today reached",
   "risk.fee_budget": "Fee budget for today used",

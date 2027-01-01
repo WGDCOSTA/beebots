@@ -5,7 +5,7 @@
 //   - a hover layer on every plot: a crosshair with every visible value on time charts, a per-bar tooltip on bars;
 //   - text in text colours, never the series colour;
 //   - colour follows the entity: a bunny keeps its colour, and other series take the categorical slots in fixed order.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 /** Categorical slots for the dark surface, in their validated order (never cycled past 8: fold into "Other"). */
 export const SERIES = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#008300", "#9085e9", "#e66767"];
@@ -57,6 +57,17 @@ export const timeLabel = (ts: number, bucketMs: number) => {
   return bucketMs >= 86_400_000 ? `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}` : `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)} ${pad(d.getUTCHours())}h`;
 };
 
+/** What the charts and the tables say. The gold and forex panel gives its own, in Portuguese and in the owner's time. */
+export const Words = createContext({
+  time: timeLabel,
+  noData: "No data in this range yet.",
+  nothing: "Nothing in this range yet.",
+  noPnl: "No realised P&L in this range yet.",
+  pnl: "Net P&L per period",
+  of: "of",
+  nearCap: "near the cap",
+});
+
 function Legend({ series, hidden, toggle }: { series: Series[]; hidden: Set<string>; toggle: (id: string) => void }) {
   if (series.length < 2) return null;
   return (
@@ -93,8 +104,9 @@ function xTicks(n: number, w: number, max = 4): number[] {
 }
 
 /** Lines over time, one y-axis. `zero` draws the zero line (P&L); `ref` draws a labelled reference (a cap). */
-export function LineChart({ x, series, format, bucketMs, height = 220, zero, refLine, area }: { x: number[]; series: Series[]; format: (v: number) => string; bucketMs: number; height?: number; zero?: boolean; refLine?: { value: number; label: string }; area?: boolean }) {
+export function LineChart({ x, series, format, axis = format, bucketMs, height = 220, zero, refLine, area }: { x: number[]; series: Series[]; format: (v: number) => string; axis?: (v: number) => string; bucketMs: number; height?: number; zero?: boolean; refLine?: { value: number; label: string }; area?: boolean }) {
   const { ref, w } = useSize<HTMLDivElement>();
+  const words = useContext(Words);
   const { hidden, toggle } = useHidden();
   const [hover, setHover] = useState<number | null>(null);
   const shown = series.filter((s) => !hidden.has(s.id));
@@ -144,7 +156,7 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
       <Legend series={series} hidden={hidden} toggle={toggle} />
       {empty ? (
         <div className="cx-empty" style={{ height }}>
-          No data in this range yet.
+          {words.noData}
         </div>
       ) : (
         w > 0 && (
@@ -153,7 +165,7 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
               <g key={t}>
                 <line x1={PAD.l} x2={w - PAD.r} y1={Y(t)} y2={Y(t)} stroke="var(--grid)" strokeWidth={1} />
                 <text x={PAD.l - 6} y={Y(t) + 4} textAnchor="end" className="cx-axis">
-                  {format(t)}
+                  {axis(t)}
                 </text>
               </g>
             ))}
@@ -168,7 +180,7 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
             )}
             {xt.map((i) => (
               <text key={i} x={X(i)} y={height - 6} textAnchor={i === 0 ? "start" : i === x.length - 1 ? "end" : "middle"} className="cx-axis">
-                {timeLabel(x[i]!, bucketMs)}
+                {words.time(x[i]!, bucketMs)}
               </text>
             ))}
             {area &&
@@ -184,6 +196,8 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
             {shown.map((s) => (
               <path key={s.id} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
             ))}
+            {/* A point alone has no line to show it. */}
+            {shown.flatMap((s) => s.values.map((v, i) => (v !== null && (s.values[i - 1] ?? null) === null && (s.values[i + 1] ?? null) === null ? <circle key={`${s.id}${i}`} cx={X(i)} cy={Y(v)} r={4} fill={s.color} stroke="var(--card)" strokeWidth={2} /> : null)))}
             {shown.length <= 4 &&
               shown.length > 1 &&
               shown.map((s) => {
@@ -202,7 +216,7 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
       )}
       {hover !== null && w > 0 && (
         <div className="tooltip cx-tip" style={{ left: Math.min(Math.max(4, X(hover) + 12), w - 200), top: 28 }}>
-          <div className="tt-sub">{timeLabel(x[hover]!, bucketMs)}</div>
+          <div className="tt-sub">{words.time(x[hover]!, bucketMs)}</div>
           {shown.map((s) => (
             <div key={s.id} className="cx-tip-row">
               <span className="cx-swatch" style={{ background: s.color }} />
@@ -219,6 +233,7 @@ export function LineChart({ x, series, format, bucketMs, height = 220, zero, ref
 /** Stacked columns over time (positive parts), 2px gaps between segments, a tooltip per column. */
 export function StackedBars({ x, series, format, bucketMs, height = 200 }: { x: number[]; series: Series[]; format: (v: number) => string; bucketMs: number; height?: number }) {
   const { ref, w } = useSize<HTMLDivElement>();
+  const words = useContext(Words);
   const { hidden, toggle } = useHidden();
   const [hover, setHover] = useState<number | null>(null);
   const shown = series.filter((s) => !hidden.has(s.id));
@@ -236,7 +251,7 @@ export function StackedBars({ x, series, format, bucketMs, height = 200 }: { x: 
       <Legend series={series} hidden={hidden} toggle={toggle} />
       {max === 0 ? (
         <div className="cx-empty" style={{ height }}>
-          Nothing in this range yet.
+          {words.nothing}
         </div>
       ) : (
         w > 0 && (
@@ -271,7 +286,7 @@ export function StackedBars({ x, series, format, bucketMs, height = 200 }: { x: 
             })}
             {xt.map((i) => (
               <text key={i} x={PAD.l + i * bw + bw / 2} y={height - 6} textAnchor={i === 0 ? "start" : i === x.length - 1 ? "end" : "middle"} className="cx-axis">
-                {timeLabel(x[i]!, bucketMs)}
+                {words.time(x[i]!, bucketMs)}
               </text>
             ))}
           </svg>
@@ -279,7 +294,7 @@ export function StackedBars({ x, series, format, bucketMs, height = 200 }: { x: 
       )}
       {hover !== null && w > 0 && (
         <div className="tooltip cx-tip" style={{ left: Math.min(Math.max(4, PAD.l + hover * bw + bw + 8), w - 200), top: 28 }}>
-          <div className="tt-sub">{timeLabel(x[hover]!, bucketMs)}</div>
+          <div className="tt-sub">{words.time(x[hover]!, bucketMs)}</div>
           <div className="tt-value">{format(totals[hover]!)}</div>
           {shown.map((s) =>
             s.values[hover] ? (
@@ -297,8 +312,9 @@ export function StackedBars({ x, series, format, bucketMs, height = 200 }: { x: 
 }
 
 /** Diverging columns from zero (net P&L per bucket): sign is shape and colour, good up and bad down. */
-export function PnlBars({ x, values, format, bucketMs, height = 180 }: { x: number[]; values: number[]; format: (v: number) => string; bucketMs: number; height?: number }) {
+export function PnlBars({ x, values, format, axis = format, bucketMs, height = 180 }: { x: number[]; values: number[]; format: (v: number) => string; axis?: (v: number) => string; bucketMs: number; height?: number }) {
   const { ref, w } = useSize<HTMLDivElement>();
+  const words = useContext(Words);
   const [hover, setHover] = useState<number | null>(null);
   const lo = Math.min(0, ...values);
   const hi = Math.max(0, ...values);
@@ -314,16 +330,16 @@ export function PnlBars({ x, values, format, bucketMs, height = 180 }: { x: numb
     <div className="cx-chart" ref={ref}>
       {values.every((v) => !v) ? (
         <div className="cx-empty" style={{ height }}>
-          No realised P&amp;L in this range yet.
+          {words.noPnl}
         </div>
       ) : (
         w > 0 && (
-          <svg width={w} height={height} role="img" aria-label="Net P&L per period">
+          <svg width={w} height={height} role="img" aria-label={words.pnl}>
             {tk.map((t) => (
               <g key={t}>
                 <line x1={PAD.l} x2={w - PAD.r} y1={Y(t)} y2={Y(t)} stroke={t === 0 ? "var(--axis)" : "var(--grid)"} />
                 <text x={PAD.l - 6} y={Y(t) + 4} textAnchor="end" className="cx-axis">
-                  {format(t)}
+                  {axis(t)}
                 </text>
               </g>
             ))}
@@ -341,7 +357,7 @@ export function PnlBars({ x, values, format, bucketMs, height = 180 }: { x: numb
             })}
             {xt.map((i) => (
               <text key={i} x={PAD.l + i * bw + bw / 2} y={height - 6} textAnchor={i === 0 ? "start" : i === x.length - 1 ? "end" : "middle"} className="cx-axis">
-                {timeLabel(x[i]!, bucketMs)}
+                {words.time(x[i]!, bucketMs)}
               </text>
             ))}
           </svg>
@@ -349,7 +365,7 @@ export function PnlBars({ x, values, format, bucketMs, height = 180 }: { x: numb
       )}
       {hover !== null && w > 0 && (
         <div className="tooltip cx-tip" style={{ left: Math.min(Math.max(4, PAD.l + hover * bw + bw + 8), w - 170), top: 8 }}>
-          <div className="tt-sub">{timeLabel(x[hover]!, bucketMs)}</div>
+          <div className="tt-sub">{words.time(x[hover]!, bucketMs)}</div>
           <div className="tt-value">
             {values[hover]! > 0 ? "▲ " : values[hover]! < 0 ? "▼ " : ""}
             {format(values[hover]!)}
@@ -408,6 +424,7 @@ export function Spark({ values, color = SERIES[0]! }: { values: Array<number | n
 
 /** A used-of-limit meter (a daily cap). Status colour plus the numbers in text. */
 export function Meter({ value, max, format }: { value: number; max: number; format: (v: number) => string }) {
+  const words = useContext(Words);
   const p = max > 0 ? Math.min(1, value / max) : 0;
   const tone = p >= 0.9 ? "var(--critical)" : p >= 0.7 ? "var(--warning)" : "var(--good)";
   return (
@@ -416,7 +433,7 @@ export function Meter({ value, max, format }: { value: number; max: number; form
         <div className="cx-meter-fill" style={{ width: `${p * 100}%`, background: tone }} />
       </div>
       <div className="dim small num">
-        {format(value)} of {format(max)} ({Math.round(p * 100)}%){p >= 0.9 ? " ⚠ near the cap" : ""}
+        {format(value)} {words.of} {format(max)} ({Math.round(p * 100)}%){p >= 0.9 ? ` ⚠ ${words.nearCap}` : ""}
       </div>
     </div>
   );

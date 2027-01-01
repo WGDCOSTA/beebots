@@ -1,10 +1,9 @@
-// #/admin: everything the owner configures, behind the owner password (the same one as joining the Warren).
+// The crypto side of #/admin (Admin.tsx): everything the owner configures there, behind the owner password (the same one as joining the Warren).
 // The password lives only in this page's memory; every call sends it and the engine checks it (with a lockout).
 // The trading mode and LIVE_ACK are not here on purpose: real money stays an .env decision. Each bunny's wallet and OKX
 // sub-account are set when it is created, and the keys are checked (permissions, balance vs wallet) before it is.
 import { AdminArenaTab } from "./AdminArena";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
-import { PageNav } from "./LabPage";
 import { CoinBookPanel } from "./CoinBookPanel";
 import { MonitorPane, type MonitorId } from "./AdminConsole";
 import { adminCall, ApiError, BRAIN_LABEL, when, type AdminField, type AdminState, type BrainsView, type McpGrant, type McpServerView, type DraftFull, type DraftSummary, type ExchangeCheck, type ExchangeKind, type ExperimentView, type KeyName } from "./panelTypes";
@@ -60,41 +59,6 @@ const MODE_TEXT: Record<AdminState["mode"], string> = {
   live: "LIVE: real money.",
 };
 
-function Login({ onIn }: { onIn: (pw: string, s: AdminState) => void }) {
-  const [pw, setPw] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const go = async () => {
-    setBusy(true);
-    setError("");
-    try {
-      onIn(pw, await adminCall("login", pw));
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <div className="pcard login">
-      <h2>Owner sign-in</h2>
-      <p className="dim">The owner password you picked on Setup (or OWNER_PASSWORD). Too many wrong tries lock the panel for 15 minutes.</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void go();
-        }}
-      >
-        <input className="pinput" type="password" autoComplete="current-password" placeholder="Owner password" value={pw} onChange={(e) => setPw(e.target.value)} autoFocus />
-        <button className="pbtn" disabled={busy || pw.length < 8}>
-          {busy ? "Checking…" : "Sign in"}
-        </button>
-      </form>
-      {error && <p className="bad">{error}</p>}
-    </div>
-  );
-}
-
 function Overview({ s, setTab }: { s: AdminState; setTab: (t: Tab) => void }) {
   const keysSet = (Object.keys(s.keys) as KeyName[]).filter((k) => s.keys[k].set);
   const brains = ["BEE1_BRAIN", "BEE2_BRAIN", "BEE3_BRAIN", "BEE4_BRAIN"].map((k) => s.fields.find((f) => f.key === k)?.value);
@@ -109,13 +73,13 @@ function Overview({ s, setTab }: { s: AdminState; setTab: (t: Tab) => void }) {
         </div>
         <div className="ptile">
           <div className="eyebrow">API keys</div>
-          <div className="ptile-value num">{keysSet.length} / 4</div>
+          <div className="ptile-value num">{keysSet.length} / {Object.keys(KEY_INFO).length}</div>
           <div className="dim ptile-sub">{keysSet.map((k) => KEY_INFO[k].label.split(" ")[0]).join(", ") || "none"}</div>
         </div>
         <div className="ptile">
           <div className="eyebrow">Brains</div>
           <div className="ptile-value">{brains.map((b) => BRAIN_LABEL[String(b)] ?? "–").join(" · ")}</div>
-          <div className="dim ptile-sub">bunny 1 · bunny 2 · bunny 3</div>
+          <div className="dim ptile-sub">{brains.map((_, i) => `bunny ${i + 1}`).join(" · ")}</div>
         </div>
         <div className="ptile">
           <div className="eyebrow">Warren memory</div>
@@ -2184,18 +2148,18 @@ function SecurityTab({ call }: { call: (path: string, body: unknown, ok: string)
       <h3>Not configurable here, on purpose</h3>
       <ul className="dim small">
         <li>Trading mode (MODE, DRY_RUN) and LIVE_ACK: moving real money is an .env decision.</li>
-        <li>OKX demo and live API keys: they belong in the server's environment, never in a web form.</li>
         <li>Paths, ports and the public domain.</li>
       </ul>
+      <h3>OKX keys</h3>
+      <p className="dim small">Each bunny's demo or live keys go in Bunnies, one OKX sub-account per bunny. They are checked, saved on the server and never shown again. Keys in the server's environment win over them.</p>
     </div>
   );
 }
 
-export function AdminPage() {
-  const [pw, setPw] = useState<string | null>(null);
-  const [s, setS] = useState<AdminState | null>(null);
+/** Signed in: `setS` gets each new state, and `onOut` the reason when the password no longer counts. */
+export function CryptoAdmin({ pw, s, setS, onOut }: { pw: string; s: AdminState; setS: (s: AdminState) => void; onOut: (why?: string) => void }) {
   // Custom brains carry their own labels; this keeps every BRAIN_LABEL lookup on the page in step.
-  for (const c of s?.brains?.custom ?? []) BRAIN_LABEL[c.id] = c.label;
+  for (const c of s.brains?.custom ?? []) BRAIN_LABEL[c.id] = c.label;
   const [tab, setTab] = useState<Tab>("dashboard");
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -2206,119 +2170,97 @@ export function AdminPage() {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const signOut = useCallback((why?: string) => {
-    setPw(null);
-    setS(null);
-    if (why) setToast({ ok: false, text: why });
-  }, []);
-
   const call = useCallback(
     async (path: string, body: unknown, ok: string) => {
-      if (!pw) return;
       setBusy(true);
       try {
         const r = await adminCall<AdminState & { ok?: boolean }>(path, pw, body);
-        if (path === "password") signOut("Password changed. Sign in with the new one.");
+        if (path === "password") onOut("Senha da cripto trocada. Entre com a nova.");
         else if ("fields" in r) setS(r);
         setToast({ ok: true, text: ok });
       } catch (e) {
-        if (e instanceof ApiError && e.status === 401) signOut("Signed out: the password no longer matches.");
+        if (e instanceof ApiError && e.status === 401) onOut("A senha da cripto mudou. Entre de novo.");
         else setToast({ ok: false, text: (e as Error).message });
         throw e;
       } finally {
         setBusy(false);
       }
     },
-    [pw, signOut],
+    [pw, setS, onOut],
   );
   const safeCall = useCallback((path: string, body: unknown, ok: string) => call(path, body, ok).catch(() => undefined), [call]);
   const refresh = useCallback(async () => {
-    if (!pw) return;
     try {
       setS(await adminCall("state", pw));
     } catch {
       /* keep the last state */
     }
-  }, [pw]);
+  }, [pw, setS]);
 
   const restart = () => {
-    if (!pw || !confirm("Restart the engine now? Open positions are kept; trading pauses for a few seconds.")) return;
+    if (!confirm("Restart the engine now? Open positions are kept; trading pauses for a few seconds.")) return;
     void adminCall("restart", pw).then(
       () => setToast({ ok: true, text: "Restarting… this page reconnects in a few seconds." }),
       (e: Error) => setToast({ ok: false, text: e.message }),
     );
   };
 
-  const pending = useMemo(() => s?.pendingRestart, [s]);
+  const pending = s.pendingRestart;
 
   return (
-    <div className="page">
-      <PageNav current="admin" />
+    <div className="page adm-crypto">
       <div className="page-inner cx-wide">
         <div className="admin-head">
           <div className="cx-title">
-            <h1>Admin console</h1>
-            {s && <span className={`cx-mode mode-${s.mode}`}>{s.mode === "live" ? "● LIVE" : s.mode === "demo" ? "OKX demo" : "Paper"}</span>}
+            <h1>Crypto engine</h1>
+            <span className={`cx-mode mode-${s.mode}`}>{s.mode === "live" ? "● LIVE" : s.mode === "demo" ? "OKX demo" : "Paper"}</span>
           </div>
-          {s && (
-            <button className="pbtn ghost small" onClick={() => signOut()}>
-              Lock
-            </button>
-          )}
+          <button className="pbtn ghost small" onClick={() => onOut()}>
+            Lock
+          </button>
         </div>
-        {!pw || !s ? (
-          <Login
-            onIn={(p, st) => {
-              setPw(p);
-              setS(st);
-            }}
-          />
-        ) : (
-          <>
-            {pending && (
-              <div className="banner">
-                <span>⟳ Saved changes apply after an engine restart.</span>
-                <button className="pbtn" onClick={restart}>
-                  Restart engine
-                </button>
-              </div>
-            )}
-            {s.mode === "live" && <div className="banner danger">● This engine trades REAL MONEY. Change settings with care.</div>}
-            <div className="cx-shell">
-              <nav className="cx-nav" aria-label="Admin sections">
-                {NAV.map((g) => (
-                  <div key={g.group} className="cx-nav-group">
-                    <div className="eyebrow cx-nav-title">{g.group}</div>
-                    {g.items.map((t) => (
-                      <button key={t.id} className={`cx-nav-item ${tab === t.id ? "on" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
-                        <span className="cx-nav-icon" aria-hidden>
-                          {t.icon}
-                        </span>
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-                ))}
-              </nav>
-              <div className={`cx-main ${busy ? "busy" : ""}`}>
-                {MONITOR.includes(tab) && <MonitorPane key={tab} view={tab as MonitorId} password={pw} />}
-                {tab === "overview" && <Overview s={s} setTab={setTab} />}
-                {tab === "keys" && <KeysTab s={s} call={safeCall} password={pw} />}
-                {tab === "bees" && <BeesTab key={JSON.stringify(s.bees)} s={s} call={safeCall} password={pw} />}
-                {tab === "settings" && <SettingsTab s={s} call={safeCall} only={["brains", "risk", "breakout", "trend", "momentum", "engine"]} />}
-                {tab === "experiments" && <ExperimentsTab s={s} call={safeCall} />}
-                {tab === "lab" && <LabTab s={s} call={safeCall} refresh={refresh} password={pw} />}
-                {tab === "arena" && <AdminArenaTab password={pw} />}
-                {tab === "security" && <SecurityTab call={safeCall} />}
-              </div>
-            </div>
-            <div className="row-actions end">
-              <button className="pbtn ghost" onClick={restart}>
-                Restart engine
-              </button>
-            </div>
-          </>
+        {pending && (
+          <div className="banner">
+            <span>⟳ Saved changes apply after an engine restart.</span>
+            <button className="pbtn" onClick={restart}>
+              Restart engine
+            </button>
+          </div>
         )}
+        {s.mode === "live" && <div className="banner danger">● This engine trades REAL MONEY. Change settings with care.</div>}
+        <div className="cx-shell">
+          <nav className="cx-nav" aria-label="Admin sections">
+            {NAV.map((g) => (
+              <div key={g.group} className="cx-nav-group">
+                <div className="eyebrow cx-nav-title">{g.group}</div>
+                {g.items.map((t) => (
+                  <button key={t.id} className={`cx-nav-item ${tab === t.id ? "on" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                    <span className="cx-nav-icon" aria-hidden>
+                      {t.icon}
+                    </span>
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className={`cx-main ${busy ? "busy" : ""}`}>
+            {MONITOR.includes(tab) && <MonitorPane key={tab} view={tab as MonitorId} password={pw} />}
+            {tab === "overview" && <Overview s={s} setTab={setTab} />}
+            {tab === "keys" && <KeysTab s={s} call={safeCall} password={pw} />}
+            {tab === "bees" && <BeesTab key={JSON.stringify(s.bees)} s={s} call={safeCall} password={pw} />}
+            {tab === "settings" && <SettingsTab s={s} call={safeCall} only={["brains", "risk", "breakout", "trend", "momentum", "engine"]} />}
+            {tab === "experiments" && <ExperimentsTab s={s} call={safeCall} />}
+            {tab === "lab" && <LabTab s={s} call={safeCall} refresh={refresh} password={pw} />}
+            {tab === "arena" && <AdminArenaTab password={pw} />}
+            {tab === "security" && <SecurityTab call={safeCall} />}
+          </div>
+        </div>
+        <div className="row-actions end">
+          <button className="pbtn ghost" onClick={restart}>
+            Restart engine
+          </button>
+        </div>
       </div>
       {toast && (
         <div className={`ptoast ${toast.ok ? "ok" : "err"}`} role="status">

@@ -174,7 +174,7 @@ export const fr: Partial<Record<Key, string>> = {
   "risk.jev_unreachable": "Le modèle n'a pas pu répondre, il a donc attendu",
   "risk.jev_daily_cap": "Le budget de décisions du jour est épuisé",
   "risk.loss_stop": "Limite de perte quotidienne atteinte",
-  "risk.retired": "Retiré après une lourde perte",
+  "risk.retired": "Retiré par sa règle de perte",
   "risk.experiment_closed": "Fermé parce qu'il a été arrêté",
   "risk.trade_cap": "Limite d'opérations du jour atteinte",
   "risk.fee_budget": "Budget de frais du jour utilisé",

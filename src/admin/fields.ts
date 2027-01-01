@@ -103,6 +103,7 @@ export const ADMIN_FIELDS: AdminField[] = [
   num("MAX_NOTIONAL_USD_PER_BEE", "risk", "Max position (USD)", "Ceiling on any bunny's position size.", 1, 1_000_000),
   num("DAILY_LOSS_STOP_PCT", "risk", "Daily loss stop (%)", "Loss vs the day's start that benches a bunny until 00:00 UTC.", 0.5, 100, 0.5),
   num("BEE_RETIRE_AT_PCT", "risk", "Retire below (%)", "A bunny whose equity falls below this % of its start retires for good.", 0, 100),
+  num("BEE_RETIRE_AFTER_TRADES", "risk", "Retire if losing after (trades)", "A bunny still below its start after this many trades, costs included, retires for good. Revive it in Bunnies. 0 = off.", 0, 100_000),
   num("MAX_FLAT_MINUTES", "risk", "Max flat, global (min)", "Upper bound on every style's max flat.", 0, 1440),
   { key: "ALLOW_NON_CRYPTO", group: "macro", label: "Macro squad may trade", help: "Master switch. Off: macro bunnies watch and learn only. On: they open stocks/commodities in verified open sessions. Crypto bunnies stay crypto either way.", type: "bool" },
   num("MACRO_MIN_24H_VOL_USD", "macro", "Min 24h volume (USD)", "Stocks and commodities trading less are left out of the macro universe.", 0, 1e12),

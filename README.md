@@ -281,6 +281,10 @@ checks it returns the same data as the CLI. Signed calls (orders, positions, fil
 CLI. Keys never touch disk inside the container except in the Setup file (`/data/settings.json`, owner-only). The
 logger and the event stream redact anything that looks like a key, an IP address or an email.
 
+## Brazilian market (B3)
+
+A separate, read-only module that brings live quotes of mini index, mini dollar and five stocks from MetaTrader 5 to a private local page. It does not trade. Guide in Portuguese: [docs/B3_FASE1.md](docs/B3_FASE1.md). It also has a daily-chart strategy lab on official exchange files: [docs/B3_DIARIO.md](docs/B3_DIARIO.md), and a short-term lab for mini index and mini dollar on tick data: [docs/B3_SCALPER.md](docs/B3_SCALPER.md). A gold specialist follows two rules on live public prices with made-up money: [docs/B3_OURO.md](docs/B3_OURO.md). A forex team does the same over ten currency pairs: [docs/B3_FOREX.md](docs/B3_FOREX.md), and one bee over the S&P 500, the Nasdaq and the Nikkei: [docs/B3_INDICES.md](docs/B3_INDICES.md).
+
 ## Credits
 
 Built by Mike on the Creator Magic YouTube channel, in the video "I gave three AI bunnies $1,000".

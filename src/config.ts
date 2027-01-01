@@ -121,6 +121,7 @@ const EnvSchema = z.object({
   RISK_PER_TRADE_PCT: num(0),
   DAILY_LOSS_STOP_PCT: num(8),
   BEE_RETIRE_AT_PCT: num(40),
+  BEE_RETIRE_AFTER_TRADES: num(200),
   MAX_FLAT_MINUTES: num(30),
   LIVE_SIZE_MULTIPLIER: num(0.25),
   LIVE_RAMP_HOURS: num(2),
@@ -376,6 +377,8 @@ export interface Config {
     riskPerTradePct: number;
     dailyLossStopPct: number;
     retireAtPct: number;
+    /** A bee below its start after this many trades retires for good; 0 = off. */
+    retireAfterTrades: number;
     maxFlatMinutes: number;
     liveSizeMultiplier: number;
     liveRampHours: number;
@@ -586,6 +589,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, settings: Setti
       riskPerTradePct: e.RISK_PER_TRADE_PCT,
       dailyLossStopPct: e.DAILY_LOSS_STOP_PCT,
       retireAtPct: e.BEE_RETIRE_AT_PCT,
+      retireAfterTrades: Math.max(0, Math.round(e.BEE_RETIRE_AFTER_TRADES)),
       maxFlatMinutes: e.MAX_FLAT_MINUTES,
       liveSizeMultiplier: e.LIVE_SIZE_MULTIPLIER,
       liveRampHours: e.LIVE_RAMP_HOURS,

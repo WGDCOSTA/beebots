@@ -9,9 +9,19 @@ export function setLogLevel(level: Level): void {
   threshold = ORDER[level];
 }
 
+type Listener = (level: Level, msg: string, fields?: Record<string, unknown>) => void;
+const listeners = new Set<Listener>();
+/** Hears each line, already without secrets. Returns how to stop. */
+export function onLog(f: Listener): () => void {
+  listeners.add(f);
+  return () => void listeners.delete(f);
+}
+
 function write(level: Level, msg: string, fields?: Record<string, unknown>): void {
   if (ORDER[level] < threshold) return;
-  const line = JSON.stringify({ t: new Date().toISOString(), level, msg: redactString(msg), ...(fields ? redact(fields) : {}) });
+  const [said, clean] = [redactString(msg), fields && (redact(fields) as Record<string, unknown>)];
+  const line = JSON.stringify({ t: new Date().toISOString(), level, msg: said, ...clean });
+  for (const f of listeners) f(level, said, clean);
   (level === "error" || level === "warn" ? process.stderr : process.stdout).write(line + "\n");
 }
 

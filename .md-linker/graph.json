@@ -1,0 +1,909 @@
+{
+  "version": 1,
+  "files": {
+    "docs/superpowers/specs/2026-12-26-b3-agentes-design.md": {
+      "content_hash": "sha256:83a71bd44612e06e",
+      "headings": [
+        "Beebots B3: painel de sinais e agentes para mini índice, mini dólar e ações",
+        "1. O que é e por quê",
+        "2. Como fica para quem usa",
+        "3. Painel de sinais",
+        "O que cada célula mostra",
+        "Ao clicar",
+        "Resumo",
+        "Destaque e som",
+        "As 30 estratégias",
+        "Regras do pregão",
+        "Emenda de contratos",
+        "4. Agentes simulados",
+        "Quais sinais eles usam",
+        "Como decidem",
+        "Textos",
+        "5. Regras de risco dos agentes",
+        "6. Simulação das operações",
+        "7. Dados e arquitetura",
+        "Leitor (`collector/b3-mt5/`)",
+        "Cálculo dos sinais",
+        "Contrato entre leitor e motor",
+        "Motor (`src/b3/`)",
+        "Painel",
+        "Calendário",
+        "8. Resultado no histórico",
+        "9. Quando algo dá errado",
+        "10. Etapas",
+        "11. Caminhos considerados",
+        "12. A confirmar pelo dono",
+        "13. Decisões deixadas para quem programar",
+        "Fontes",
+        "Adendo (26/12/2026): ProfitDLL como fonte alternativa"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_PROFITDLL.md",
+          "section": null,
+          "type": "markdown",
+          "line": 351
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T20:59:57.129868+00:00"
+    },
+    "docs/superpowers/plans/2026-12-26-b3-fase-1-dados.md": {
+      "content_hash": "sha256:930239f939469658",
+      "headings": [
+        "Beebots B3, Fase 1 (Dados) Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Task 1: Tipos e calendário",
+        "Task 2: Banco",
+        "Task 3: Recebimento e validação",
+        "Task 4: Estado ao vivo",
+        "Task 5: Servidor, senha e início",
+        "Task 6: Tela de cotações",
+        "Task 7: Leitor, regras puras",
+        "clock.py",
+        "contracts.py",
+        "bars.py",
+        "Task 8: Leitor, MT5 e ciclo",
+        "Task 9: Comparação com o Profit e relatório",
+        "Task 10: Instalação, guia e verificação automática",
+        "Task 11: Aceite no computador do dono"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T20:07:17.260074+00:00"
+    },
+    "README.md": {
+      "content_hash": "sha256:5f25a6feb4ab34df",
+      "headings": [
+        "Glitchbunny 🐰",
+        "Run your own in one click",
+        "Setup safety",
+        "Already have a server?",
+        "Updating",
+        "The Warren",
+        "How your bunnies trade",
+        "The four trading styles",
+        "How a decision is made",
+        "Brains, the strategy lab and the warren memory",
+        "Settings",
+        "Real money (read this twice)",
+        "Develop",
+        "Brazilian market (B3)",
+        "Credits"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/video.jpg",
+          "section": null,
+          "type": "markdown",
+          "line": 14
+        },
+        {
+          "target": "docs/screenshots/dashboard.jpg",
+          "section": null,
+          "type": "markdown",
+          "line": 24
+        },
+        {
+          "target": "LICENSE",
+          "section": null,
+          "type": "markdown",
+          "line": 28
+        },
+        {
+          "target": "docs/screenshots/setup-rules.jpg",
+          "section": null,
+          "type": "markdown",
+          "line": 57
+        },
+        {
+          "target": "docs/screenshots/setup-password.jpg",
+          "section": null,
+          "type": "markdown",
+          "line": 57
+        },
+        {
+          "target": "docs/screenshots/setup-bees.jpg",
+          "section": null,
+          "type": "markdown",
+          "line": 57
+        },
+        {
+          "target": "strategies/",
+          "section": null,
+          "type": "markdown",
+          "line": 152
+        },
+        {
+          "target": "strategies/DRAMA_RULES.md",
+          "section": null,
+          "type": "markdown",
+          "line": 153
+        },
+        {
+          "target": "skills/",
+          "section": null,
+          "type": "markdown",
+          "line": 177
+        },
+        {
+          "target": "docs/MACRO_SQUAD.md",
+          "section": null,
+          "type": "markdown",
+          "line": 192
+        },
+        {
+          "target": "docs/INTELLIGENCE.md",
+          "section": null,
+          "type": "markdown",
+          "line": 212
+        },
+        {
+          "target": ".env.example",
+          "section": null,
+          "type": "markdown",
+          "line": 218
+        },
+        {
+          "target": "docs/COSTS.md",
+          "section": null,
+          "type": "markdown",
+          "line": 223
+        },
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
+        },
+        {
+          "target": "docs/B3_DIARIO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
+        },
+        {
+          "target": "docs/B3_OURO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 295
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-28T09:30:00.471795+00:00"
+    },
+    "docs/ARENA_AUTONOMY_LIVE.md": {
+      "content_hash": "sha256:6e5cf3b19dfb21d3",
+      "headings": [
+        "Arena: three plans, autonomous agents, and connecting a real OKX account",
+        "1. Plans",
+        "2. The 7-day paper recommendation",
+        "3. Autonomous mode (Premium)",
+        "4. Several model brains per agent (Premium)",
+        "5. Connecting a real OKX account",
+        "6. Stocks",
+        "7. Capacity",
+        "8. Build order",
+        "9. Open questions",
+        "10. Owner's decisions of 1 Oct 2026",
+        "Answers of 1 Oct 2026, second round"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.519734+00:00"
+    },
+    "docs/ARENA_LEGAL_OUTLINE.md": {
+      "content_hash": "sha256:3d71eecd72c721ce",
+      "headings": [
+        "Arena: what the legal texts must cover",
+        "What the product does today that the texts must describe",
+        "Data protection (GDPR, Data Protection Act 2018)",
+        "Consumer law and payments (EU)",
+        "Financial wording",
+        "Where the drafts live",
+        "Status of the texts, 2 Oct 2026"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.520049+00:00"
+    },
+    "docs/ARENA_PLAN.md": {
+      "content_hash": "sha256:ac5c5cd545f658df",
+      "headings": [
+        "Arena: multi-user bot platform plan",
+        "1. Product in one paragraph",
+        "2. Decisions",
+        "3. Tiers",
+        "4. Access boundary (the \"admin sees nothing\" rule)",
+        "5. Bots, themes and avatars",
+        "5b. Badges",
+        "6. Ranking",
+        "7. Skill marketplace",
+        "8. Affiliates",
+        "Design principle",
+        "What the owner asked for and what I recommend",
+        "9. Data model (first cut)",
+        "10. Phases and acceptance",
+        "10b. Build status",
+        "11. Risks",
+        "12. Open questions"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.520826+00:00"
+    },
+    "docs/ARENA_UX.md": {
+      "content_hash": "sha256:3873d3c5cbf19e48",
+      "headings": [
+        "Arena UX review",
+        "1. What was checked",
+        "2. The live screens, measured",
+        "3. Navigation model",
+        "4. Rules the designs follow",
+        "5. Suggested build order",
+        "6. Decisions (resolved 30 Sep 2026)",
+        "7. Decisions that were needed (kept for the record)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.521259+00:00"
+    },
+    "docs/COSTS.md": {
+      "content_hash": "sha256:33dc31b07c250c16",
+      "headings": [
+        "Cost model (measured and read 2026-09-24)",
+        "1. Jev",
+        "2. OKX trading fees (X-Perps, EEA)",
+        "3. Funding",
+        "4. Infra",
+        "5. All-in for the 30-day run (budget ceiling)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.521723+00:00"
+    },
+    "docs/EVIDENCE-PAPER.md": {
+      "content_hash": "sha256:6cd554a72966fd34",
+      "headings": [
+        "Evidence ensemble (experimental paper policy)",
+        "Frozen per-contract report — 2026-11-01",
+        "Follow-up verification — 2026-11-01",
+        "Exact-contract audit update",
+        "Low-disk deployment on this server"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.522107+00:00"
+    },
+    "docs/GHOSTPROOF.md": {
+      "content_hash": "sha256:e3db66e3183c2e28",
+      "headings": [
+        "GhostProof: Jev's decisions on our own chain",
+        "What the gateway offers today, and what is missing",
+        "What stays local, and what is sent",
+        "Events",
+        "Hashing, byte for byte",
+        "States",
+        "Failure handling",
+        "Proposed extension: `POST /agentproof/v1/events`",
+        "Examples",
+        "curl",
+        "Read-only checks",
+        "TypeScript",
+        "Proving a decision later"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.522516+00:00"
+    },
+    "docs/INTELLIGENCE.md": {
+      "content_hash": "sha256:523f13f90e51a626",
+      "headings": [
+        "Brains, the strategy lab and the warren memory",
+        "J0: attribution and experiment ledger",
+        "J1: outcomes and shadow challengers",
+        "J2: owner control and the evidence gate",
+        "The four main brain slots",
+        "Custom brains: any number of them",
+        "Signing Claude in instead of pasting a key",
+        "Skills",
+        "Borrowed from the big frameworks",
+        "The lab",
+        "Alpaca as a data source (stocks, ETFs, crypto)",
+        "The warren memory",
+        "While the engine runs",
+        "Which coins each bunny trades: the watchlist",
+        "More bunnies",
+        "Autonomy: each bunny chooses its own method",
+        "Graph memory (graphify-style)",
+        "The macro squad",
+        "CoinMarketCap: the whole market",
+        "Degen and the scalper",
+        "Gold breakout research (a lab tool, not a live style)",
+        "The profit-lock ratchet",
+        "Survival mode",
+        "Rewards",
+        "Multi-orders",
+        "Dashboard pages",
+        "Suggested routine"
+      ],
+      "outgoing": [
+        {
+          "target": "../skills/",
+          "section": null,
+          "type": "markdown",
+          "line": 157
+        },
+        {
+          "target": "docs/MACRO_SQUAD.md",
+          "section": null,
+          "type": "markdown",
+          "line": 357
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.524342+00:00"
+    },
+    "docs/LAB_BRAIN.md": {
+      "content_hash": "sha256:1b81f2585936ef20",
+      "headings": [
+        "The lab brain and the coin book",
+        "The loop",
+        "Writing a rule (the scalp DSL)",
+        "Switches",
+        "Where to see it"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.524723+00:00"
+    },
+    "docs/LINKS.md": {
+      "content_hash": "sha256:14e8320dfb1e7db5",
+      "headings": [
+        "Documentation links (every URL checked 2026-09-24)",
+        "Jev / TypeSafe AI",
+        "OKX Agent Trade Kit (MIT)",
+        "OKX API v5, EEA edition",
+        "OKX X-Perps (the product)",
+        "Hostinger",
+        "Strategy research",
+        "Reference implementation worth reading (not a dependency)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.525022+00:00"
+    },
+    "docs/MACRO_SQUAD.md": {
+      "content_hash": "sha256:a2e0fbf9a6a0e8f9",
+      "headings": [
+        "The macro squad: bunnies on gold, oil and stocks",
+        "Forming it",
+        "Trading hours, learned from the market",
+        "When a macro bunny may open",
+        "The macro style",
+        "Flatten before the close",
+        "Not done yet (next phases)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.525350+00:00"
+    },
+    "docs/RESEARCH-2026-10.md": {
+      "content_hash": "sha256:39fc3653bb885de2",
+      "headings": [
+        "Research, October 2026: what holds up on real OKX data",
+        "Data and costs",
+        "Findings",
+        "What the bunnies use from it"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.525581+00:00"
+    },
+    "docs/XPERPS_UNIVERSE.md": {
+      "content_hash": "sha256:289b883930bff153",
+      "headings": [
+        "What the bunnies can trade: OKX EEA X-Perps (measured 2026-09-24 ~08:10 UTC)",
+        "Liquidity gates",
+        "Top 40 by 24h volume (all kinds)",
+        "Non-crypto (excluded by default: `ALLOW_NON_CRYPTO=false`)"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/MACRO_SQUAD.md",
+          "section": null,
+          "type": "markdown",
+          "line": 73
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.525852+00:00"
+    },
+    "skills/README.md": {
+      "content_hash": "sha256:ab7d45f8f87ad488",
+      "headings": [
+        "Importable skills"
+      ],
+      "outgoing": [
+        {
+          "target": "src/lab/skills/dsl.ts",
+          "section": null,
+          "type": "markdown",
+          "line": 7
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.526252+00:00"
+    },
+    "skills/multi-strategy-gold-breakout/SKILL.md": {
+      "content_hash": "sha256:6c030792c243b7c3",
+      "headings": [
+        "multi-strategy-gold-breakout",
+        "What it is",
+        "Where things live",
+        "Running it",
+        "Configuration",
+        "How it decides (the parts that matter)",
+        "Output contract",
+        "Rules for the agent operating this skill",
+        "Acceptance criteria (section 60) and where each is tested"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.526699+00:00"
+    },
+    "strategies/BIZZY_BEE.md": {
+      "content_hash": "sha256:cfbe939bef31b4d9",
+      "headings": [
+        "Bizzy Bee: the grinder",
+        "Strategy Z1 (primary): Bollinger + RSI fade",
+        "Strategy Z2 (filter): funding rate as a veto, not a trigger",
+        "Jev menu",
+        "Risk and forcing (code)",
+        "Honest expectation",
+        "Drama hooks"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.526929+00:00"
+    },
+    "strategies/BOOZY_BEE.md": {
+      "content_hash": "sha256:be9bc6353342a6fa",
+      "headings": [
+        "Boozy Bee: the degen",
+        "Strategy Y1 (primary): top-gainer rotation (short-horizon cross-sectional momentum)",
+        "Strategy Y2 (overlay): attention spike + OI breakout",
+        "Jev menu",
+        "Risk and forcing (code)",
+        "Honest expectation",
+        "Drama hooks"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.527264+00:00"
+    },
+    "strategies/BREEZY_BEE.md": {
+      "content_hash": "sha256:5a9730ed9e63bce5",
+      "headings": [
+        "Breezy Bee: the calculated one",
+        "Strategy B1 (primary): ensemble Donchian trend following",
+        "Strategy B2 (tie-breaker): buy the 10-day high",
+        "Jev menu",
+        "Risk and forcing (code)",
+        "Honest expectation",
+        "Drama hooks"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.527577+00:00"
+    },
+    "strategies/DRAMA_RULES.md": {
+      "content_hash": "sha256:95cad821725b2d46",
+      "headings": [
+        "Drama rules: shared by all three bees",
+        "1. Jev always has to choose",
+        "2. Never flat for long",
+        "3. Motion without churn",
+        "4. Designed-in story beats",
+        "5. Things that are NOT allowed, even for drama"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T19:57:14.527784+00:00"
+    },
+    "docs/B3_FASE1.md": {
+      "content_hash": "sha256:f33897313a875513",
+      "headings": [
+        "Beebots B3, fase 1: dados ao vivo",
+        "O que você precisa",
+        "Prepare o MetaTrader 5",
+        "Prepare o Windows",
+        "Instale",
+        "Use no dia a dia",
+        "Baixe o histórico",
+        "Compare com o Profit",
+        "Aceite da fase 1",
+        "Trocar a senha ou desinstalar"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_PROFITDLL.md",
+          "section": null,
+          "type": "markdown",
+          "line": 3
+        },
+        {
+          "target": "docs/B3_DIARIO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 3
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 3
+        },
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": null,
+          "type": "markdown",
+          "line": 6
+        },
+        {
+          "target": "docs/B3_HISTORICO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 66
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.047566+00:00"
+    },
+    "docs/B3_PROFITDLL.md": {
+      "content_hash": "sha256:31ebf96628ec6d28",
+      "headings": [
+        "Usar a ProfitDLL no lugar do MetaTrader 5",
+        "MT5 ou ProfitDLL?",
+        "Segurança",
+        "Configure (uma vez)",
+        "O que esperar",
+        "Para conferir com o manual da DLL"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 7
+        },
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 29
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T20:59:57.130436+00:00"
+    },
+    "docs/superpowers/specs/2026-12-26-b3-laboratorio-diario-design.md": {
+      "content_hash": "sha256:0f0510fba0e3190b",
+      "headings": [
+        "Laboratório diário B3: testar estratégias de ações com o COTAHIST",
+        "1. Objetivo",
+        "2. O que foi verificado",
+        "3. Caminhos avaliados",
+        "4. Como funciona",
+        "5. Ajuste de proventos",
+        "6. Provas que a estratégia precisa passar",
+        "7. Estratégias",
+        "8. Aba \"Diário\"",
+        "9. Entregas",
+        "10. Riscos",
+        "11. Decisões minhas, para você confirmar",
+        "12. Correções depois de medir os dados reais (26/12/2026)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T21:39:38.535461+00:00"
+    },
+    "docs/superpowers/plans/2026-12-26-b3-laboratorio-diario.md": {
+      "content_hash": "sha256:8c3d5389f8c93121",
+      "headings": [
+        "Laboratório Diário B3 Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Parte 1: Dados",
+        "Task 1: Ler o COTAHIST",
+        "Task 2: Banco e download",
+        "Task 3: Proventos e trocas de código",
+        "Task 4: Ajuste e pendências",
+        "Parte 2: Provas",
+        "Task 5: Universo e estratégias",
+        "Task 6: Carteira simulada",
+        "Task 7: Julgamento",
+        "Task 8: Tentativas e cofre",
+        "Parte 3: Tela",
+        "Task 9: Regras por blocos",
+        "Task 10: Aba \"Diário\" e guia",
+        "Aceite final (dono)"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-26T21:39:38.536028+00:00"
+    },
+    "docs/B3_DIARIO.md": {
+      "content_hash": "sha256:6a520e5faaac42c6",
+      "headings": [
+        "Laboratório diário de ações",
+        "Primeira vez",
+        "Toda noite",
+        "Conferir os dados (faça uma vez)",
+        "Pendências",
+        "Como ler o ranking",
+        "O cofre",
+        "Criar uma regra sua",
+        "Limites"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T00:27:29.948823+00:00"
+    },
+    "docs/B3_HISTORICO.md": {
+      "content_hash": "sha256:c886d44b2e6598b3",
+      "headings": [
+        "Baixar 12 meses de histórico pelo MetaTrader 5",
+        "1. Prepare o MetaTrader 5",
+        "2. Ligue o Beebots",
+        "3. Faça a triagem do mês",
+        "4. Baixe o histórico",
+        "5. Confira se veio tudo",
+        "6. Teste os métodos",
+        "Se faltar algum período",
+        "Outros avisos"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 14
+        },
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": "instale",
+          "type": "markdown",
+          "line": 78
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.047989+00:00"
+    },
+    "docs/B3_SCALPER.md": {
+      "content_hash": "sha256:754e1e6b26b01629",
+      "headings": [
+        "Laboratório scalper: mini índice e mini dólar",
+        "Primeira vez",
+        "O time de agentes",
+        "Toda noite: não pule",
+        "Sinais ao vivo",
+        "O diário dos sinais",
+        "Como ler a tela",
+        "O que o zero a zero mostrou em dezembro de 2026",
+        "A prova dos anos antigos",
+        "Conferir no Profit (faça uma vez)",
+        "Aprovação e cofre",
+        "Custos usados",
+        "De onde vieram as regras",
+        "Os 42 acrescentados",
+        "Os 22 criados aqui",
+        "A segunda busca: médias e indicadores em todas as configurações",
+        "A varrida com stop de R$ 1.000",
+        "Mais operações por dia",
+        "Camarilla e Volta à VWAP: originais e refeitas",
+        "Estratégias de fundos: o que testamos",
+        "Limites"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_FASE1.md",
+          "section": null,
+          "type": "markdown",
+          "line": 70
+        },
+        {
+          "target": "docs/B3_HISTORICO.md",
+          "section": null,
+          "type": "markdown",
+          "line": 183
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-scalper-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 413
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-28T09:30:00.472763+00:00"
+    },
+    "docs/superpowers/plans/2026-12-27-b3-diario-sinais.md": {
+      "content_hash": "sha256:85c557b5b83471df",
+      "headings": [
+        "Diário de Sinais B3 (etapa 1) Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Task 1: Quem agrediu",
+        "Task 2: Guardar a agressão e o contrato seguinte",
+        "Task 3: Emendar contratos",
+        "Task 4: Marcadores e reações",
+        "Task 5: Regras congeladas e banco do diário",
+        "Task 6: O diário",
+        "Task 7: Comando e guia",
+        "Task 8: Tela",
+        "Task 9: Conferência com dados reais",
+        "Fora deste plano"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.067690+00:00"
+    },
+    "docs/superpowers/plans/2026-12-27-b3-laboratorio-scalper.md": {
+      "content_hash": "sha256:090117520b1a85bf",
+      "headings": [
+        "Laboratório Scalper B3 Implementation Plan",
+        "Global Constraints",
+        "Review Focus",
+        "Mapa de arquivos",
+        "Task 1: Ler os negócios",
+        "Task 2: Contrato do dia e coleta",
+        "Task 3: Candles e caminho do preço",
+        "Task 4: Simulador",
+        "Task 5: Fimathe clássico e PCM",
+        "Task 6: Os outros sete métodos",
+        "Task 7: Controle e provas",
+        "Task 8: Laboratório, cofre e comandos",
+        "Task 9: Aba \"Scalper\" e guia",
+        "Ao terminar"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.068529+00:00"
+    },
+    "docs/superpowers/specs/2026-12-27-b3-scalper-design.md": {
+      "content_hash": "sha256:53ef9a431e61518e",
+      "headings": [
+        "Scalper B3: testar métodos curtos, mostrar sinais e operar em simulação",
+        "1. O que é e por quê",
+        "2. O que medimos",
+        "3. Dados",
+        "4. Métodos",
+        "Fimathe (Marcelo Ferreira)",
+        "Demais",
+        "Lucro curto e Surf (acrescentados e aprovados em 27/12/2026)",
+        "Mais 41 métodos (pedidos e aprovados em 27/12/2026)",
+        "Controle",
+        "5. Simulação",
+        "6. Provas",
+        "7. Como fica para quem usa",
+        "8. Etapas",
+        "9. Caminhos considerados",
+        "10. Fontes das regras"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/B3_SCALPER.md",
+          "section": "a-prova-dos-anos-antigos",
+          "type": "markdown",
+          "line": 93
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-sinais-agente-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 149
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-27T20:47:36.069536+00:00"
+    },
+    "docs/superpowers/specs/2026-12-27-b3-sinais-agente-design.md": {
+      "content_hash": "sha256:4b20b72ef5439da7",
+      "headings": [
+        "Sinais ao vivo e agente que aprende: mini índice e mini dólar",
+        "1. O que é e por quê",
+        "2. O que medimos antes de desenhar",
+        "As seis dão poucos sinais",
+        "A prova demora",
+        "Seguir quem ganhou há pouco não funcionou",
+        "3. Tela de sinais",
+        "Regras do sinal",
+        "Decidido ao programar a etapa 2",
+        "4. Diário",
+        "5. Agente",
+        "Quais regras juntas: o que medimos antes de programar",
+        "Decidido ao programar a etapa 3",
+        "Mudança do dono: vários agentes e até 5 contratos",
+        "6. Como ele aprende",
+        "De onde vêm as ideias",
+        "Regras para subir e cair",
+        "Quando uma titular sai",
+        "Vereditos",
+        "O que o agente nunca pode mudar",
+        "7. Quem agride o mercado",
+        "7A. Marcadores e reações do mercado",
+        "O que medimos antes de escolher",
+        "O que o diário passa a guardar",
+        "Reações: definições fixas **[nossa]**",
+        "Como isso vira aprendizado, sem enganar",
+        "8. Como se encaixa no que existe",
+        "9. Quando algo dá errado",
+        "10. Etapas",
+        "11. Caminhos considerados",
+        "12. Confirmado pelo dono em 27/12/2026",
+        "13. Decisões deixadas para quem programar"
+      ],
+      "outgoing": [
+        {
+          "target": "docs/superpowers/plans/2026-12-27-b3-diario-sinais.md",
+          "section": null,
+          "type": "markdown",
+          "line": 4
+        },
+        {
+          "target": "docs/superpowers/specs/2026-12-27-b3-scalper-design.md",
+          "section": null,
+          "type": "markdown",
+          "line": 5
+        }
+      ],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-28T09:30:00.473532+00:00"
+    },
+    "docs/B3_OURO.md": {
+      "content_hash": "sha256:f51685c86bb1a047",
+      "headings": [
+        "Especialista em ouro (XAUUSD)",
+        "O que elas fazem",
+        "Como foram treinadas",
+        "O que esperar",
+        "O que não funcionou",
+        "Diferenças para a sua corretora"
+      ],
+      "outgoing": [],
+      "frontmatter_deps": [],
+      "last_indexed": "2026-12-28T09:30:00.474105+00:00"
+    }
+  }
+}
