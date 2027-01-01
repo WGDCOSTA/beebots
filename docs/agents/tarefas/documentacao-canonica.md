@@ -1,6 +1,10 @@
 # Documentação canônica e quadro de tarefas para qualquer agente
 
-- Situação: aberta
+- Situação: em andamento
+- Agente: Claude Code
+- Ramo: claude/lucid-cori-mzcz1e
+- Pega em: 2027-01-01T19:53:14.673Z
+- Atualizada em: 2027-01-01T19:53:14.673Z
 - Área: `AGENTS.md`, `CLAUDE.md`, `.gemini/`, `src/tools/agentes.ts`, `test/agentes.test.ts`, `package.json`
 
 ## Objetivo
