@@ -13,3 +13,5 @@ test
 strategies
 dashboard
 !dashboard/public/bees
+.claude
+graphify-out
