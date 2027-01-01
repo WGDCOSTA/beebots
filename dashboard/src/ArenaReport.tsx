@@ -1,7 +1,7 @@
 // An agent's answer as a report: its stance and how sure it is (its own opinion), the argument in sections that each point
 // at their proof (a chart below or a figure), the charts with the marks it made, the figures as tiles, what would change its
 // mind, what the data cannot say, and where the data came from. Figures are computed by the server; the agent only chose them.
-import { ArenaChart } from "./ArenaChart";
+import { ArenaChart } from "./ArenaChart.tsx";
 import type { ReportData } from "./arenaChart";
 import { useI18n } from "./i18n/I18n";
 

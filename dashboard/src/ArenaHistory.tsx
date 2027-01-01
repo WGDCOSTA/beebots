@@ -3,7 +3,7 @@
 // they are not the paper account, never reach the leaderboard, and promise nothing about what comes next.
 import { useCallback, useEffect, useState } from "react";
 import { arena } from "./arenaApi";
-import { ArenaChart } from "./ArenaChart";
+import { ArenaChart } from "./ArenaChart.tsx";
 import type { ChartData } from "./arenaChart";
 import { fmtPct, fmtUsd, pnlTone } from "./arenaModel";
 import { useI18n } from "./i18n/I18n";
