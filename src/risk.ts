@@ -49,6 +49,13 @@ export interface RiskResult {
 const NONE: Action = { kind: "none" };
 const isOpening = (i: Intent) => i.kind === "open" || i.kind === "switch" || i.kind === "add" || i.kind === "leg_open";
 
+/**
+ * Enough trades to judge, and still below its own start with every cost paid: more of the same only pays more fees.
+ * In the replays of 2023-2026 the short-term styles lost because of this. An order in and an order out make one trade.
+ */
+const losingAfterEnough = ({ bee, cfg }: BeeContext) =>
+  cfg.risk.retireAfterTrades > 0 && bee.totals.orders >= cfg.risk.retireAfterTrades * 2 && bee.equityUsd < startEquityOf(cfg, bee.id);
+
 /** Cap state for a bee, and whether one newly tripped. Caps only escalate within a day. */
 export function evaluateCaps(ctx: BeeContext): { cap: CapReason | null; tripped: CapReason | null } {
   const { bee, cfg, knobs } = ctx;
@@ -60,6 +67,7 @@ export function evaluateCaps(ctx: BeeContext): { cap: CapReason | null; tripped:
   };
   if (cap === "retired") return { cap, tripped: null };
   if (bee.equityUsd <= startEquityOf(cfg, bee.id) * (cfg.risk.retireAtPct / 100)) return { cap: "retired", tripped: set("retired") };
+  if (losingAfterEnough(ctx)) return { cap: "retired", tripped: set("retired") };
   if (cap === "loss_stop") return { cap, tripped: null };
   if (bee.equityUsd <= bee.dayStartEquityUsd * (1 - cfg.risk.dailyLossStopPct / 100)) return { cap: "loss_stop", tripped: set("loss_stop") };
   if (cap) return { cap, tripped: null };
@@ -74,7 +82,9 @@ const riding = (ctx: BeeContext) => (ctx.bee.position ? `riding its ${ctx.bee.po
 export function capStatus(cap: CapReason, ctx: BeeContext): string {
   switch (cap) {
     case "retired":
-      return "retired for good (equity below the retire line)";
+      return ctx.bee.equityUsd > startEquityOf(ctx.cfg, ctx.bee.id) * (ctx.cfg.risk.retireAtPct / 100) && losingAfterEnough(ctx)
+        ? `retired for good (still losing after ${ctx.cfg.risk.retireAfterTrades} trades, costs included)`
+        : "retired for good (equity below the retire line)";
     case "loss_stop":
       return "sent home: daily loss stop, flat until 00:00 UTC";
     case "trade_cap":

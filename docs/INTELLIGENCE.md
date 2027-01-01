@@ -458,7 +458,7 @@ Every bunny knows it can die. Its **health** is equity as a % of its start:
 | ● healthy | ≥ `SURVIVAL_DANGER_PCT` (80) | nothing |
 | ⚠ danger | below 80 | position size ×0.6; a survival council meets |
 | ✚ critical | below `SURVIVAL_CRITICAL_PCT` (60) | size ×0.35; every available brain joins its council |
-| ✖ dead | at `BEE_RETIRE_AT_PCT` (40) | the risk layer retires it: no more trading until the owner revives it |
+| ✖ dead | at `BEE_RETIRE_AT_PCT` (40), or below its start after `BEE_RETIRE_AFTER_TRADES` (200) trades | the risk layer retires it: no more trading until the owner revives it |
 
 Jev sees `survival: { health, tier, deathAt }` in every snapshot with one line of instructions: protect capital first
 in danger. The **survival council** (`src/brains/survival.ts`) combines brains: the bunny's own brain answers first,
@@ -623,3 +623,23 @@ The five styles were replayed with their real menus, risk rules and stops: Bizzy
 - 1.13 lost less than the first option of the menu (chance of luck 0.1%) and less than random choices (1.1%), before about US$0.90 of AI cost. It still lost money in total.
 - Every Breezy trade was opened by the code, which does not let it stay flat. Jev only chose how to manage them.
 - Limits: the replay asks every 15 minutes or every hour, while the live engine asks far more often, and it had no news or open interest.
+
+## What the crypto bees were doing wrong (2027-01-01)
+
+The five styles were replayed on 24 months they had never seen, December 2023 to November 2025 (Degen: June to November 2025), with Jev 1.13 and the same costs as above. The rule was written first: a style passes with a profit, also at double cost, and at most a 1% chance of luck. **None passed.**
+
+| Bee | Trades | Won (needed to break even) | Before costs | Costs | Net | Net at double cost | Chance of luck |
+|---|---|---|---|---|---|---|---|
+| Bizzy | 96 | 46% (51%) | −US$57 | US$86 | −US$142 | −US$228 | 79% |
+| Breezy | 289 | 25% (23%) | +US$243 | US$122 | +US$121 | −US$1 | 37% |
+| Boozy | 2,055 | 74% (76%) | +US$361 | US$862 | −US$500 | −US$1,362 | 90% |
+| Dozy | 46 | 41% (28%) | +US$305 | US$11 | +US$295 | +US$284 | 12% |
+| Degen | 2,988 | 43% (53%) | −US$230 | US$695 | −US$925 | −US$1,620 | 100% |
+
+- **Boozy and Degen lose in both periods, this one and the twelve months after it.** They trade the most, and the fees are larger than anything they earn.
+- Boozy wins three trades in four and still loses: its average loss is about three times its average win.
+- Dozy is the cheapest and the best here, but its 90-day rule did not hold on the 15 largest coins of each day since 2018, including coins that later died: +4%, +1% and −6% in the three periods.
+
+**The fix: `BEE_RETIRE_AFTER_TRADES` (200).** A bunny still below its start after that many trades, costs included, retires for good: its position is closed and it opens nothing until the owner revives it. Two filled orders count as one trade. `0` turns it off, in Admin → Settings or `.env`. It applies to dry, demo and live.
+
+Over both periods together, the rule takes the five bees with Jev from −US$1,726 to +US$172. That is mostly money not lost, not an edge: what remains is Dozy's unproven result. It also has a price: Breezy would have stopped at −US$67 and missed a final +US$185. Stopping at 50 or 100 trades helped as well, so 200 was not picked for the best result.

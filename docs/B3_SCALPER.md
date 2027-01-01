@@ -1080,6 +1080,58 @@ entrou. Para decidir, faltam dados do mini dólar de 2021 em diante, que o MetaT
 Limites: as regras das abelhas foram escolhidas nesses mesmos anos, então os ganhos delas são otimistas; não aplicamos aqui a pausa por notícia nem o limite de perda do dia;
 e o índice de 2010 a 2014 é o contrato cheio, com o preço ajustado ao nível atual. A Coruja ficou de fora, porque já usa essa direção, e o ouro também, por ser outro mercado.
 
+## O que estávamos fazendo de errado (01/01/2027)
+
+Um estudo de tudo o que as abelhas fazem, com as regras de aprovação escritas antes dos resultados. Nenhum cofre foi aberto.
+
+### Os erros
+
+1. **Operações demais, sem vantagem antes dos custos.** Todos os métodos públicos e alvos juntos, por operação de 1 contrato:
+
+   | | Operações | Resultado bruto | Custo | Líquido |
+   |---|---|---|---|---|
+   | Mini índice | 210.011 | −R$ 1,89 | R$ 3,50 | −R$ 5,39 |
+   | Mini dólar | 203.142 | −R$ 2,70 | R$ 17,40 | −R$ 20,10 |
+
+   Operar mais só aumenta a perda. Nas abelhas de cripto foi igual: [Boozy e Degen](INTELLIGENCE.md#what-the-crypto-bees-were-doing-wrong-2027-01-01) pagaram a maior parte das taxas.
+2. **Stop pequeno demais para o custo.** No mini dólar, o custo é 39% do stop quando o stop vai até R$ 55, e 8% a partir de R$ 180. No mini índice cai de 14% para 3%.
+3. **Mini dólar no time sem prova.** Nenhuma regra dele passou em 2014 a 2018. Isso já foi corrigido na versão 8.
+4. **Esperar que a IA ache o lucro.** Ela escolhe entre os sinais, mas não cria vantagem onde o sinal não tem nenhuma.
+
+### O que ganha nos testes
+
+O mini índice, com até 5 contratos, risco de até R$ 500 por entrada, limite de R$ 2.000 por dia e parada depois de 3 perdas. Valores já com custos:
+
+| | 2014 a 2018 (prova limpa) | 2021 a 2023 (de onde vieram as regras) | 27/11 a 23/12/2026 |
+|---|---|---|---|
+| **Time de hoje**: Mola, Aurora e Faísca | +R$ 97 por pregão, 45% ganhas, maior queda R$ 9.578 | +R$ 123, 49%, R$ 6.446 | −R$ 140, 33%, R$ 3.128 |
+| O mesmo time com **1 contrato** | +R$ 33, maior queda R$ 3.843 | +R$ 32, R$ 1.238 | −R$ 31, R$ 976 |
+| Time de hoje mais as 3 que passaram em 2014 a 2018 | +R$ 130, 47%, R$ 14.576 | +R$ 182, 51%, R$ 7.169 | −R$ 312, 31%, R$ 6.218 |
+
+- Os preços de 2014 a 2018 foram multiplicados por 2,5. Com os preços da época, o ganho seria cerca de um terço.
+- O Ibovespa de 5 minutos serviu de substituto para outubro a dezembro de 2026. Nos 19 pregões em comum, os resultados por dia combinaram (correlação de 0,72). O time de hoje perdeu R$ 2.040 em 60 pregões; o de 6 regras perdeu R$ 9.400.
+- Para o time de hoje, um trimestre assim aconteceu em 9% a 12% das janelas do passado. Para o de 6 regras, em 1% ou menos.
+- **Por isso as 3 regras extras continuam em treino.** A ideia era promovê-las, mas duas delas, `di-meio-dia` e `ifr3-topo`, foram as que mais perderam nos meses novos.
+- **R$ 500 por dia** exigiriam cerca de 15 contratos no ritmo da prova limpa, com uma queda no caminho perto de R$ 58 mil. Com 5 contratos, 23% dos pregões passaram de R$ 500.
+
+### O que tentamos e não passou
+
+| Ideia | Resultado |
+|---|---|
+| Comprar o Ibovespa depois de queda forte (IFR de 2 dias), 2000 a 2026 | 541 operações, +R$ 50 por contrato, 10,9% de chance de ser sorte. Zero em 2009 a 2016 |
+| Seguir a tendência de 12 meses no Ibovespa | Prejuízo de 2017 a 2026 |
+| Seguir a tendência no dólar | +0,39% ao mês, mas prejuízo de 2009 a 2016 |
+| Seguir a tendência nas 15 maiores moedas de cripto, comprado e vendido, 2018 a 2026 | Lucro nos 3 períodos, mas 1,8% de chance de ser sorte; o limite era 1,25% |
+| A mesma regra nas moedas da 16ª à 40ª posição | Prejuízo de 5% em 2023 a 2026 com o custo em dobro |
+| Juntar mini índice, ouro e índices dos EUA | Quase não andam juntos, mas em 2021 a 2023 o ouro caiu R$ 30.721 e piorou a soma |
+
+### O que mudou no programa
+
+- As abelhas de cripto ganharam uma [regra de parada](INTELLIGENCE.md#what-the-crypto-bees-were-doing-wrong-2027-01-01): quem ainda perde depois de 200 operações é aposentado.
+- As regras do mini índice e do mini dólar **não mudaram**. A contagem de 04/01/2027 continua valendo.
+
+Ganhar no passado não garante ganhar daqui para a frente. Os últimos três meses foram ruins, e a contagem nova é que vai dizer se a vantagem ainda existe.
+
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
