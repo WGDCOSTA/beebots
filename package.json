@@ -20,6 +20,7 @@
     "dev": "DB_PATH=./data/bees-{mode}.sqlite tsx --env-file-if-exists=.env src/index.ts",
     "start": "node dist/index.js",
     "arena": "tsx --env-file-if-exists=.env src/arena/main.ts",
+    "agentes": "tsx src/tools/agentes.ts",
     "b3": "tsx --env-file-if-exists=.env src/b3/main.ts",
     "b3:cli": "tsx --env-file-if-exists=.env src/tools/b3.ts",
     "b3:lab": "tsx --env-file-if-exists=.env src/tools/b3-lab.ts",
