@@ -688,6 +688,18 @@ grant select on public."ver_votos_do_jev" to service_role;
 revoke all on public."ver_resultados_das_abelhas" from public, anon, authenticated;
 grant select on public."ver_resultados_das_abelhas" to service_role;
 
+-- O programa nunca apaga: nem a chave secreta pode.
+revoke delete, truncate, trigger on public."b3_instruments", public."b3_active_contracts", public."b3_bars_m1", public."b3_readings", public."sinais_days", public."sinais_corrections", public."sinais_draws", public."sinais_live_signals", public."sinais_live_results", public."sinais_live_closes", public."sinais_agent_decisions", public."sinais_agent_retired", public."sinais_learn_ideas", public."sinais_learn_events", public."sinais_learn_days", public."sinais_learn_weeks", public."oficina_live_signals", public."oficina_live_results", public."oficina_live_closes", public."oficina_agent_decisions", public."oficina_agent_retired", public."oficina_strategies", public."oficina_trials", public."ouro_bars", public."ouro_decisions", public."ouro_started", public."forex_bars", public."forex_decisions", public."forex_started", public."indices_decisions", public."indices_started", public."fora_points", public."fora_decisions", public."alertas_notes", public."alertas_alerts", public."alertas_headlines", public."pareceres_asks", public."pareceres_opinions", public."pareceres_signals", public."colmeia_g_nodes", public."colmeia_g_edges", public."colmeia_talks", public."colmeia_choices", public."placar_trades", public."jev_votes", public."jev_choices", public."scalp_attempts", public."scalp_period", public."scalp_vault", public."scalp_reports", public."scalp_details", public."diario_attempts", public."diario_vault", public."diario_report", public."diario_details", public."cripto_orders", public."cripto_fills", public."cripto_funding", public."cripto_caps", public."cripto_bee_state", public."cripto_experiments", public."cripto_experiment_events", public."cripto_policy_versions", public."colmeia_cripto_g_nodes", public."colmeia_cripto_g_edges", public."estudos", public."beebots_tabelas" from service_role;
+-- O que for criado depois também nasce fechado para as chaves públicas.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+do $$ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
+
 insert into public.beebots_tabelas (version) values ('15e91bfd0c87') on conflict (one) do update set version = excluded.version;
 notify pgrst, 'reload schema';
 commit;
