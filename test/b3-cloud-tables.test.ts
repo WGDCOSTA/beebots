@@ -105,6 +105,12 @@ describe("the tables in Supabase", () => {
       expect(sql).toContain(`alter table public."${t.name}" enable row level security;`);
       expect(sql).toContain(`revoke all on public."${t.name}" from public, anon, authenticated;`);
     }
+    expect(sql).toContain(`public."${TABLES[0]!.name}"`);
+    expect(sql).toMatch(/revoke delete, truncate, trigger on public\."b3_instruments", .*public\."beebots_tabelas" from service_role;/);
+    for (const kind of ["all on tables", "all on sequences", "execute on functions"])
+      expect(sql).toContain(`alter default privileges in schema public revoke ${kind} from anon, authenticated;`);
+    // The locks do not ask for the tables to be made again where they already are.
+    expect(TABLES_VERSION).toBe("15e91bfd0c87");
     expect(sql).not.toMatch(/create policy|drop |delete |truncate /i);
   });
 

@@ -167,6 +167,18 @@ function made(): string {
 }
 const BODY = made();
 export const TABLES_VERSION = createHash("sha256").update(BODY).digest("hex").slice(0, 12);
+/** Locks over Supabase's own defaults. Out of BODY: tables made before them go on working, and need no new run. */
+const LOCKS = `-- O programa nunca apaga: nem a chave secreta pode.
+revoke delete, truncate, trigger on ${[...TABLES.map((t) => t.name), MARK].map((n) => `public.${q(n)}`).join(", ")} from service_role;
+-- O que for criado depois também nasce fechado para as chaves públicas.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+alter default privileges in schema public revoke execute on functions from anon, authenticated;
+do $$ begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;`;
 /** May be run again at any time: it adds what is missing and takes nothing out. */
 export const tablesSql = (): string => `-- Tabelas do Beebots B3 no Supabase. Cole tudo no SQL Editor do projeto e aperte Run.
 -- Pode rodar de novo quando o programa pedir: só acrescenta o que falta, não apaga nada.
@@ -174,6 +186,8 @@ export const tablesSql = (): string => `-- Tabelas do Beebots B3 no Supabase. Co
 begin;
 
 ${BODY}
+
+${LOCKS}
 
 insert into public.${MARK} (version) values ('${TABLES_VERSION}') on conflict (one) do update set version = excluded.version;
 notify pgrst, 'reload schema';
