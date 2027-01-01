@@ -1132,6 +1132,39 @@ O mini índice, com até 5 contratos, risco de até R$ 500 por entrada, limite d
 
 Ganhar no passado não garante ganhar daqui para a frente. Os últimos três meses foram ruins, e a contagem nova é que vai dizer se a vantagem ainda existe.
 
+## As médias de 5 e 10, em 1 minuto de verdade (01/01/2027)
+
+O dono pediu para melhorar a regra do vídeo do Arthur 777. Os critérios foram escritos antes dos resultados, e nenhum cofre foi aberto.
+Candles de 1 minuto: contrato cheio de out/2004 a jun/2014, mini índice de jul/2014 a out/2018 (preços refeitos, como na [prova de 2014 a 2018](#a-prova-de-2014-a-2018)), jan a mar/2020 e 27/11 a 23/12/2026. São 3.442 pregões.
+Preços no nível de 168 mil pontos, 1 contrato, com custos. Estes candles não estão no programa.
+
+**A regra do vídeo perde.** Foram 1.928 operações, 70% ganhas e **−R$ 14.524**. Ela perdeu nos quatro períodos grandes. Nos 19 pregões de 2026, as mesmas 7 operações do laboratório deram os mesmos +R$ 13,50.
+
+- **O acerto alto vem do alvo perto e do stop longe, não do sinal.** Com alvo de 50 e stop de 200, entrar ao acaso já acertaria perto de 80% sem custos. Com custos, é preciso 82%.
+- **Depois do sinal, o preço não anda para o lado dele.** O movimento médio em 5, 15, 30 e 60 minutos ficou perto de zero nos períodos grandes de 1 minuto.
+- **27 acertos seguidos, como no vídeo, não apareceram.** Mesmo sem custos, a maior sequência foi de 20.
+
+| Alvo / stop, em pontos | Ganhas | Por operação | Total |
+|---|---|---|---|
+| 50 / 200 (vídeo) | 70% | −R$ 7,53 | −R$ 14.524 |
+| 50 / 50 | 32% | −R$ 7,78 | −R$ 15.237 |
+| 200 / 200 | 49% | −R$ 4,60 | −R$ 8.736 |
+| 400 / 200 | 34% | −R$ 3,58 | −R$ 6.672 |
+| 500 / 500 | 50% | −R$ 4,46 | −R$ 7.836 |
+| 2.000 / 1.000 | 39% | −R$ 0,18 | −R$ 284 |
+
+Alvos maiores perdem menos porque diluem o custo, mas nenhum ganhou.
+
+**A busca de melhorias** juntou sentido, entrada, horário, filtro e saída: 3.397 combinações com operações suficientes, escolhidas só em jul/2009 a 2016. A melhor teve nota 1,78. Com sinais sorteados, a mesma busca chegou a 1,96 na mediana de 100 tentativas: o sinal não trouxe nada além da sorte.
+Duas foram congeladas antes da prova. O stop é 4 vezes a faixa típica de 30 minutos, e a saída vem em até 60 minutos.
+
+| Candidata | Out/2004 a jun/2009 | 2017 e 2018 | 2021 a 2023, 2 min | Sorteios iguais ou melhores (limite 2,5%) | Passou |
+|---|---|---|---|---|---|
+| 9h às 10h, a mercado, preço do lado contrário da média de 60 | +R$ 2.177 | −R$ 1.978 | −R$ 39 | 30,8% | ✗ |
+| 11h30 às 14h, no rompimento, preço do mesmo lado da média de 60 | +R$ 2.787 | +R$ 361 | −R$ 579 | 6,5% | ✗ |
+
+**Decisão:** nenhuma vira abelha nem sinal. A regra do vídeo continua no laboratório só como comparação. Estes anos já foram vistos e não servem mais de prova para variações dela.
+
 ## Limites
 
 - A simulação não sabe a sua posição na fila de ordens nem uma queda de internet.
