@@ -9,8 +9,10 @@ import { ZodError } from "zod";
 import { PasswordGate, readJson, send } from "../gate.js";
 import { log } from "../log.js";
 import { safeError } from "../redact.js";
+import { explain as memoryExplain, path as memoryPath } from "../graph/memory.js";
 import { adminView, agentsOf, flexView, fxView, GROUPS, indicesView, SOURCES } from "./admin.js";
 import { careersView } from "./careers.js";
+import { b3GraphExport, b3GraphQuery, b3HiveReport, flexLabView } from "./flex/lab.js";
 import { catalog } from "./flex/recipe.js";
 import type { Workshop } from "./flex/workshop.js";
 import type { B3Auth } from "./auth.js";
@@ -199,6 +201,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/admin/ouro-forex":
       case "GET /b3/admin/indices":
       case "GET /b3/admin/b3-flex":
+      case "GET /b3/admin/b3-flex/lab":
       case "GET /b3/admin/predio":
       case "GET /b3/admin/operador":
       case "POST /b3/admin/operador":
@@ -218,6 +221,11 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/parecer/sinal":
       case "GET /b3/colmeia":
       case "POST /b3/colmeia":
+      case "GET /b3/hive-mind":
+      case "GET /b3/hive-mind/query":
+      case "GET /b3/hive-mind/report":
+      case "GET /b3/hive-mind/path":
+      case "GET /b3/hive-mind/explain":
       case "GET /b3/jev":
       case "POST /b3/jev":
       case "GET /b3/placar":
@@ -243,6 +251,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       const [period, group, source] = [q.get("periodo") ?? "7d", GROUPS.find((x) => x === (q.get("grupo") ?? "equipe")), SOURCES.find((x) => x === (q.get("fonte") ?? "vivo"))];
       return isPeriod(period) && group && source ? send(res, 200, flexView({ ...d, diary }, { period, group, source }, now())) : send(res, 400, { error: "invalid query" });
     }
+    if (path === "/b3/admin/b3-flex/lab") return send(res, 200, flexLab());
     if (path === "/b3/admin/predio") return send(res, 200, careers());
     if (path === "/b3/admin/operador") return req.method === "GET" ? send(res, 200, d.operator.view()) : press(req, res);
     if (path.startsWith("/b3/admin/oficina")) return workshop(path.split("/")[4], req, res);
@@ -250,6 +259,25 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/parecer") return req.method === "GET" ? send(res, 200, d.panel.view()) : analyse(req, res);
     if (path === "/b3/parecer/sinal") return accept(req, res);
     if (path === "/b3/colmeia") return req.method === "GET" ? send(res, 200, d.hive.view()) : talk(req, res);
+    if (path === "/b3/hive-mind") return send(res, 200, b3GraphExport(d.hive.graph));
+    if (path === "/b3/hive-mind/query") {
+      const q = (new URLSearchParams((req.url ?? "").split("?")[1]).get("q") ?? "").slice(0, 200);
+      return send(res, 200, b3GraphQuery(d.hive.graph, q));
+    }
+    if (path === "/b3/hive-mind/report") {
+      res.writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" });
+      res.end(b3HiveReport(d.hive.graph));
+      return;
+    }
+    if (path === "/b3/hive-mind/path") {
+      const q = new URLSearchParams((req.url ?? "").split("?")[1]);
+      return send(res, 200, { steps: memoryPath(d.hive.graph, (q.get("from") ?? "").slice(0, 120), (q.get("to") ?? "").slice(0, 120)) });
+    }
+    if (path === "/b3/hive-mind/explain") {
+      const node = (new URLSearchParams((req.url ?? "").split("?")[1]).get("node") ?? "").slice(0, 120);
+      const got = memoryExplain(d.hive.graph, node);
+      return got ? send(res, 200, got) : send(res, 404, { error: "not found" });
+    }
     if (path === "/b3/jev") return req.method === "GET" ? send(res, 200, d.jev.view()) : vote(req, res);
     if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
     if (lab?.[1] === "stats") {
@@ -546,6 +574,49 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     } finally {
       book.close();
       diary.close();
+    }
+  }
+
+  function flexLab() {
+    const [file, tests] = [join(d.cfg.dir, "sinais.sqlite"), join(d.cfg.dir, "scalp.sqlite")];
+    const [diaryStore, book, scalpStore] = [
+      existsSync(file) ? new DiaryStore(file, { readOnly: true }) : null,
+      existsSync(file) ? new LearnStore(file, { readOnly: true }) : null,
+      existsSync(tests) ? new ScalpStore(tests, true) : null,
+    ];
+    try {
+      const days = diaryStore?.days() ?? [];
+      const retired = d.live.retired().map((r) => r.method);
+      const emptyReport = {
+        week: null, tried: 0, reached: 0, needs: { sessions: 60, trades: 30, most: 250 } as const,
+        places: { talk: 2, stage: { used: 0, of: 6 }, team: { WIN: { used: 0, of: 3 }, WDO: { used: 0, of: 3 } } },
+        ideas: [], verdicts: [],
+      };
+      const price = (asset: Asset, side: 1 | -1) => {
+        const { quote } = d.signals.level(asset);
+        return quote && (side > 0 ? quote.bid : quote.ask);
+      };
+      return flexLabView({
+        hive: d.hive,
+        diary: days,
+        draws: diaryStore?.draws() ?? new Map(),
+        learn: {
+          report: book ? learnReport(book, days, retired) : emptyReport,
+          sessions: (id) => book?.sessions(id) ?? [],
+        },
+        scalp: scalpStore?.report("negocios") ?? scalpStore?.report("candles") ?? null,
+        retired,
+        workshop: {
+          view: d.workshop.view(),
+          trial: (id) => d.workshop.trial(id),
+          deals: d.workshop.deals(price),
+        },
+        now: now(),
+      });
+    } finally {
+      scalpStore?.close();
+      book?.close();
+      diaryStore?.close();
     }
   }
 

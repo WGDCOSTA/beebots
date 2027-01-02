@@ -388,6 +388,9 @@ export class Hive {
     return { today: since(this.midnight()), month: since(this.now() - 30 * DAY) };
   }
 
+  /** All lessons across sessions, newest first, for the evolution timeline. */
+  allLessons = (): Lesson[] => this.lessons();
+
   view(): HiveView {
     const newest = this.newest();
     const failed = new Map((newest ? this.rows(newest) : []).filter((r) => r.failed).map((r) => [r.brain, (JSON.parse(r.body) as Body).error ?? null]));
