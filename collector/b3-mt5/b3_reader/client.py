@@ -32,9 +32,9 @@ class EngineClient:
     def state(self) -> dict:
         return self._call("GET", "/b3/ingest/state")
 
-    def send(self, type: str, data, **extra) -> None:
+    def send(self, type: str, data, **extra) -> dict:
         self._seq += 1
-        self._call("POST", "/b3/ingest", {"v": 1, "reader": self._reader, "seq": self._seq, "sentAt": self._now_ms(), "type": type, "data": data, **extra})
+        return self._call("POST", "/b3/ingest", {"v": 1, "reader": self._reader, "seq": self._seq, "sentAt": self._now_ms(), "type": type, "data": data, **extra})
 
     def _call(self, method: str, path: str, body=None) -> dict:
         req = urllib.request.Request(self._base + path, method=method, headers={"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"})

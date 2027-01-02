@@ -18,6 +18,8 @@ CONNECT_TIMEOUT_MS = 3000
 NEAREST = 3
 TAPE_START_MS = 5000
 TAPE_BACK_MS = 60_000  # after a pause the tape starts again from here; the sums by ten seconds have no hole
+# MT5 uses 9999-12-31 (253402300799) for stocks with no expiry, which overflows Windows gmtime.
+_NO_EXPIRY_S = 32_503_680_000  # 3000-01-01 UTC
 # Bits of a tick, as MetaQuotes documents them. Only a trade changes the last price or the volume.
 CHANGED_LAST, CHANGED_VOLUME, BUY, SELL = 8, 16, 32, 64
 
@@ -86,7 +88,7 @@ class Mt5Source:
             "pointValue": round(value / size, 9),
             "tickSize": size,
             "lot": lot,
-            "expiresAt": server_to_utc_ms(expires * 1000, self._tz) if expires else None,
+            "expiresAt": server_to_utc_ms(expires * 1000, self._tz) if 0 < expires < _NO_EXPIRY_S else None,
             "limitLow": float(_field(info, "session_price_limit_min")) or None,
             "limitHigh": float(_field(info, "session_price_limit_max")) or None,
         }
@@ -97,9 +99,9 @@ class Mt5Source:
             if not is_contract(root, info.name):
                 continue
             expires = int(_field(info, "expiration_time"))
-            if expires and _server_day(expires) <= today:
+            if 0 < expires < _NO_EXPIRY_S and _server_day(expires) <= today:
                 continue
-            found.append((expires or float("inf"), info.name))
+            found.append((expires if 0 < expires < _NO_EXPIRY_S else float("inf"), info.name))
         rows = []
         for expires, name in sorted(found)[:NEAREST]:
             mt5.symbol_select(name, True)

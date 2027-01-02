@@ -224,6 +224,43 @@ class ReaderTest(unittest.TestCase):
         self.run_for(120)
         self.assertGreaterEqual(len(self.engine.of("instruments")), 2)
 
+    def test_skips_bars_and_quotes_when_instrument_fails(self):
+        orig = self.source.instrument
+        self.source.instrument = lambda s, fill=False: (_ for _ in ()).throw(OSError("Errno 22")) if s == "PETR4" else orig(s, fill)
+        self.run_for(5)
+        self.assertNotIn("PETR4", self.engine.bars)
+        self.assertNotIn("PETR4", [q["symbol"] for q in self.engine.of("quotes")[-1]])
+        self.assertIn("VALE3", self.engine.bars)
+
+    def test_stops_resending_bars_when_engine_rejects_symbol(self):
+        orig_send = self.engine.send
+        rejected_petr4 = []
+
+        def send(type, data, **extra):
+            if type == "bars_m1" and data["symbol"] == "PETR4":
+                rejected_petr4.append(len(data["bars"]))
+                return {"ok": True, "duplicate": False, "rejected": len(data["bars"])}
+            return orig_send(type, data, **extra)
+
+        self.engine.send = send
+        self.run_for(180)
+        self.assertEqual(len(rejected_petr4), 1)
+
+
+class Mt5SourceTest(unittest.TestCase):
+    def test_stock_with_year_9999_expiry_returns_none_expires_at(self):
+        from unittest.mock import patch
+        from .fakes import symbol_info
+        import b3_reader.mt5_source as mod
+
+        info = symbol_info("PETR4", trade_tick_value=0.01, trade_tick_size=0.01, volume_min=100.0, expiration_time=253402300799)
+        src = mod.Mt5Source()
+        with patch.object(mod.mt5, "symbol_select", return_value=True), patch.object(mod.mt5, "symbol_info", return_value=info):
+            got = src.instrument("PETR4")
+        self.assertIsNotNone(got)
+        self.assertIsNone(got["expiresAt"])
+        self.assertEqual((got["pointValue"], got["tickSize"], got["lot"]), (1.0, 0.01, 100.0))
+
 
 class ClientTest(unittest.TestCase):
     def test_talks_only_to_this_computer(self):
