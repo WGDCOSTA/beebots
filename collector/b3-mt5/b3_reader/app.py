@@ -45,6 +45,9 @@ class Reader:
         self._tick_ts: dict[str, int] = {}
         self._wait_s = 1
         self._said: dict[str, str] = {}
+        self._registered: set[str] = set()
+        self._instruments_sent = False
+        self._rejected_bars: set[str] = set()
 
     def step(self) -> None:
         """One second of work."""
@@ -98,6 +101,9 @@ class Reader:
         self._hit_to = {s: ts + STEP_MS for s, ts in state["lastHit"].items()}
         self._choose_at = self._choose_tries = 0
         self._minute = None
+        self._registered = set()
+        self._instruments_sent = False
+        self._rejected_bars = set()
         self._day = day
 
     def _choose(self, day, now: int) -> None:
@@ -127,6 +133,11 @@ class Reader:
     def _send_instruments(self, chosen: dict[str, str] | None = None) -> None:
         found = [self._guard(s, lambda s=s: self._source.instrument(s)) for s in self._in_order()]
         data = [i for i in found if i]
+        if chosen is None:
+            self._registered = {i["symbol"] for i in data}
+            self._instruments_sent = True
+        else:
+            self._registered.update(i["symbol"] for i in data)
         extra = {}
         if chosen:
             known = {i["symbol"] for i in data}
@@ -136,6 +147,8 @@ class Reader:
     def _send_quotes(self, now: int) -> None:
         quotes = []
         for s in self._in_order():
+            if self._instruments_sent and s not in self._registered:
+                continue
             q = self._guard(s, lambda s=s: self._source.quote(s))
             if not q:
                 continue
@@ -148,6 +161,8 @@ class Reader:
             self._client.send("quotes", quotes)
 
     def _send_bars(self, symbol: str, now: int, minute: int) -> None:
+        if (self._instruments_sent and symbol not in self._registered) or symbol in self._rejected_bars:
+            return
         last = self._confirmed.get(symbol)
         gap = last is None or now - last > GAP_MS
         first = start = now - getattr(self._source, "first_load_ms", FIRST_LOAD_MS) if last is None else last - OVERLAP_MS
@@ -162,7 +177,11 @@ class Reader:
             if bars is None:
                 return
             if bars:
-                self._client.send("bars_m1", {"symbol": symbol, "bars": bars})
+                res = self._client.send("bars_m1", {"symbol": symbol, "bars": bars})
+                if isinstance(res, dict) and res.get("rejected", 0) >= len(bars):
+                    self._rejected_bars.add(symbol)
+                    self._once(f"{symbol} recusado", f"{symbol}: o motor recusou os candles")
+                    return
                 self._confirmed[symbol] = max(self._confirmed.get(symbol, 0), bars[-1]["ts"])
             start = end
         if gap and self._confirmed.get(symbol) != last:
