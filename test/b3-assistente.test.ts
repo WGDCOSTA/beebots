@@ -3,6 +3,7 @@ import { AssistantService, type AskRunner } from "../src/b3/assistente/service.j
 import { AssistantStore } from "../src/b3/assistente/store.js";
 import { looksLikeSecret, wrapExternalData } from "../src/b3/assistente/safety.js";
 import { ChatRequestSchema, PanelActionSchema, ToolCallSchema } from "../src/b3/assistente/types.js";
+import { ELEVENLABS_KEY, VoiceService } from "../src/b3/assistente/voice.js";
 import type { NewsKey } from "../src/b3/news/finnhub.js";
 import type { Who } from "../src/b3/opinion/brains.js";
 
@@ -267,6 +268,51 @@ describe("B3 Assistente (Etapa 1)", () => {
 
     svc.panelAction({ action: "delete", id, confirmed: true });
     expect(svc.listPanels()).toHaveLength(1);
+    store.close();
+  });
+
+  it("valida chave ElevenLabs restrita só para voz, respeita teto diário e transcreve com Scribe simulado", async () => {
+    expect(ELEVENLABS_KEY.looks.test("sk_0123456789abcdef0123456789")).toBe(true);
+    expect(ELEVENLABS_KEY.looks.test("curta")).toBe(false);
+
+    const store = new AssistantStore(":memory:");
+    const key = makeKey("sk_0123456789abcdef0123456789");
+    let fetchMode: "ok" | "scoped" | "invalid" | "down" = "scoped";
+
+    const voice = new VoiceService({
+      key,
+      store,
+      dailyUsdCap: 0.01,
+      now: () => 1_800_000_000_000,
+      fetchFn: async (url) => {
+        if (fetchMode === "down") throw new Error("network down");
+        if (String(url).includes("/v1/voices")) {
+          if (fetchMode === "scoped") return new Response('{"detail":{"status":"missing_permissions"}}', { status: 403 });
+          if (fetchMode === "invalid") return new Response('{"detail":{"status":"invalid_api_key"}}', { status: 401 });
+          return new Response("{}", { status: 200 });
+        }
+        if (String(url).includes("/v1/speech-to-text")) {
+          return new Response(JSON.stringify({ text: "Qual o placar da Mola?" }), { status: 200 });
+        }
+        return new Response(new Uint8Array([1, 2, 3]), { status: 200 });
+      },
+    });
+
+    await voice.recheck();
+    expect(voice.state().error).toBeNull();
+
+    fetchMode = "invalid";
+    await voice.recheck();
+    expect(voice.state().error).toContain("recusou a chave");
+
+    fetchMode = "ok";
+    const stt = await voice.transcribe(Buffer.from([1, 2, 3, 4]), "audio/webm");
+    expect(stt.text).toBe("Qual o placar da Mola?");
+    expect(voice.state().spentTodayUsd).toBeGreaterThan(0);
+
+    // Exhaust cap
+    await voice.transcribe(Buffer.from([1, 2, 3, 4]), "audio/webm");
+    await expect(voice.transcribe(Buffer.from([1, 2, 3, 4]), "audio/webm")).rejects.toThrow("Limite diário de gasto de voz atingido");
     store.close();
   });
 });

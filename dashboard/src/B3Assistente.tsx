@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { AssistantStateView, ChatResponse, SavedPanel, Widget, WidgetKind } from "../../src/b3/assistente/types.js";
 import type { Who } from "../../src/b3/opinion/brains.js";
 import { WIDGET_LABELS, WidgetCard } from "./B3AssistenteWidgets";
+import { useAssistenteVoice, type SttMode } from "./assistenteVoice";
 import type { B3Snapshot } from "./B3Feed";
 import { Head, Login } from "./B3Shell";
 
@@ -41,6 +42,7 @@ export function B3Assistente() {
   const [widgets, setWidgets] = useState<Widget[]>(DEFAULT_WIDGETS);
   const [addKind, setAddKind] = useState<WidgetKind>("candles");
   const [confirmDelete, setConfirmDelete] = useState<SavedPanel | null>(null);
+  const voice = useAssistenteVoice();
 
   const load = useCallback(async () => {
     try {
@@ -104,6 +106,7 @@ export function B3Assistente() {
         return;
       }
       setMessages((m) => [...m, { role: "assistant", text: data.reply, tools: data.toolsUsed, openRoute: data.openRoute }]);
+      if (state?.voice?.configured && !voice.prefs.textOnly) void voice.speak(data.reply);
       if (data.panel) {
         setPanelName(data.panel.name);
         setWidgets(data.panel.widgets);
@@ -204,7 +207,8 @@ export function B3Assistente() {
       <Head tab="assistente" onLeft={() => setNeedLogin(true)}>
         {state && (
           <p className="b3-muted">
-            Gasto IA hoje: US$ {state.spentTodayUsd.toFixed(4)} / US$ {state.dailyUsdCap.toFixed(2)} ({state.callsToday} chamadas)
+            IA hoje: US$ {state.spentTodayUsd.toFixed(4)} / US$ {state.dailyUsdCap.toFixed(2)} ({state.callsToday})
+            {state.voice && ` · Voz hoje: US$ ${state.voice.spentTodayUsd.toFixed(4)} / US$ ${state.voice.dailyUsdCap.toFixed(2)}`}
           </p>
         )}
       </Head>
@@ -293,10 +297,53 @@ export function B3Assistente() {
               maxLength={2000}
               style={{ flex: 1, padding: "0.55rem 0.75rem" }}
             />
+            <button
+              type="button"
+              onPointerDown={() => void voice.startListening((t) => void send(t))}
+              onPointerUp={voice.stopListening}
+              onPointerCancel={voice.stopListening}
+              title="Segurar para falar"
+            >
+              {voice.listening ? "Ouvindo..." : "Voz"}
+            </button>
             <button type="submit" disabled={sending || !input.trim()}>
               {sending ? "..." : "Enviar"}
             </button>
           </form>
+          {voice.voiceError && <p className="b3-muted" style={{ marginTop: "0.4rem", fontSize: "0.82em" }}>{voice.voiceError}</p>}
+          {state?.voice && (
+            <details style={{ marginTop: "0.65rem", fontSize: "0.85em" }}>
+              <summary>Voz (ElevenLabs {state.voice.configured ? "ligada" : "sem chave em Dados"})</summary>
+              <div style={{ display: "grid", gap: "0.45rem", marginTop: "0.5rem" }}>
+                <label>
+                  <input type="checkbox" checked={voice.prefs.textOnly} onChange={(e) => voice.setPrefs((p) => ({ ...p, textOnly: e.target.checked }))} /> Só texto
+                </label>
+                <label>
+                  Voz PT-BR:{" "}
+                  <select value={voice.prefs.voiceId} onChange={(e) => voice.setPrefs((p) => ({ ...p, voiceId: e.target.value }))}>
+                    {state.voice.voices.map((v) => (
+                      <option key={v.id} value={v.id}>{v.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Transcrição:{" "}
+                  <select value={voice.prefs.stt} onChange={(e) => voice.setPrefs((p) => ({ ...p, stt: e.target.value as SttMode }))}>
+                    <option value="browser">Navegador (grátis)</option>
+                    <option value="scribe" disabled={!state.voice.configured}>ElevenLabs Scribe</option>
+                  </select>
+                </label>
+                <label>
+                  Velocidade ({voice.prefs.speed.toFixed(1)}×):{" "}
+                  <input type="range" min={0.7} max={1.2} step={0.1} value={voice.prefs.speed} onChange={(e) => voice.setPrefs((p) => ({ ...p, speed: Number(e.target.value) }))} />
+                </label>
+                <label>
+                  Volume ({Math.round(voice.prefs.volume * 100)}%):{" "}
+                  <input type="range" min={0} max={1} step={0.1} value={voice.prefs.volume} onChange={(e) => voice.setPrefs((p) => ({ ...p, volume: Number(e.target.value) }))} />
+                </label>
+              </div>
+            </details>
+          )}
         </section>
 
         {/* PAINEL LIVRE (direita) */}

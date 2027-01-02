@@ -42,6 +42,7 @@ import { NightAgent } from "./night/agent.js";
 import { askBrain, KEY, tryBrain } from "./opinion/brains.js";
 import { AssistantService } from "./assistente/service.js";
 import { AssistantStore } from "./assistente/store.js";
+import { ELEVENLABS_KEY, VoiceService } from "./assistente/voice.js";
 import { Panel } from "./opinion/panel.js";
 import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
@@ -236,6 +237,8 @@ function main(): void {
     }),
   });
   const assistantStore = new AssistantStore(join(cfg.dir, "assistente.sqlite"));
+  const elevenlabsKey = new NewsKey(cfg.dir, ELEVENLABS_KEY);
+  const voice = new VoiceService({ key: elevenlabsKey, store: assistantStore, now: Date.now });
   const assistente = new AssistantService({
     store: assistantStore,
     market,
@@ -259,7 +262,7 @@ function main(): void {
     aiKeys,
     now: Date.now,
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), assistente, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), assistente, voice, elevenlabsKey, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     copy();

@@ -138,6 +138,16 @@ export interface AuditEntry {
   status: "ok" | "refused" | "error";
 }
 
+export interface VoiceStateView {
+  configured: boolean;
+  error: string | null;
+  dailyUsdCap: number;
+  spentTodayUsd: number;
+  callsToday: number;
+  voices: ReadonlyArray<{ id: string; label: string }>;
+  models: readonly string[];
+}
+
 export interface AssistantStateView {
   brains: Array<{ id: Who; label: string; vendor: string; model: string; configured: boolean }>;
   dailyUsdCap: number;
@@ -146,6 +156,7 @@ export interface AssistantStateView {
   readerConnected: boolean;
   allowedRoutes: readonly string[];
   recentLog: AuditEntry[];
+  voice?: VoiceStateView;
 }
 
 export interface ChatResponse {

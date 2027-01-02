@@ -58,6 +58,7 @@ import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
 import type { AssistantService } from "./assistente/service.js";
+import type { VoiceService } from "./assistente/voice.js";
 import type { Cloud } from "./cloud.js";
 import { tablesSql } from "./cloud-tables.js";
 import type { Ingest } from "./ingest.js";
@@ -92,7 +93,7 @@ const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b
 
 const BROKEN = "Salve os limites primeiro: o arquivo das suas escolhas está com defeito.";
 export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; jev: SecondVote; jevKey: NewsKey; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
-  scenes: SceneBook; phone: Phone; copier: Copier; cloud: Cloud; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; assistente?: AssistantService; now?: () => number }): http.Server {
+  scenes: SceneBook; phone: Phone; copier: Copier; cloud: Cloud; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; assistente?: AssistantService; voice?: VoiceService; elevenlabsKey?: NewsKey; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -196,6 +197,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/avisos/kimi":
       case "POST /b3/avisos/zai":
       case "POST /b3/avisos/jev":
+      case "POST /b3/avisos/elevenlabs":
       case "GET /b3/admin":
       case "GET /b3/admin/ouro-forex":
       case "GET /b3/admin/indices":
@@ -228,6 +230,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "GET /b3/assistente/paineis":
       case "POST /b3/assistente/paineis":
       case "POST /b3/assistente/paineis/acao":
+      case "POST /b3/assistente/voz/falar":
+      case "POST /b3/assistente/voz/ouvir":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -258,10 +262,12 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/colmeia") return req.method === "GET" ? send(res, 200, d.hive.view()) : talk(req, res);
     if (path === "/b3/jev") return req.method === "GET" ? send(res, 200, d.jev.view()) : vote(req, res);
     if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
-    if (path === "/b3/assistente/estado") return d.assistente ? send(res, 200, d.assistente.state()) : send(res, 503, { error: "Assistente indisponível." });
+    if (path === "/b3/assistente/estado") return d.assistente ? send(res, 200, { ...d.assistente.state(), ...(d.voice ? { voice: d.voice.state() } : {}) }) : send(res, 503, { error: "Assistente indisponível." });
     if (path === "/b3/assistente/chat") return assistenteChat(req, res);
     if (path === "/b3/assistente/paineis") return assistentePaineis(req, res);
     if (path === "/b3/assistente/paineis/acao") return assistentePainelAcao(req, res);
+    if (path === "/b3/assistente/voz/falar") return assistenteFalar(req, res);
+    if (path === "/b3/assistente/voz/ouvir") return assistenteOuvir(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -325,6 +331,40 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
       if (err instanceof Error && err.message === "Painel não encontrado.") return send(res, 404, { error: err.message });
       throw err;
+    }
+  }
+
+  async function assistenteFalar(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.voice) return send(res, 503, { error: "Voz indisponível." });
+    let body: unknown;
+    try {
+      body = await readJson(req, 8 * 1024);
+    } catch {
+      return send(res, 400, { error: "Pedido inválido ou muito grande." });
+    }
+    try {
+      await d.voice.synthesizeStream(body, res);
+    } catch (err) {
+      if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      throw err;
+    }
+  }
+
+  async function assistenteOuvir(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.voice) return send(res, 503, { error: "Voz indisponível." });
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const c of req) {
+      const buf = Buffer.isBuffer(c) ? c : Buffer.from(c);
+      total += buf.length;
+      if (total > 4 * 1024 * 1024) return send(res, 413, { error: "Áudio muito grande (máximo 4 MB)." });
+      chunks.push(buf);
+    }
+    try {
+      const mime = typeof req.headers["content-type"] === "string" ? req.headers["content-type"].split(";")[0] : "audio/webm";
+      return send(res, 200, await d.voice.transcribe(Buffer.concat(chunks), mime));
+    } catch (err) {
+      return send(res, 502, { error: err instanceof Error ? err.message : "Falha na transcrição." });
     }
   }
 
@@ -410,8 +450,18 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     }
     const ai = AIS.find((w) => path.endsWith(`/${w}`));
     const jev = path.endsWith("/jev");
-    if (ai || jev || path.endsWith("/noticias") || path.endsWith("/nota")) {
-      const [kept, tryIt] = jev ? [d.jevKey, () => d.jev.recheck()] : ai ? [d.aiKeys[ai], () => d.panel.recheck(ai)] : path.endsWith("/nota") ? [d.claudeKey, () => Promise.all([d.critic.recheck(), d.panel.recheck("claude")])] : [d.newsKey, () => d.newsroom.recheck()];
+    const eleven = path.endsWith("/elevenlabs");
+    if (ai || jev || eleven || path.endsWith("/noticias") || path.endsWith("/nota")) {
+      const [kept, tryIt] = eleven && d.elevenlabsKey && d.voice
+        ? [d.elevenlabsKey, () => d.voice!.recheck()]
+        : jev
+          ? [d.jevKey, () => d.jev.recheck()]
+          : ai
+            ? [d.aiKeys[ai], () => d.panel.recheck(ai)]
+            : path.endsWith("/nota")
+              ? [d.claudeKey, () => Promise.all([d.critic.recheck(), d.panel.recheck("claude")])]
+              : [d.newsKey, () => d.newsroom.recheck()];
+      if (!kept) return send(res, 503, { error: "Indisponível." });
       const key = ((await readJson(req, 1024).catch(() => null)) as { key?: unknown } | null)?.key;
       if (key === null) kept.clear();
       else if (typeof key !== "string" || !kept.set(key)) return send(res, 400, { error: "invalid key" });
@@ -427,7 +477,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     const { on } = d.cloud.view();
     if (path.endsWith("/copia") || (path.endsWith("/nuvem") && on && !d.copier.view().last)) await d.copier.copy();
     if (on && (path.endsWith("/copia") || path.endsWith("/nuvem"))) void d.cloud.send();
-    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), cloud: d.cloud.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, jev: { on: d.jevKey.get() !== null, error: d.jev.errorNow() }, ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
+    send(res, 200, { phone: d.phone.view(), copies: d.copier.view(), cloud: d.cloud.view(), news: { on: d.newsKey.get() !== null, error: d.newsroom.view().finnhub?.error ?? null }, note: { on: d.claudeKey.get() !== null, error: d.critic.view().error }, jev: { on: d.jevKey.get() !== null, error: d.jev.errorNow() }, ...(d.voice ? { elevenlabs: { on: d.elevenlabsKey?.get() !== null, error: d.voice.state().error } } : {}), ais: Object.fromEntries(AIS.map((w) => [w, { on: d.aiKeys[w].get() !== null, error: d.panel.errorOf(w) }])) });
   }
 
   /** The owner asked for the opinions. They come later, one by one, in the view of the panel. */

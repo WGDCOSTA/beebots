@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { ChatResponse } from "../../src/b3/assistente/types.js";
+import { useAssistenteVoice } from "./assistenteVoice";
 
 export type SphereState = "parada" | "ouvindo" | "pensando" | "falando";
 type Corner = "bottom-right" | "bottom-left" | "top-right" | "top-left";
@@ -62,6 +63,13 @@ export function AssistenteSphere() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const dragOffset = useRef<{ dx: number; dy: number; moved: boolean } | null>(null);
   const micRef = useRef<{ stream: MediaStream; ctx: AudioContext; raf: number } | null>(null);
+  const voice = useAssistenteVoice();
+
+  useEffect(() => {
+    if (voice.speaking) setState("falando");
+    else if (voice.listening) setState("ouvindo");
+    else setState((s) => (s === "falando" || s === "ouvindo" ? "parada" : s));
+  }, [voice.speaking, voice.listening]);
 
   useEffect(() => {
     try {
@@ -71,7 +79,43 @@ export function AssistenteSphere() {
     }
   }, [prefs]);
 
+  const sendText = useCallback(
+    async (text: string) => {
+      const msg = text.trim();
+      if (!msg || state === "pensando") return;
+      setState("pensando");
+      setReply(null);
+      try {
+        const r = await fetch("/b3/assistente/chat", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ message: msg }),
+        });
+        if (r.status === 401) {
+          setReply("Entre com a senha da B3 para conversar.");
+          setState("parada");
+          return;
+        }
+        const data = (await r.json()) as ChatResponse & { error?: string };
+        if (!r.ok) {
+          setReply(data.error ?? "Erro ao responder.");
+          setState("parada");
+          return;
+        }
+        setReply(data.reply);
+        if (data.openRoute) location.hash = data.openRoute;
+        if (!voice.prefs.textOnly) void voice.speak(data.reply);
+        setState("parada");
+      } catch {
+        setReply("O Beebots B3 não respondeu.");
+        setState("parada");
+      }
+    },
+    [state, voice],
+  );
+
   const stopMic = useCallback(() => {
+    voice.stopListening();
     const m = micRef.current;
     if (m) {
       cancelAnimationFrame(m.raf);
@@ -81,11 +125,15 @@ export function AssistenteSphere() {
     }
     volumeRef.current = 0;
     setState((s) => (s === "ouvindo" ? "parada" : s));
-  }, []);
+  }, [voice]);
 
   const startMic = useCallback(async () => {
     if (micRef.current) return;
     setState("ouvindo");
+    void voice.startListening((transcript) => {
+      setOpen(true);
+      void sendText(transcript);
+    });
     if (!navigator.mediaDevices?.getUserMedia) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -199,33 +247,8 @@ export function AssistenteSphere() {
     e.preventDefault();
     const msg = input.trim();
     if (!msg || state === "pensando") return;
-    setState("pensando");
-    setReply(null);
     setInput("");
-    try {
-      const r = await fetch("/b3/assistente/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: msg }),
-      });
-      if (r.status === 401) {
-        setReply("Entre com a senha da B3 para conversar.");
-        setState("parada");
-        return;
-      }
-      const data = (await r.json()) as ChatResponse & { error?: string };
-      if (!r.ok) {
-        setReply(data.error ?? "Erro ao responder.");
-        setState("parada");
-        return;
-      }
-      setReply(data.reply);
-      if (data.openRoute) location.hash = data.openRoute;
-      setState("parada");
-    } catch {
-      setReply("O Beebots B3 não respondeu.");
-      setState("parada");
-    }
+    await sendText(msg);
   };
 
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
