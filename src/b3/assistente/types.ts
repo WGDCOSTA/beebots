@@ -23,6 +23,58 @@ export const ALLOWED_ROUTES = [
 
 export type AllowedRoute = (typeof ALLOWED_ROUTES)[number];
 
+export const WIDGET_KINDS = [
+  "cotacao",
+  "candles",
+  "agressores",
+  "sinais",
+  "abelhas",
+  "placar",
+  "estatisticas",
+  "noticias",
+  "mundo",
+  "ouro_forex",
+  "relogios",
+  "resumo",
+] as const;
+
+export type WidgetKind = (typeof WIDGET_KINDS)[number];
+
+export const WIDGET_ASSETS = ["WIN", "WDO", "PETR4", "VALE3", "ITUB4", "BBDC4", "BBAS3"] as const;
+export const WIDGET_TIMEFRAMES = ["1m", "2m", "5m", "15m"] as const;
+
+export const WidgetSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  kind: z.enum(WIDGET_KINDS),
+  title: z.string().trim().max(60).optional(),
+  asset: z.enum(WIDGET_ASSETS).optional(),
+  timeframe: z.enum(WIDGET_TIMEFRAMES).optional(),
+  cols: z.number().int().min(1).max(3).default(1),
+  rows: z.number().int().min(1).max(2).default(1),
+  text: z.string().trim().max(2000).optional(),
+});
+
+export type Widget = z.infer<typeof WidgetSchema>;
+
+export const PanelSaveSchema = z.object({
+  id: z.string().trim().min(1).max(60).optional(),
+  name: z.string().trim().min(1, "Informe um nome para o painel.").max(60),
+  widgets: z.array(WidgetSchema).max(16),
+});
+
+export const PanelActionSchema = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("rename"), id: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(60) }),
+  z.object({ action: z.literal("duplicate"), id: z.string().trim().min(1).max(60), name: z.string().trim().min(1).max(60) }),
+  z.object({ action: z.literal("delete"), id: z.string().trim().min(1).max(60), confirmed: z.literal(true) }),
+]);
+
+export interface SavedPanel {
+  id: string;
+  name: string;
+  widgets: Widget[];
+  updatedAt: number;
+}
+
 export const TOOL_NAMES = [
   "ler_saude",
   "ler_cotacoes",
@@ -32,6 +84,11 @@ export const TOOL_NAMES = [
   "ler_noticias",
   "ler_mercados",
   "abrir_tela",
+  "montar_painel",
+  "salvar_painel",
+  "abrir_painel",
+  "renomear_painel",
+  "duplicar_painel",
 ] as const;
 
 export type ToolName = (typeof TOOL_NAMES)[number];
@@ -50,6 +107,9 @@ export const ToolCallSchema = z.object({
       rota: z.enum(ALLOWED_ROUTES).optional(),
       ativo: z.string().trim().min(1).max(20).optional(),
       limite: z.number().int().min(1).max(20).optional(),
+      painelNome: z.string().trim().min(1).max(60).optional(),
+      novoNome: z.string().trim().min(1).max(60).optional(),
+      quadros: z.array(WidgetSchema).max(16).optional(),
     })
     .strict()
     .default({}),
@@ -92,6 +152,7 @@ export interface ChatResponse {
   reply: string;
   toolsUsed: ToolName[];
   openRoute: AllowedRoute | null;
+  panel?: { name: string; widgets: Widget[] } | null;
   warning: string | null;
   usage: {
     brain: Who | null;

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AssistantService, type AskRunner } from "../src/b3/assistente/service.js";
 import { AssistantStore } from "../src/b3/assistente/store.js";
 import { looksLikeSecret, wrapExternalData } from "../src/b3/assistente/safety.js";
-import { ChatRequestSchema, ToolCallSchema } from "../src/b3/assistente/types.js";
+import { ChatRequestSchema, PanelActionSchema, ToolCallSchema } from "../src/b3/assistente/types.js";
 import type { NewsKey } from "../src/b3/news/finnhub.js";
 import type { Who } from "../src/b3/opinion/brains.js";
 
@@ -209,6 +209,64 @@ describe("B3 Assistente (Etapa 1)", () => {
     const res = await svc.chat({ message: "Placar?" });
     expect(res.reply).toContain("As telas e os dados da B3 continuam funcionando normalmente");
     expect(store.recentLog(1)[0]?.status).toBe("error");
+    store.close();
+  });
+
+  it("monta, salva, abre, renomeia, duplica e apaga painéis com catálogo fechado", async () => {
+    expect(() => ToolCallSchema.parse({ tool: "montar_painel", args: { quadros: [{ id: "1", kind: "script_malicioso" }] } })).toThrow();
+    expect(() => PanelActionSchema.parse({ action: "delete", id: "p1", confirmed: false })).toThrow();
+
+    const { svc, store } = makeService({
+      ask: async (_who, _key, ask) => {
+        if (ask.name === "assistente_plano") {
+          return {
+            data: {
+              toolCalls: [
+                {
+                  tool: "montar_painel",
+                  args: {
+                    painelNome: "Minha abertura",
+                    quadros: [
+                      { id: "q1", kind: "candles", asset: "WIN", timeframe: "5m", cols: 2, rows: 1 },
+                      { id: "q2", kind: "placar", cols: 1, rows: 1 },
+                    ],
+                  },
+                },
+                {
+                  tool: "salvar_painel",
+                  args: {
+                    painelNome: "Minha abertura",
+                    quadros: [
+                      { id: "q1", kind: "candles", asset: "WIN", timeframe: "5m", cols: 2, rows: 1 },
+                      { id: "q2", kind: "placar", cols: 1, rows: 1 },
+                    ],
+                  },
+                },
+              ],
+            } as never,
+            model: "mock",
+            usd: 0.002,
+          };
+        }
+        return { data: { reply: "Montei e salvei o painel Minha abertura." } as never, model: "mock", usd: 0.002 };
+      },
+    });
+
+    const res = await svc.chat({ message: "Monta e salva Minha abertura" });
+    expect(res.panel?.name).toBe("Minha abertura");
+    expect(res.panel?.widgets).toHaveLength(2);
+    const list = svc.listPanels();
+    expect(list).toHaveLength(1);
+    const id = list[0]!.id;
+
+    svc.panelAction({ action: "rename", id, name: "Abertura 5m" });
+    expect(svc.listPanels()[0]?.name).toBe("Abertura 5m");
+
+    svc.panelAction({ action: "duplicate", id, name: "Abertura cópia" });
+    expect(svc.listPanels()).toHaveLength(2);
+
+    svc.panelAction({ action: "delete", id, confirmed: true });
+    expect(svc.listPanels()).toHaveLength(1);
     store.close();
   });
 });

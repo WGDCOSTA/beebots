@@ -7,7 +7,8 @@ import type { LiveSignals } from "../scalp/live.js";
 import type { Team } from "../scalp/team.js";
 import type { DiaryStore } from "../scalp/diary-store.js";
 import { wrapExternalData } from "./safety.js";
-import { ALLOWED_ROUTES, type AllowedRoute, type ToolCall } from "./types.js";
+import type { AssistantStore } from "./store.js";
+import { ALLOWED_ROUTES, type AllowedRoute, type ToolCall, type Widget } from "./types.js";
 
 const BRT_FMT = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -32,6 +33,7 @@ export const formatClocks = (ts: number) => ({
 });
 
 export interface ToolDeps {
+  store: AssistantStore;
   market: B3Market;
   signals: LiveSignals;
   team: Team;
@@ -47,6 +49,7 @@ export interface ToolOutput {
   tool: ToolCall["tool"];
   data: unknown;
   openRoute?: AllowedRoute;
+  panel?: { name: string; widgets: Widget[] };
 }
 
 export function runTool(deps: ToolDeps, call: ToolCall): ToolOutput {
@@ -178,6 +181,74 @@ export function runTool(deps: ToolDeps, call: ToolCall): ToolOutput {
         return { tool: call.tool, data: { erro: "Rota não permitida.", permitidas: ALLOWED_ROUTES } };
       }
       return { tool: call.tool, data: { rotaAberta: rota, agora: clocks }, openRoute: rota };
+    }
+
+    case "montar_painel": {
+      const widgets = call.args.quadros ?? [];
+      const name = call.args.painelNome ?? "Painel ao vivo";
+      return {
+        tool: call.tool,
+        data: { painelMontado: name, quantidadeQuadros: widgets.length, agora: clocks },
+        panel: { name, widgets },
+        openRoute: "#/b3/assistente",
+      };
+    }
+
+    case "salvar_painel": {
+      const name = call.args.painelNome;
+      const widgets = call.args.quadros;
+      if (!name || !widgets) {
+        return { tool: call.tool, data: { erro: "Informe o nome do painel e os quadros." } };
+      }
+      const saved = deps.store.savePanel(ts, name, widgets);
+      return {
+        tool: call.tool,
+        data: { salvo: saved.name, id: saved.id, quantidadeQuadros: saved.widgets.length, agora: clocks },
+        panel: { name: saved.name, widgets: saved.widgets },
+      };
+    }
+
+    case "abrir_painel": {
+      const name = call.args.painelNome;
+      const found = name ? deps.store.findPanelByName(name) : null;
+      if (!found) {
+        return {
+          tool: call.tool,
+          data: { erro: "Painel não encontrado.", disponiveis: deps.store.listPanels().map((p) => p.name) },
+        };
+      }
+      return {
+        tool: call.tool,
+        data: { painelAberto: found.name, quantidadeQuadros: found.widgets.length, agora: clocks },
+        panel: { name: found.name, widgets: found.widgets },
+        openRoute: "#/b3/assistente",
+      };
+    }
+
+    case "renomear_painel": {
+      const from = call.args.painelNome;
+      const to = call.args.novoNome;
+      const found = from ? deps.store.findPanelByName(from) : null;
+      if (!found || !to) {
+        return { tool: call.tool, data: { erro: "Painel não encontrado ou novo nome ausente." } };
+      }
+      const renamed = deps.store.renamePanel(ts, found.id, to);
+      return { tool: call.tool, data: { renomeadoDe: from, para: renamed?.name ?? to, agora: clocks } };
+    }
+
+    case "duplicar_painel": {
+      const from = call.args.painelNome;
+      const to = call.args.novoNome;
+      const found = from ? deps.store.findPanelByName(from) : null;
+      if (!found || !to) {
+        return { tool: call.tool, data: { erro: "Painel não encontrado ou novo nome ausente." } };
+      }
+      const dup = deps.store.duplicatePanel(ts, found.id, to);
+      return {
+        tool: call.tool,
+        data: { duplicadoDe: from, novoPainel: dup?.name ?? to, agora: clocks },
+        panel: dup ? { name: dup.name, widgets: dup.widgets } : undefined,
+      };
     }
   }
 }

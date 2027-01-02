@@ -225,6 +225,9 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/placar":
       case "GET /b3/assistente/estado":
       case "POST /b3/assistente/chat":
+      case "GET /b3/assistente/paineis":
+      case "POST /b3/assistente/paineis":
+      case "POST /b3/assistente/paineis/acao":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -257,6 +260,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
     if (path === "/b3/assistente/estado") return d.assistente ? send(res, 200, d.assistente.state()) : send(res, 503, { error: "Assistente indisponível." });
     if (path === "/b3/assistente/chat") return assistenteChat(req, res);
+    if (path === "/b3/assistente/paineis") return assistentePaineis(req, res);
+    if (path === "/b3/assistente/paineis/acao") return assistentePainelAcao(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -285,6 +290,40 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       return send(res, 200, await d.assistente.chat(body));
     } catch (err) {
       if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      throw err;
+    }
+  }
+
+  async function assistentePaineis(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.assistente) return send(res, 503, { error: "Assistente indisponível." });
+    if (req.method === "GET") return send(res, 200, { panels: d.assistente.listPanels() });
+    let body: unknown;
+    try {
+      body = await readJson(req, 32 * 1024);
+    } catch {
+      return send(res, 400, { error: "Pedido inválido ou muito grande." });
+    }
+    try {
+      return send(res, 200, d.assistente.savePanel(body));
+    } catch (err) {
+      if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      throw err;
+    }
+  }
+
+  async function assistentePainelAcao(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.assistente) return send(res, 503, { error: "Assistente indisponível." });
+    let body: unknown;
+    try {
+      body = await readJson(req, 8 * 1024);
+    } catch {
+      return send(res, 400, { error: "Pedido inválido ou muito grande." });
+    }
+    try {
+      return send(res, 200, d.assistente.panelAction(body));
+    } catch (err) {
+      if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      if (err instanceof Error && err.message === "Painel não encontrado.") return send(res, 404, { error: err.message });
       throw err;
     }
   }

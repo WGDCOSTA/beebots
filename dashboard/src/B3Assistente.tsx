@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { AssistantStateView, ChatResponse } from "../../src/b3/assistente/types.js";
+import type { AssistantStateView, ChatResponse, SavedPanel, Widget, WidgetKind } from "../../src/b3/assistente/types.js";
 import type { Who } from "../../src/b3/opinion/brains.js";
+import { WIDGET_LABELS, WidgetCard } from "./B3AssistenteWidgets";
+import type { B3Snapshot } from "./B3Feed";
 import { Head, Login } from "./B3Shell";
 
 interface ChatMsg {
@@ -10,15 +12,22 @@ interface ChatMsg {
   openRoute?: string | null;
 }
 
+const DEFAULT_WIDGETS: Widget[] = [
+  { id: "w-rel", kind: "relogios", cols: 2, rows: 1 },
+  { id: "w-cot", kind: "cotacao", cols: 1, rows: 1 },
+  { id: "w-plc", kind: "placar", cols: 2, rows: 1 },
+];
+
 const SUGGESTIONS = [
+  "Mini índice em 5 minutos, placar das abelhas e resumo de ontem",
   "Como está o leitor e as cotações agora?",
-  "Qual o placar das abelhas?",
   "Resumo das notícias de hoje",
   "Abre a tela de dados",
 ];
 
 export function B3Assistente() {
   const [state, setState] = useState<AssistantStateView | null>(null);
+  const [snap, setSnap] = useState<B3Snapshot | null>(null);
   const [needLogin, setNeedLogin] = useState(false);
   const [brain, setBrain] = useState<Who | "">("");
   const [input, setInput] = useState("");
@@ -26,21 +35,37 @@ export function B3Assistente() {
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [err, setErr] = useState<string | null>(null);
 
+  const [panels, setPanels] = useState<SavedPanel[]>([]);
+  const [panelId, setPanelId] = useState<string>("");
+  const [panelName, setPanelName] = useState("Painel ao vivo");
+  const [widgets, setWidgets] = useState<Widget[]>(DEFAULT_WIDGETS);
+  const [addKind, setAddKind] = useState<WidgetKind>("candles");
+  const [confirmDelete, setConfirmDelete] = useState<SavedPanel | null>(null);
+
   const load = useCallback(async () => {
     try {
-      const r = await fetch("/b3/assistente/estado", { cache: "no-store" });
-      if (r.status === 401) {
+      const [rEstado, rPaineis, rSnap] = await Promise.all([
+        fetch("/b3/assistente/estado", { cache: "no-store" }),
+        fetch("/b3/assistente/paineis", { cache: "no-store" }),
+        fetch("/b3/snapshot", { cache: "no-store" }),
+      ]);
+      if (rEstado.status === 401 || rPaineis.status === 401) {
         setNeedLogin(true);
         return;
       }
-      if (!r.ok) {
+      if (!rEstado.ok) {
         setErr("Não foi possível carregar o Assistente.");
         return;
       }
-      const data = (await r.json()) as AssistantStateView;
+      const data = (await rEstado.json()) as AssistantStateView;
       setNeedLogin(false);
       setState(data);
       setBrain((prev) => prev || data.brains.find((b) => b.configured)?.id || "claude");
+      if (rPaineis.ok) {
+        const p = (await rPaineis.json()) as { panels: SavedPanel[] };
+        setPanels(p.panels);
+      }
+      if (rSnap.ok) setSnap((await rSnap.json()) as B3Snapshot);
     } catch {
       setErr("O Beebots B3 não respondeu.");
     }
@@ -49,6 +74,11 @@ export function B3Assistente() {
   useEffect(() => {
     document.title = "Beebots B3 · Assistente";
     void load();
+    const t = setInterval(async () => {
+      const r = await fetch("/b3/snapshot", { cache: "no-store" }).catch(() => null);
+      if (r?.ok) setSnap((await r.json()) as B3Snapshot);
+    }, 5000);
+    return () => clearInterval(t);
   }, [load]);
 
   const send = async (text: string) => {
@@ -74,6 +104,10 @@ export function B3Assistente() {
         return;
       }
       setMessages((m) => [...m, { role: "assistant", text: data.reply, tools: data.toolsUsed, openRoute: data.openRoute }]);
+      if (data.panel) {
+        setPanelName(data.panel.name);
+        setWidgets(data.panel.widgets);
+      }
       if (data.openRoute && data.openRoute !== "#/b3/assistente") {
         location.hash = data.openRoute;
       }
@@ -90,6 +124,72 @@ export function B3Assistente() {
     void send(input);
   };
 
+  const saveCurrentPanel = async () => {
+    const name = prompt("Nome do painel:", panelName)?.trim();
+    if (!name) return;
+    const r = await fetch("/b3/assistente/paineis", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: panelId || undefined, name, widgets }),
+    });
+    if (r.ok) {
+      const saved = (await r.json()) as SavedPanel;
+      setPanelId(saved.id);
+      setPanelName(saved.name);
+      void load();
+    }
+  };
+
+  const renameCurrent = async () => {
+    if (!panelId) return;
+    const name = prompt("Novo nome do painel:", panelName)?.trim();
+    if (!name) return;
+    const r = await fetch("/b3/assistente/paineis/acao", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "rename", id: panelId, name }),
+    });
+    if (r.ok) {
+      setPanelName(name);
+      void load();
+    }
+  };
+
+  const duplicateCurrent = async () => {
+    if (!panelId) return;
+    const name = prompt("Nome da cópia:", `${panelName} (cópia)`)?.trim();
+    if (!name) return;
+    const r = await fetch("/b3/assistente/paineis/acao", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "duplicate", id: panelId, name }),
+    });
+    if (r.ok) void load();
+  };
+
+  const doDeleteConfirmed = async () => {
+    if (!confirmDelete) return;
+    const r = await fetch("/b3/assistente/paineis/acao", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "delete", id: confirmDelete.id, confirmed: true }),
+    });
+    if (r.ok) {
+      setConfirmDelete(null);
+      setPanelId("");
+      setPanelName("Painel ao vivo");
+      void load();
+    }
+  };
+
+  const moveWidget = (idx: number, dir: -1 | 1) => {
+    const target = idx + dir;
+    if (target < 0 || target >= widgets.length) return;
+    const next = [...widgets];
+    [next[idx], next[target]] = [next[target]!, next[idx]!];
+    setWidgets(next);
+  };
+
   if (needLogin) {
     return (
       <main className="b3">
@@ -100,7 +200,7 @@ export function B3Assistente() {
   }
 
   return (
-    <main className="b3">
+    <main className="b3" style={{ maxWidth: "1440px" }}>
       <Head tab="assistente" onLeft={() => setNeedLogin(true)}>
         {state && (
           <p className="b3-muted">
@@ -120,102 +220,173 @@ export function B3Assistente() {
         </p>
       )}
 
-      <section className="b3-card">
-        <div style={{ display: "flex", gap: "1rem", alignItems: "center", flexWrap: "wrap", marginBottom: "1rem" }}>
-          <h2 style={{ margin: 0 }}>Assistente (Etapa 1 · Chat e Leitura)</h2>
-          {state && (
-            <label style={{ marginLeft: "auto", display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <span>Cérebro:</span>
-              <select value={brain} onChange={(e) => setBrain(e.target.value as Who)}>
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(320px, 420px) 1fr", gap: "1rem", alignItems: "start" }}>
+        {/* CHAT (esquerda) */}
+        <section style={{ background: "rgba(255,255,255,0.02)", border: "1px solid var(--axis, #2a2d3a)", borderRadius: "10px", padding: "1rem" }}>
+          <div style={{ display: "flex", gap: "0.5rem", alignItems: "center", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+            <h2 style={{ margin: 0, fontSize: "1.05em" }}>Assistente</h2>
+            {state && (
+              <select aria-label="Cérebro" value={brain} onChange={(e) => setBrain(e.target.value as Who)} style={{ marginLeft: "auto" }}>
                 {state.brains.map((b) => (
                   <option key={b.id} value={b.id} disabled={!b.configured}>
                     {b.label} ({b.vendor}){b.configured ? "" : " — sem chave"}
                   </option>
                 ))}
               </select>
-            </label>
-          )}
-        </div>
+            )}
+          </div>
 
-        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-          {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" className="b3-btn" disabled={sending} onClick={() => void send(s)}>
-              {s}
+          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap", marginBottom: "0.75rem" }}>
+            {SUGGESTIONS.map((s) => (
+              <button key={s} type="button" disabled={sending} onClick={() => void send(s)} style={{ fontSize: "0.8em", padding: "4px 8px" }}>
+                {s}
+              </button>
+            ))}
+          </div>
+
+          <div
+            aria-live="polite"
+            style={{
+              border: "1px solid var(--axis, #2a2d3a)",
+              borderRadius: "8px",
+              padding: "0.75rem",
+              minHeight: "320px",
+              maxHeight: "480px",
+              overflowY: "auto",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.6rem",
+              marginBottom: "0.75rem",
+            }}
+          >
+            {messages.length === 0 && <p className="b3-muted">Peça quadros ("mini índice em 5 minutos e placar") ou informações da B3.</p>}
+            {messages.map((m, idx) => (
+              <div
+                key={idx}
+                style={{
+                  alignSelf: m.role === "user" ? "flex-end" : "flex-start",
+                  maxWidth: "90%",
+                  padding: "0.55rem 0.75rem",
+                  borderRadius: "8px",
+                  background: m.role === "user" ? "rgba(79, 195, 247, 0.14)" : "rgba(255, 255, 255, 0.05)",
+                  whiteSpace: "pre-wrap",
+                  fontSize: "0.92em",
+                }}
+              >
+                <strong>{m.role === "user" ? "Você" : "Assistente"}:</strong> {m.text}
+                {m.tools && m.tools.length > 0 && (
+                  <div className="b3-muted" style={{ fontSize: "0.78em", marginTop: "0.25rem" }}>
+                    Ferramentas: {m.tools.join(", ")}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <form onSubmit={onSubmit} style={{ display: "flex", gap: "0.5rem" }}>
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Pergunte ou peça um painel..."
+              disabled={sending}
+              maxLength={2000}
+              style={{ flex: 1, padding: "0.55rem 0.75rem" }}
+            />
+            <button type="submit" disabled={sending || !input.trim()}>
+              {sending ? "..." : "Enviar"}
             </button>
-          ))}
-        </div>
+          </form>
+        </section>
 
-        <div
-          aria-live="polite"
-          style={{
-            border: "1px solid var(--line, #2a2d3a)",
-            borderRadius: "8px",
-            padding: "1rem",
-            minHeight: "260px",
-            maxHeight: "460px",
-            overflowY: "auto",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-          }}
-        >
-          {messages.length === 0 && <p className="b3-muted">Pergunte sobre cotações, placar das abelhas, sinais, diário, notícias ou peça para abrir uma tela.</p>}
-          {messages.map((m, idx) => (
-            <div
-              key={idx}
-              style={{
-                alignSelf: m.role === "user" ? "flex-end" : "flex-start",
-                maxWidth: "85%",
-                padding: "0.65rem 0.9rem",
-                borderRadius: "8px",
-                background: m.role === "user" ? "rgba(79, 195, 247, 0.14)" : "rgba(255, 255, 255, 0.05)",
-                whiteSpace: "pre-wrap",
+        {/* PAINEL LIVRE (direita) */}
+        <section style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center", padding: "0.75rem", border: "1px solid var(--axis, #2a2d3a)", borderRadius: "10px", background: "rgba(255,255,255,0.02)" }}>
+            <strong>{panelName}</strong>
+            <select
+              aria-label="Painéis salvos"
+              value={panelId}
+              onChange={(e) => {
+                const found = panels.find((p) => p.id === e.target.value);
+                setPanelId(e.target.value);
+                if (found) {
+                  setPanelName(found.name);
+                  setWidgets(found.widgets);
+                }
               }}
             >
-              <strong>{m.role === "user" ? "Você" : "Assistente"}:</strong> {m.text}
-              {m.tools && m.tools.length > 0 && (
-                <div className="b3-muted" style={{ fontSize: "0.8em", marginTop: "0.35rem" }}>
-                  Ferramentas: {m.tools.join(", ")}
-                </div>
-              )}
-              {m.openRoute && (
-                <div style={{ marginTop: "0.35rem" }}>
-                  <a href={m.openRoute}>Ir para {m.openRoute}</a>
-                </div>
-              )}
+              <option value="">Painel atual</option>
+              {panels.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={() => void saveCurrentPanel()}>
+              Salvar
+            </button>
+            {panelId && (
+              <>
+                <button type="button" onClick={() => void renameCurrent()}>
+                  Renomear
+                </button>
+                <button type="button" onClick={() => void duplicateCurrent()}>
+                  Duplicar
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(panels.find((p) => p.id === panelId) ?? null)}>
+                  Apagar
+                </button>
+              </>
+            )}
+            <div style={{ marginLeft: "auto", display: "flex", gap: "0.35rem", alignItems: "center" }}>
+              <select aria-label="Tipo do novo quadro" value={addKind} onChange={(e) => setAddKind(e.target.value as WidgetKind)}>
+                {(Object.keys(WIDGET_LABELS) as WidgetKind[]).map((k) => (
+                  <option key={k} value={k}>
+                    {WIDGET_LABELS[k]}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  setWidgets((ws) => [...ws, { id: `w-${Date.now().toString(36)}`, kind: addKind, asset: "WIN", timeframe: "5m", cols: addKind === "candles" ? 2 : 1, rows: 1 }])
+                }
+              >
+                + Quadro
+              </button>
             </div>
-          ))}
-        </div>
+          </div>
 
-        <form onSubmit={onSubmit} style={{ display: "flex", gap: "0.5rem" }}>
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Digite sua pergunta ou comando de leitura..."
-            disabled={sending}
-            maxLength={2000}
-            style={{ flex: 1, padding: "0.6rem 0.8rem" }}
-          />
-          <button type="submit" className="b3-btn" disabled={sending || !input.trim()}>
-            {sending ? "Pensando..." : "Enviar"}
-          </button>
-        </form>
-      </section>
+          {confirmDelete && (
+            <div role="alert" style={{ padding: "0.85rem", borderRadius: "8px", border: "1px solid #ef4d5e", background: "rgba(239, 77, 94, 0.1)" }}>
+              <strong>Confirmar exclusão do painel?</strong>
+              <div>Antes: painel "{confirmDelete.name}" salvo com {confirmDelete.widgets.length} quadro(s).</div>
+              <div>Depois: painel removido permanentemente.</div>
+              <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <button type="button" onClick={() => void doDeleteConfirmed()}>
+                  Confirmar
+                </button>
+                <button type="button" onClick={() => setConfirmDelete(null)}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
 
-      {state && state.recentLog.length > 0 && (
-        <details style={{ marginTop: "1rem" }}>
-          <summary>Registro de ações recentes ({state.recentLog.length})</summary>
-          <ul>
-            {state.recentLog.map((entry) => (
-              <li key={entry.id}>
-                <code>{new Date(entry.ts).toLocaleTimeString("pt-BR")}</code> · <strong>{entry.tool}</strong> ({entry.status}) — {entry.requestSummary}
-              </li>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: "0.85rem" }}>
+            {widgets.map((w, idx) => (
+              <WidgetCard
+                key={w.id}
+                w={w}
+                snap={snap}
+                onMove={(dir) => moveWidget(idx, dir)}
+                onChange={(next) => setWidgets((ws) => ws.map((x) => (x.id === w.id ? next : x)))}
+                onClose={() => setWidgets((ws) => ws.filter((x) => x.id !== w.id))}
+              />
             ))}
-          </ul>
-        </details>
-      )}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

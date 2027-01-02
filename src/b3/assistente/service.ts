@@ -7,12 +7,19 @@ import {
   ALLOWED_ROUTES,
   ChatRequestSchema,
   FinalResponseSchema,
+  PanelActionSchema,
+  PanelSaveSchema,
   PlanResponseSchema,
   TOOL_NAMES,
+  WIDGET_ASSETS,
+  WIDGET_KINDS,
+  WIDGET_TIMEFRAMES,
   type AllowedRoute,
   type AssistantStateView,
   type ChatResponse,
+  type SavedPanel,
   type ToolName,
+  type Widget,
 } from "./types.js";
 
 const DEFAULT_DAILY_USD_CAP = 2.0;
@@ -51,6 +58,27 @@ const PLAN_SCHEMA: Record<string, unknown> = {
               rota: { type: "string", enum: [...ALLOWED_ROUTES] },
               ativo: { type: "string" },
               limite: { type: "integer", minimum: 1, maximum: 20 },
+              painelNome: { type: "string" },
+              novoNome: { type: "string" },
+              quadros: {
+                type: "array",
+                maxItems: 16,
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["id", "kind"],
+                  properties: {
+                    id: { type: "string" },
+                    kind: { type: "string", enum: [...WIDGET_KINDS] },
+                    title: { type: "string" },
+                    asset: { type: "string", enum: [...WIDGET_ASSETS] },
+                    timeframe: { type: "string", enum: [...WIDGET_TIMEFRAMES] },
+                    cols: { type: "integer", minimum: 1, maximum: 3 },
+                    rows: { type: "integer", minimum: 1, maximum: 2 },
+                    text: { type: "string" },
+                  },
+                },
+              },
             },
           },
         },
@@ -197,6 +225,7 @@ export class AssistantService {
     let totalUsd = 0;
     const toolsUsed: ToolName[] = [];
     let openRoute: AllowedRoute | null = null;
+    let panel: { name: string; widgets: Widget[] } | null = null;
 
     try {
       const planRes = await ask(picked.who, picked.key, {
@@ -229,6 +258,7 @@ export class AssistantService {
         toolsUsed.push(call.tool);
         const out = runTool(this.d, call);
         if (out.openRoute) openRoute = out.openRoute;
+        if (out.panel) panel = out.panel;
         this.d.store.recordLog({ ts: now, requestSummary: parsed.message, tool: call.tool, after: call.args, status: "ok" });
         return out;
       });
@@ -252,6 +282,7 @@ export class AssistantService {
         reply,
         toolsUsed,
         openRoute,
+        panel,
         warning: readerWarning,
         usage: { brain: picked.who, usd: Number(totalUsd.toFixed(4)), spentTodayUsd: Number(this.d.store.usageToday(now, "ai").usd.toFixed(4)), dailyUsdCap: cap },
       };
@@ -262,9 +293,40 @@ export class AssistantService {
         reply: `${msg} As telas e os dados da B3 continuam funcionando normalmente.`,
         toolsUsed,
         openRoute,
+        panel,
         warning: readerWarning,
         usage: { brain: picked.who, usd: Number(totalUsd.toFixed(4)), spentTodayUsd: Number(this.d.store.usageToday(now, "ai").usd.toFixed(4)), dailyUsdCap: cap },
       };
     }
+  }
+
+  listPanels(): SavedPanel[] {
+    return this.d.store.listPanels();
+  }
+
+  savePanel(raw: unknown): SavedPanel {
+    const now = this.d.now();
+    const parsed = PanelSaveSchema.parse(raw);
+    const saved = this.d.store.savePanel(now, parsed.name, parsed.widgets, parsed.id);
+    this.d.store.recordLog({ ts: now, requestSummary: `painel: ${saved.name}`, tool: "salvar_painel", after: { name: saved.name, count: saved.widgets.length }, status: "ok" });
+    return saved;
+  }
+
+  panelAction(raw: unknown): { ok: true; panels: SavedPanel[] } {
+    const now = this.d.now();
+    const parsed = PanelActionSchema.parse(raw);
+    const before = this.d.store.getPanel(parsed.id);
+    if (!before) throw new Error("Painel não encontrado.");
+    if (parsed.action === "rename") {
+      this.d.store.renamePanel(now, parsed.id, parsed.name);
+      this.d.store.recordLog({ ts: now, requestSummary: `renomear painel ${before.name}`, tool: "renomear_painel", before: { name: before.name }, after: { name: parsed.name }, status: "ok" });
+    } else if (parsed.action === "duplicate") {
+      this.d.store.duplicatePanel(now, parsed.id, parsed.name);
+      this.d.store.recordLog({ ts: now, requestSummary: `duplicar painel ${before.name}`, tool: "duplicar_painel", before: { name: before.name }, after: { name: parsed.name }, status: "ok" });
+    } else {
+      this.d.store.deletePanel(parsed.id);
+      this.d.store.recordLog({ ts: now, requestSummary: `apagar painel ${before.name}`, tool: "apagar_painel", before: { name: before.name }, after: null, status: "ok" });
+    }
+    return { ok: true, panels: this.d.store.listPanels() };
   }
 }
