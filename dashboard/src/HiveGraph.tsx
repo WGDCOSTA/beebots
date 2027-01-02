@@ -10,8 +10,77 @@ import { forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation, f
 import type { Simulation, SimulationLinkDatum, SimulationNodeDatum } from "d3-force";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GraphJson } from "./panelTypes";
-import { CONFIDENCES, KIND, KINDS, confidenceOf, degrees, freshIds, matches, seedPosition, titleOf, visibleGraph } from "./hiveGraphModel";
+import { CONFIDENCES, KIND, KINDS, confidenceOf, degrees, freshIds, kindOf, matches, seedPosition, titleOf, visibleGraph } from "./hiveGraphModel";
 import type { Confidence, KindId, RawLink, RawNode } from "./hiveGraphModel";
+
+export interface HiveGraphWords {
+  empty: string;
+  kinds: Partial<Record<KindId, string>>;
+  confidences: Record<Confidence, { label: string; title: string }>;
+  searchPlaceholder: string;
+  searchAria: string;
+  live: string;
+  paused: string;
+  liveTitle: string;
+  dynamics: string;
+  still: string;
+  dynamicsTitle: string;
+  relations: string;
+  relationsTitle: string;
+  reflow: string;
+  reflowTitle: string;
+  refresh: string;
+  graphView: string;
+  tableView: string;
+  neighbourhoodOf: string;
+  hop: (h: number) => string;
+  showAll: string;
+  hint: string;
+  tableCols: [kind: string, node: string, links: string, updated: string];
+  centre: string;
+  isolate: string;
+  close: string;
+  linksLabel: string;
+  weightLabel: string;
+  observations: string;
+  rel?: (r: string) => string;
+}
+
+const EN_WORDS: HiveGraphWords = {
+  empty: "The warren memory is empty. Run the lab and the council (Admin → Lab) and it fills in.",
+  kinds: {},
+  confidences: {
+    EXTRACTED: { label: "extracted", title: "Measured: a trade, a backtest, a setting" },
+    INFERRED: { label: "inferred", title: "Concluded by a brain: a lesson, an adoption" },
+    AMBIGUOUS: { label: "ambiguous", title: "Facts that disagree" },
+  },
+  searchPlaceholder: "Search nodes…",
+  searchAria: "Search the warren memory",
+  live: "Live",
+  paused: "Paused",
+  liveTitle: "Follow the 30 s refresh, or freeze the picture",
+  dynamics: "Dynamics",
+  still: "Still",
+  dynamicsTitle: "Animate graph physics and active knowledge flow",
+  relations: "Relations",
+  relationsTitle: "Show relation names on links",
+  reflow: "Reflow",
+  reflowTitle: "Rebuild the force layout",
+  refresh: "Refresh",
+  graphView: "Graph view",
+  tableView: "Table view",
+  neighbourhoodOf: "Neighbourhood of",
+  hop: (h) => `${h} hop${h > 1 ? "s" : ""}`,
+  showAll: "Show all",
+  hint: "Hover for details · click to pin · double-click to isolate a neighbourhood",
+  tableCols: ["Kind", "Node", "Links", "Updated"],
+  centre: "Centre",
+  isolate: "Isolate",
+  close: "Close",
+  linksLabel: "Links",
+  weightLabel: "weight",
+  observations: "observations",
+};
 
 /** Kept for callers that only need the legend entries. */
 export const NODE_TYPES = KINDS;
@@ -103,7 +172,10 @@ function details(n: RawNode): Array<[string, string]> {
   return rows.slice(0, 12);
 }
 
-function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void }) {
+function Canvas({ graph, onRefresh, words }: { graph: GraphJson; onRefresh?: () => void; words?: Partial<HiveGraphWords> }) {
+  const w: HiveGraphWords = useMemo(() => ({ ...EN_WORDS, ...words, kinds: { ...EN_WORDS.kinds, ...words?.kinds }, confidences: { ...EN_WORDS.confidences, ...words?.confidences } }), [words]);
+  const kindLabel = (k: KindId) => w.kinds[k] ?? KIND[k].label;
+  const relLabel = useCallback((r: string) => (w.rel ? w.rel(r) : r.replaceAll("_", " ")), [w]);
   const rf = useReactFlow<HNode, HEdge>();
   const [hiddenKinds, setHiddenKinds] = useState<Set<KindId>>(() => new Set<KindId>(["family"]));
   const [hiddenConf, setHiddenConf] = useState<Set<Confidence>>(() => new Set());
@@ -289,7 +361,7 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
             conf,
             state: on || selectedEdge === id ? "lit" : focus !== null || hits !== null || selectedEdge !== null ? "dim" : "",
             w: Number(l.weight) || 0.5,
-            relation: l.relation,
+            relation: relLabel(l.relation),
             motion,
             label: linkLabels && (on || focus === null),
             selected: selectedEdge === id,
@@ -308,7 +380,7 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
     setTimeout(() => void rf.fitView({ padding: 0.15, duration: 500, maxZoom: 1.2 }), 80);
   };
 
-  if (!raw.length) return <p className="dim">The warren memory is empty. Run the lab and the council (Admin → Lab) and it fills in.</p>;
+  if (!raw.length) return <p className="dim">{w.empty}</p>;
 
   const hoverNode = hover ? byId.get(hover) : null;
   const pin = pinned ? byId.get(pinned) : null;
@@ -323,60 +395,60 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
           {KINDS.map((k) => (
             <button key={k.id} className={`hg-key ${hiddenKinds.has(k.id) ? "off" : ""}`} onClick={() => toggleKind(k.id)} aria-pressed={!hiddenKinds.has(k.id)}>
               <span className={`hgn-mark hgn-${k.id} hg-swatch`} style={{ ["--k" as string]: k.color }} aria-hidden />
-              {k.label} <span className="dim num">{counts[k.id]}</span>
+              {kindLabel(k.id)} <span className="dim num">{counts[k.id]}</span>
             </button>
           ))}
         </div>
         <div className="hg-tools">
-          <input className="pinput hg-search" type="search" placeholder="Search nodes…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && hits && goTo([...hits])} aria-label="Search the warren memory" />
-          <button className={`pbtn small ${live ? "" : "ghost"}`} onClick={() => setLive((x) => !x)} aria-pressed={live} title="Follow the 30 s refresh, or freeze the picture">
-            {live ? "Live" : "Paused"}
+          <input className="pinput hg-search" type="search" placeholder={w.searchPlaceholder} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && hits && goTo([...hits])} aria-label={w.searchAria} />
+          <button className={`pbtn small ${live ? "" : "ghost"}`} onClick={() => setLive((x) => !x)} aria-pressed={live} title={w.liveTitle}>
+            {live ? w.live : w.paused}
           </button>
-          <button className={`pbtn small ${motion ? "" : "ghost"}`} onClick={() => setMotion((x) => !x)} aria-pressed={motion} title="Animate graph physics and active knowledge flow">
-            {motion ? "Dynamics" : "Still"}
+          <button className={`pbtn small ${motion ? "" : "ghost"}`} onClick={() => setMotion((x) => !x)} aria-pressed={motion} title={w.dynamicsTitle}>
+            {motion ? w.dynamics : w.still}
           </button>
-          <button className={`pbtn small ${linkLabels ? "" : "ghost"}`} onClick={() => setLinkLabels((x) => !x)} aria-pressed={linkLabels} title="Show relation names on links">
-            Relations
+          <button className={`pbtn small ${linkLabels ? "" : "ghost"}`} onClick={() => setLinkLabels((x) => !x)} aria-pressed={linkLabels} title={w.relationsTitle}>
+            {w.relations}
           </button>
-          <button className="pbtn ghost small" onClick={reflow} title="Rebuild the force layout">Reflow</button>
+          <button className="pbtn ghost small" onClick={reflow} title={w.reflowTitle}>{w.reflow}</button>
           {onRefresh && (
             <button className="pbtn ghost small" onClick={onRefresh}>
-              Refresh
+              {w.refresh}
             </button>
           )}
           <button className="pbtn ghost small" onClick={() => setTable((x) => !x)}>
-            {table ? "Graph view" : "Table view"}
+            {table ? w.graphView : w.tableView}
           </button>
         </div>
       </div>
       <div className="hg-bar hg-sub">
         <div className="hg-legend" role="group" aria-label="Link confidence">
           {CONFIDENCES.map((c) => (
-            <button key={c} className={`hg-key ${hiddenConf.has(c) ? "off" : ""}`} onClick={() => toggleConf(c)} aria-pressed={!hiddenConf.has(c)} title={c === "EXTRACTED" ? "Measured: a trade, a backtest, a setting" : c === "INFERRED" ? "Concluded by a brain: a lesson, an adoption" : "Facts that disagree"}>
+            <button key={c} className={`hg-key ${hiddenConf.has(c) ? "off" : ""}`} onClick={() => toggleConf(c)} aria-pressed={!hiddenConf.has(c)} title={w.confidences[c].title}>
               <svg width="26" height="8" aria-hidden>
                 <line x1="1" y1="4" x2="25" y2="4" className={`hge hge-${c.toLowerCase()}`} />
               </svg>
-              {c.toLowerCase()} <span className="dim num">{confCounts[c]}</span>
+              {w.confidences[c].label} <span className="dim num">{confCounts[c]}</span>
             </button>
           ))}
         </div>
         <div className="hg-tools">
           {ego ? (
             <>
-              <span className="dim">Neighbourhood of {byId.get(ego)?.label ?? ego}</span>
+              <span className="dim">{w.neighbourhoodOf} {byId.get(ego)?.label ?? ego}</span>
               <select className="pinput" value={hops} onChange={(e) => setHops(Number(e.target.value))} aria-label="Hops from the node">
                 {[1, 2, 3].map((h) => (
                   <option key={h} value={h}>
-                    {h} hop{h > 1 ? "s" : ""}
+                    {w.hop(h)}
                   </option>
                 ))}
               </select>
               <button className="pbtn ghost small" onClick={() => setEgo(null)}>
-                Show all
+                {w.showAll}
               </button>
             </>
           ) : (
-            <span className="dim">Hover for details · click to pin · double-click to isolate a neighbourhood</span>
+            <span className="dim">{w.hint}</span>
           )}
         </div>
       </div>
@@ -386,10 +458,10 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
           <table className="ptable">
             <thead>
               <tr>
-                <th>Kind</th>
-                <th>Node</th>
-                <th className="r">Links</th>
-                <th>Updated</th>
+                <th>{w.tableCols[0]}</th>
+                <th>{w.tableCols[1]}</th>
+                <th className="r">{w.tableCols[2]}</th>
+                <th>{w.tableCols[3]}</th>
               </tr>
             </thead>
             <tbody>
@@ -397,7 +469,7 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
                 .filter((n) => !hits || hits.has(n.id))
                 .map((n) => (
                   <tr key={n.id}>
-                    <td>{KIND[n.kind].label}</td>
+                    <td>{kindLabel(n.kind)}</td>
                     <td>{titleOf(n)}</td>
                     <td className="r num">{deg.get(n.id) ?? 0}</td>
                     <td className="num dim">{stamp(n.updated_at)}</td>
@@ -448,7 +520,7 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
             <div className="hg-tip" role="status">
               <strong>{titleOf(hoverNode).slice(0, 200)}</strong>
               <span className="dim">
-                {KIND[kindOfNode(hoverNode)].label} · {deg.get(hoverNode.id) ?? 0} links · {stamp(hoverNode.updated_at)}
+                {kindLabel(kindOfNode(hoverNode))} · {deg.get(hoverNode.id) ?? 0} {w.linksLabel.toLowerCase()} · {stamp(hoverNode.updated_at)}
               </span>
             </div>
           )}
@@ -461,13 +533,13 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
             <strong>{pin.label}</strong>
             <span className="hg-detail-actions">
               <button className="pbtn ghost small" onClick={() => goTo([pin.id])}>
-                Centre
+                {w.centre}
               </button>
               <button className="pbtn ghost small" onClick={() => setEgo(pin.id)}>
-                Isolate
+                {w.isolate}
               </button>
               <button className="pbtn ghost small" onClick={() => setPinned(null)}>
-                Close
+                {w.close}
               </button>
             </span>
           </div>
@@ -479,7 +551,7 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
               </div>
             ))}
           </dl>
-          <div className="eyebrow">Links ({pinLinks.length})</div>
+          <div className="eyebrow">{w.linksLabel} ({pinLinks.length})</div>
           <ul className="hg-links">
             {pinLinks.slice(0, 40).map((l, i) => {
               const out = l.source === pinned;
@@ -488,11 +560,11 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
               const conf = confidenceOf(l);
               return (
                 <li key={i}>
-                  <span className="dim">{out ? `${l.relation} →` : `← ${l.relation}`}</span>{" "}
+                  <span className="dim">{out ? `${relLabel(l.relation)} →` : `← ${relLabel(l.relation)}`}</span>{" "}
                   <button className="hg-jump" onClick={() => (setPinned(otherId), goTo([otherId]))}>
                     {other ? titleOf(other).slice(0, 90) : otherId}
                   </button>{" "}
-                  <span className={`hg-conf hg-conf-${conf.toLowerCase()}`}>{conf.toLowerCase()}</span> <span className="num dim">{Number(l.weight).toFixed(2)}</span>
+                  <span className={`hg-conf hg-conf-${conf.toLowerCase()}`}>{w.confidences[conf].label}</span> <span className="num dim">{Number(l.weight).toFixed(2)}</span>
                 </li>
               );
             })}
@@ -502,8 +574,8 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
       {selectedLink && (
         <div className="hg-detail hg-edge-detail">
           <div className="hg-detail-head">
-            <strong>{selectedLink.relation.replaceAll("_", " ")}</strong>
-            <button className="pbtn ghost small" onClick={() => setSelectedEdge(null)}>Close</button>
+            <strong>{relLabel(selectedLink.relation)}</strong>
+            <button className="pbtn ghost small" onClick={() => setSelectedEdge(null)}>{w.close}</button>
           </div>
           <p>
             <button className="hg-jump" onClick={() => (setPinned(selectedLink.source), goTo([selectedLink.source]))}>{byId.get(selectedLink.source)?.label ?? selectedLink.source}</button>
@@ -511,9 +583,9 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
             <button className="hg-jump" onClick={() => (setPinned(selectedLink.target), goTo([selectedLink.target]))}>{byId.get(selectedLink.target)?.label ?? selectedLink.target}</button>
           </p>
           <div className="hg-edge-metrics">
-            <span className={`hg-conf hg-conf-${confidenceOf(selectedLink).toLowerCase()}`}>{confidenceOf(selectedLink).toLowerCase()}</span>
-            <span className="num">weight {Number(selectedLink.weight).toFixed(3)}</span>
-            {typeof selectedLink.count === "number" && <span className="num">{selectedLink.count} observations</span>}
+            <span className={`hg-conf hg-conf-${confidenceOf(selectedLink).toLowerCase()}`}>{w.confidences[confidenceOf(selectedLink)].label}</span>
+            <span className="num">{w.weightLabel} {Number(selectedLink.weight).toFixed(3)}</span>
+            {typeof selectedLink.count === "number" && <span className="num">{selectedLink.count} {w.observations}</span>}
           </div>
         </div>
       )}
@@ -522,13 +594,13 @@ function Canvas({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void
 }
 
 function kindOfNode(n: RawNode): KindId {
-  return n.type === "lesson" || n.type === "message" ? "note" : n.type in KIND ? (n.type as KindId) : "note";
+  return kindOf(n) ?? "note";
 }
 
-export function HiveGraph({ graph, onRefresh }: { graph: GraphJson; onRefresh?: () => void }) {
+export function HiveGraph({ graph, onRefresh, words }: { graph: GraphJson; onRefresh?: () => void; words?: Partial<HiveGraphWords> }) {
   return (
     <ReactFlowProvider>
-      <Canvas graph={graph} onRefresh={onRefresh} />
+      <Canvas graph={graph} onRefresh={onRefresh} words={words} />
     </ReactFlowProvider>
   );
 }

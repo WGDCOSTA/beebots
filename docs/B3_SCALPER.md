@@ -492,6 +492,9 @@ Fica no Painel geral, na aba **B3-flex** (`#/admin/b3-flex`). Tudo é dinheiro f
 - **Colmeia**: o que cada abelha faz agora. Toque em uma para perguntar o que ela espera, por que entrou, como vai, o que
   já foi provado e quanto pode perder. As respostas saem dos números dela, sem IA. Dá para pôr até 4 lado a lado.
 - **Mapa vivo**: os preços, as abelhas, os limites e as contas, ligados. As linhas andam quando uma abelha opera.
+- **Laboratório**: o ranking unificado das estratégias (congeladas, aprendidas e da Oficina, separando pregões novos dos já
+  vistos), a evolução das lições confirmadas e contestadas de cada IA, o placar das ideias sugeridas contra a busca da semana,
+  o grafo interativo da memória da colmeia e a busca em grafo (`/b3/hive-mind`).
 - **Oficina**: monte uma estratégia com 1 gatilho e até 6 filtros, horário, stop e saída, ou comece pela cópia de uma
   abelha.
 - **Aparência**: quais gráficos aparecem, em que ordem, quantos lado a lado, de quanto em quanto tempo atualiza e um som

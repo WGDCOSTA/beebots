@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confidenceOf, freshIds, kindOf, neighbourhood, visibleGraph, type RawLink, type RawNode } from "../dashboard/src/hiveGraphModel.js";
+import { confidenceOf, freshIds, kindOf, matches, neighbourhood, visibleGraph, type RawLink, type RawNode } from "../dashboard/src/hiveGraphModel.js";
 
 const n = (id: string, type: string): RawNode => ({ id, type, label: id, updated_at: 1 });
 const l = (source: string, target: string, relation = "adopts"): RawLink => ({ source, target, relation, weight: 1 });
@@ -8,12 +8,17 @@ const links = [l("a", "b"), l("b", "c", "performs_on"), l("c", "d"), l("a", "f")
 const none = { hiddenKinds: new Set<never>(), hiddenConf: new Set<never>(), ego: null, hops: 1 };
 
 describe("hive graph model", () => {
-  it("maps kinds, folding lessons and messages, dropping unknown types", () => {
+  it("maps kinds, folding lessons, messages and B3 nodes, dropping unknown types", () => {
     expect(kindOf(n("x", "lesson"))).toBe("note");
     expect(kindOf(n("x", "message"))).toBe("note");
     expect(kindOf(n("x", "style"))).toBe("style");
+    expect(kindOf(n("x", "regime"))).toBe("style");
+    expect(kindOf(n("x", "topic"))).toBe("style");
+    expect(kindOf(n("x", "pattern"))).toBe("skill");
     expect(kindOf(n("x", "run"))).toBe("experiment");
     expect(kindOf(n("x", "experiment"))).toBe("experiment");
+    expect(kindOf(n("x", "unknown"))).toBeNull();
+    expect(matches({ id: "bee:varrida-queda", type: "bee", label: "Faísca", updated_at: 1 }, "faisca")).toBe(true);
   });
   it("classifies confidence, preferring what the server sent", () => {
     expect(confidenceOf(l("a", "b", "traded"))).toBe("EXTRACTED");

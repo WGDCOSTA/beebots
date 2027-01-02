@@ -614,3 +614,103 @@
     animation: none !important;
   }
 }
+
+/* laboratory & hive memory tab */
+.fx-lab {
+  display: grid;
+  gap: 14px;
+}
+.fx-lab-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.fx-lab-top .b3-warning {
+  margin: 0;
+  flex: 1 1 520px;
+}
+.fx-lab-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.fx-lab-filters .chips {
+  margin: 0;
+}
+.fx-lab-filters .pinput {
+  min-width: 210px;
+}
+.fx-origin {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--card-2);
+  color: var(--text-2);
+}
+.fx-lab-expand {
+  padding: 10px 6px;
+  display: grid;
+  gap: 10px;
+}
+.fx-lab-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px 24px;
+}
+.fx-lab-facts {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.fx-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.fx-lesson {
+  background: var(--card-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px;
+  display: grid;
+  gap: 6px;
+}
+.fx-lesson.is-confirmada {
+  box-shadow: inset 3px 0 0 var(--good);
+}
+.fx-lesson.is-contestada {
+  box-shadow: inset 3px 0 0 var(--critical);
+}
+.fx-lesson-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+.fx-lesson-state {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+}
+.fx-lesson-text {
+  margin: 0;
+  line-height: 1.45;
+}
+.fx-lesson-checks {
+  display: grid;
+  gap: 3px;
+  padding-top: 4px;
+  border-top: 1px solid var(--line);
+}
