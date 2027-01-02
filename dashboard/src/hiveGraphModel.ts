@@ -34,13 +34,15 @@ export const KIND = Object.fromEntries(KINDS.map((k) => [k.id, k])) as Record<Ki
 export function kindOf(n: Pick<RawNode, "type">): KindId | null {
   if (n.type === "lesson" || n.type === "message") return "note";
   if (n.type === "run" || n.type === "experiment") return "experiment";
+  if (n.type === "regime" || n.type === "topic") return "style";
+  if (n.type === "pattern") return "skill";
   return n.type in KIND ? (n.type as KindId) : null;
 }
 
 export type Confidence = "EXTRACTED" | "INFERRED" | "AMBIGUOUS";
 export const CONFIDENCES: Confidence[] = ["EXTRACTED", "INFERRED", "AMBIGUOUS"];
 /** Mirrors src/graph/memory.ts: a measured fact is EXTRACTED, everything a brain concluded is INFERRED. */
-const FACTS = new Set(["traded", "performs_on", "ranked", "authored", "tested", "tested_skill", "restricted_to", "thinks_with", "to", "said", "learned"]);
+const FACTS = new Set(["traded", "performs_on", "met", "ranked", "authored", "tested", "tested_skill", "restricted_to", "thinks_with", "to", "said", "learned"]);
 export function confidenceOf(l: Pick<RawLink, "relation" | "confidence">): Confidence {
   if (l.confidence === "EXTRACTED" || l.confidence === "INFERRED" || l.confidence === "AMBIGUOUS") return l.confidence;
   return FACTS.has(l.relation) ? "EXTRACTED" : "INFERRED";
@@ -76,9 +78,11 @@ export function neighbourhood(from: string, links: readonly RawLink[], hops: num
   return seen;
 }
 
+const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 export function matches(n: RawNode, q: string): boolean {
-  const s = q.trim().toLowerCase();
-  return !s || titleOf(n).toLowerCase().includes(s) || n.label.toLowerCase().includes(s) || n.type.includes(s);
+  const s = fold(q.trim());
+  return !s || fold(titleOf(n)).includes(s) || fold(n.label).includes(s) || fold(n.type).includes(s);
 }
 
 /** The subgraph the view shows: kind filter, confidence filter, ego network. Search does not filter, it highlights. */

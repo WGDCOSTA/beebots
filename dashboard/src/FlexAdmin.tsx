@@ -11,6 +11,7 @@ import { at, big, Card, count, DeskAdmin, DeskCard, halfOf, HalfKpi, Kpi, nameOf
 import "./flex.css";
 import { flexCards } from "./FlexCharts";
 import { Hive } from "./FlexHive";
+import { FlexLab } from "./FlexLab";
 import { LiveMap } from "./FlexMap";
 import { beesOf, moved, PREFS, readPrefs, type Prefs } from "./flexModel";
 import { Studio } from "./FlexStudio";
@@ -210,6 +211,7 @@ export function FlexAdmin(props: { v: AdminView; onView: (v: AdminView) => void;
       extra: [
         { id: "colmeia", icon: "⬡", label: "Colmeia", group: "Acompanhar", bar: true, view: (m, t) => <Hive m={m} tools={t} onEdit={editing(t.open)} /> },
         { id: "mapa", icon: "⌬", label: "Mapa vivo", group: "Acompanhar", bar: true, view: (m, t) => <LiveMap m={m} tools={t} motion={p.motion} onEdit={editing(t.open)} /> },
+        { id: "lab", icon: "⚗", label: "Laboratório", group: "Acompanhar", view: (_, t) => <FlexLab onEdit={editing(t.open)} onOut={props.onOut} /> },
         { id: "oficina", icon: "✎", label: "Oficina", group: "Criar", view: () => <Studio first={edit} onDone={done} /> },
         { id: "ajustes", icon: "◐", label: "Aparência", group: "Ajustar", view: () => <Settings p={p} set={set} /> },
       ],
