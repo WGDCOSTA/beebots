@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { Admin } from "./Admin";
 import { ArenaPage } from "./ArenaPage";
+import { AssistenteSphere } from "./AssistenteSphere";
 import { B3Page } from "./B3Page";
 import { BunnyPage } from "./BunnyPage";
 import { CrewPage } from "./Crew";
@@ -24,9 +25,9 @@ function Routes() {
     return () => window.removeEventListener("hashchange", on);
   }, []);
   if (route === "lab") return <LabPage />;
-  if (route === "admin") return <Admin />;
+  if (route === "admin") return <><Admin /><AssistenteSphere /></>;
   if (route === "arena") return <ArenaPage />;
-  if (route === "b3") return <B3Page />;
+  if (route === "b3") return <><B3Page /><AssistenteSphere /></>;
   if (route === "bunny") return <BunnyPage />;
   if (route === "farmer") return <FarmerPage />;
   if (route === "crew") return <CrewPage />;
