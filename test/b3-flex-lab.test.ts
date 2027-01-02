@@ -418,7 +418,7 @@ describe("B3-flex strategy lab & hive memory", () => {
       gold: new GoldAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, now, log: () => {} }),
       forex: new ForexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now, log: () => {} }),
       indices: new IndexAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), pause: () => null, tell: () => {}, now, log: () => {} }),
-      night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => null, index: () => null, bars: () => [], pause: () => null, now, log: () => {} }),
+      night: new NightAgent({ path: ":memory:", fetch: async () => new Response("", { status: 503 }), dollar: () => signals.dollar(), index: () => signals.index(), bars: () => [], pause: () => null, now, log: () => {} }),
       workshop,
       newsroom: new Newsroom({ path: ":memory:", key: () => null, fetch: async () => new Response("", { status: 503 }), price: () => null, move: () => null, tell: () => {}, grave: () => {}, now, log: () => {} }),
       newsKey,

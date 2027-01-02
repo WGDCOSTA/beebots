@@ -1,11 +1,10 @@
 // The strategy lab and memory of B3-flex: the hive's graph (facts vs opinions vs disagreements), how the AIs' lessons and
 // ideas evolved session by session, and one honest table across frozen rules, learned ideas and the owner's workshop.
 // Nothing here changes a rule, opens a vault or places an order.
-import type { GraphEdge, GraphNode, KnowledgeGraph } from "../../graph/graph.js";
+import type { GraphNode, KnowledgeGraph } from "../../graph/graph.js";
 import { communities, conflicts, godNodes, subgraph, type Confidence } from "../../graph/memory.js";
 import { b3Date } from "../calendar.js";
 import type { Deal } from "../fx-metrics.js";
-import type { HiveView, Lesson } from "../hive/hive.js";
 import { beeName } from "../names.js";
 import { BRAIN, WHO, type Who } from "../opinion/brains.js";
 import { methodOf } from "../scalp/change.js";
@@ -184,6 +183,30 @@ export interface BrainScoreRow {
   ideasTeam: number;
 }
 
+export type LessonState = "confirmada" | "contestada" | "espera";
+export type HiveAiState = "sem-pregao" | "sem-chave" | "desligada" | "antigo" | "esperando" | "falando" | "teto" | "pronta";
+
+export interface HiveLessonInput {
+  date: string;
+  brain: Who;
+  bee: string | null;
+  text: string;
+  state: LessonState;
+  checks: Array<{ brain: Who; agree: boolean; why: string }>;
+}
+
+export interface HiveViewInput {
+  facts: { until: string | null };
+  talks: Array<{ date: string }>;
+  ideas: Array<{ brain: Who; suggested: number; refused: number; tested: number; past: number; stage: number; team: number }>;
+  ai: {
+    ceiling: number;
+    speaking: Who | null;
+    state: HiveAiState;
+    brains: Array<{ id: Who; on: boolean }>;
+  };
+}
+
 export interface LessonRow {
   id: string;
   date: string;
@@ -192,7 +215,7 @@ export interface LessonRow {
   bee: string | null;
   beeLabel: string | null;
   text: string;
-  state: Lesson["state"];
+  state: LessonState;
   checks: Array<{ brain: Who; brainLabel: string; verdict: "confere" | "contesta"; why: string }>;
 }
 
@@ -242,7 +265,7 @@ export interface FlexLabView {
     until: string | null;
   };
   knowledge: {
-    aiState: HiveView["ai"]["state"];
+    aiState: HiveAiState;
     speaking: Who | null;
     ceiling: number;
     sessionsTalked: number;
@@ -268,7 +291,7 @@ export interface FlexLabView {
 }
 
 export interface FlexLabDeps {
-  hive: { view(): HiveView; allLessons(): Lesson[]; graph: KnowledgeGraph };
+  hive: { view(): HiveViewInput; allLessons(): HiveLessonInput[]; graph: KnowledgeGraph };
   diary: DiaryDay[];
   draws: ReadonlyMap<string, ReadonlyMap<string, number[]>>;
   learn: {
