@@ -16,6 +16,7 @@ O produto se chama Glitchbunny nas telas de cripto; o código e o repositório c
 | Parte | Estado |
 |---|---|
 | Sinais, time, treino, diário e telas da B3 | Funcionando |
+| Assistente B3 (`#/b3/assistente` + esfera de voz) | Chat, 12 quadros, painéis salvos, voz ElevenLabs e confirmação Antes/Depois prontos |
 | Contagem oficial das regras da B3 | Começa em **04/01/2027**. Antes disso é ensaio |
 | Time do mini índice: Mola, Aurora e Faísca | Lucro na prova de 2014 a 2018, prejuízo em dezembro de 2026 |
 | Cérebros de IA (Jev, Claude, ChatGPT, GLM, Kimi) | Ligados por chave do dono. Nenhum passou nos testes |

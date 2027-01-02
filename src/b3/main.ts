@@ -1,6 +1,7 @@
 // The B3 engine: its own process and database, separate from the crypto engine. It receives market data and shows it.
 // It also shows the signals of the frozen rules, and a team of agents that follow them with made-up money. A gold agent, a forex team, one of the indices and one of the night read public prices abroad, and one more reads the news. It cannot trade: there is no order code here or in the reader.
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -39,6 +40,9 @@ import { Newsroom } from "./news/room.js";
 import type { Market } from "./news/topics.js";
 import { NightAgent } from "./night/agent.js";
 import { askBrain, KEY, tryBrain } from "./opinion/brains.js";
+import { AssistantService } from "./assistente/service.js";
+import { AssistantStore } from "./assistente/store.js";
+import { ELEVENLABS_KEY, VoiceService } from "./assistente/voice.js";
 import { Panel } from "./opinion/panel.js";
 import { Phone } from "./phone.js";
 import { DiaryStore } from "./scalp/diary-store.js";
@@ -232,7 +236,36 @@ function main(): void {
       team: new Team({ limits, paused: (id) => paused(id) || stopped(id), live: mineLive, rules, days: () => [], pause: (at, asset) => agenda.pause(at) ?? newsroom.pause(at, asset), log: (s) => log.warn(redactString(s)) }),
     }),
   });
-  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
+  const assistantStore = new AssistantStore(join(cfg.dir, "assistente.sqlite"));
+  const elevenlabsKey = new NewsKey(cfg.dir, ELEVENLABS_KEY);
+  const voice = new VoiceService({ key: elevenlabsKey, store: assistantStore, now: Date.now });
+  const assistente = new AssistantService({
+    store: assistantStore,
+    market,
+    signals,
+    team,
+    diary: () => {
+      const file = join(cfg.dir, "sinais.sqlite");
+      if (!existsSync(file)) return [];
+      const ds = new DiaryStore(file, { readOnly: true });
+      try {
+        return ds.days();
+      } finally {
+        ds.close();
+      }
+    },
+    newsroom,
+    gold,
+    forex,
+    indices,
+    claudeKey,
+    aiKeys,
+    controls,
+    phone,
+    operator,
+    now: Date.now,
+  });
+  const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), assistente, voice, elevenlabsKey, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });
   server.on("listening", () => {
     log.info("b3 engine listening", { port: cfg.port });
     copy();
@@ -259,6 +292,7 @@ function main(): void {
     clearInterval(copies);
     server.close(() => {
       store.close();
+      assistantStore.close();
       live.stop();
       workshop.stop();
       mineLive.stop();

@@ -14,10 +14,11 @@ interface Care {
   news: Key;
   note: Key;
   jev: Key;
+  elevenlabs?: Key;
   ais: Record<Ai, Key>;
 }
 type Ai = "openai" | "kimi" | "zai";
-type Action = "celular" | "teste" | "copia" | "nuvem" | "noticias" | "nota" | "jev" | Ai;
+type Action = "celular" | "teste" | "copia" | "nuvem" | "noticias" | "nota" | "jev" | "elevenlabs" | Ai;
 const AIS: Array<{ id: Ai; name: string; vendor: string; site: string }> = [
   { id: "openai", name: "ChatGPT", vendor: "OpenAI", site: "platform.openai.com" },
   { id: "kimi", name: "Kimi", vendor: "Moonshot", site: "platform.kimi.ai" },
@@ -54,7 +55,7 @@ export function B3Care() {
     }
     setBusy(null);
   };
-  const { phone, copies, cloud, news, note, jev, ais } = care;
+  const { phone, copies, cloud, news, note, jev, elevenlabs, ais } = care;
   return (
     <section className="b3-care">
       <article>
@@ -135,6 +136,12 @@ export function B3Care() {
           É pago por uso, na sua conta da TypeSafe. Com a chave salva ele começa a votar, até o teto por dia escolhido em <a href="#/b3/colmeia/jev">Colmeia, Voto do Jev</a>. Vão só os dados do mercado e o resultado da regra.
         </p>
       </KeyCard>
+      {elevenlabs && (
+        <KeyCard title="Voz do Assistente (ElevenLabs)" label="API Key da sua conta em elevenlabs.io (pode ser restrita só para voz)" to="a ElevenLabs" of={elevenlabs} busy={busy} what="elevenlabs" save={act}>
+          <p>Dá voz em português ao Assistente (modelo Flash v2.5) e transcrição opcional pelo Scribe. Fica só neste servidor local e nunca vai para o navegador, logs ou cópia de segurança.</p>
+          <p className="b3-muted">Sem esta chave, o chat, os painéis e a transcrição pelo navegador continuam funcionando normalmente.</p>
+        </KeyCard>
+      )}
       {failed && (
         <p className="b3-warning" role="alert">
           ■ Não foi possível concluir. Se colou uma chave, veja se ela está inteira. Confira também se o Beebots B3 está aberto e tente de novo.
