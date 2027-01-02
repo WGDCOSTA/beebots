@@ -64,7 +64,7 @@ function Now() {
   );
 }
 
-export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "evolucao" | "colmeia" | "placar" | "estatisticas" | "agressores" | "indicadores" | "dados" | "diario" | "scalper"; onLeft?: () => void; children?: ReactNode }) {
+export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "evolucao" | "colmeia" | "placar" | "estatisticas" | "agressores" | "indicadores" | "dados" | "diario" | "scalper" | "assistente"; onLeft?: () => void; children?: ReactNode }) {
   const logout = async () => {
     await fetch("/b3/logout", { method: "POST" }).catch(() => null);
     onLeft?.();
@@ -97,6 +97,9 @@ export function Head({ tab, onLeft, children }: { tab: "inicio" | "mercados" | "
         </a>
         <a href="#/b3/indicadores" aria-current={tab === "indicadores" ? "page" : undefined}>
           Indicadores
+        </a>
+        <a href="#/b3/assistente" aria-current={tab === "assistente" ? "page" : undefined}>
+          Assistente
         </a>
         <a href="#/b3/diario" aria-current={tab === "diario" ? "page" : undefined}>
           Diário

@@ -57,6 +57,7 @@ import type { SceneBook } from "./stats/scenes.js";
 import { statsReport } from "./stats/report.js";
 import type { Tape } from "./stats/tape.js";
 import type { Copier } from "./backup.js";
+import type { AssistantService } from "./assistente/service.js";
 import type { Cloud } from "./cloud.js";
 import { tablesSql } from "./cloud-tables.js";
 import type { Ingest } from "./ingest.js";
@@ -91,7 +92,7 @@ const sameSecret = (a: string, b: string) => timingSafeEqual(digest(a), digest(b
 
 const BROKEN = "Salve os limites primeiro: o arquivo das suas escolhas está com defeito.";
 export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; market: B3Market; signals: LiveSignals; team: Team; operator: OperatorLink; agenda: Agenda; live: LiveStore; gold: GoldAgent; forex: ForexAgent; indices: IndexAgent; night: NightAgent; workshop: Workshop; newsroom: Newsroom; newsKey: NewsKey; critic: Critic; claudeKey: NewsKey; panel: Panel; hive: Hive; jev: SecondVote; jevKey: NewsKey; duel: Duel; aiKeys: Record<Exclude<Who, "claude">, NewsKey>; world: World; pressure: Pressure; tape: Tape; readings: Readings; brokers: Brokers;
-  scenes: SceneBook; phone: Phone; copier: Copier; cloud: Cloud; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; now?: () => number }): http.Server {
+  scenes: SceneBook; phone: Phone; copier: Copier; cloud: Cloud; board: Board; controls: Controls; journal: Journal; crypto: CryptoBridge; assistente?: AssistantService; now?: () => number }): http.Server {
   const now = d.now ?? Date.now;
   const gate = new PasswordGate("x-owner-password", () => d.auth.passwordHash, "b3 login", now);
   const sessions = new Map<string, number>();
@@ -222,6 +223,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/jev":
       case "GET /b3/placar":
       case "POST /b3/placar":
+      case "GET /b3/assistente/estado":
+      case "POST /b3/assistente/chat":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -252,6 +255,8 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/colmeia") return req.method === "GET" ? send(res, 200, d.hive.view()) : talk(req, res);
     if (path === "/b3/jev") return req.method === "GET" ? send(res, 200, d.jev.view()) : vote(req, res);
     if (path === "/b3/placar") return req.method === "GET" ? send(res, 200, d.duel.view()) : note(req, res);
+    if (path === "/b3/assistente/estado") return d.assistente ? send(res, 200, d.assistente.state()) : send(res, 503, { error: "Assistente indisponível." });
+    if (path === "/b3/assistente/chat") return assistenteChat(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -266,6 +271,22 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (lab) return (lab[1] === "daily" ? dailyLab : scalpLab)(decoded(lab[2]), res);
     sessions.delete(id);
     res.writeHead(204, { "set-cookie": `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0` }).end();
+  }
+
+  async function assistenteChat(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.assistente) return send(res, 503, { error: "Assistente indisponível." });
+    let body: unknown;
+    try {
+      body = await readJson(req, 16 * 1024);
+    } catch {
+      return send(res, 400, { error: "Pedido inválido ou muito grande." });
+    }
+    try {
+      return send(res, 200, await d.assistente.chat(body));
+    } catch (err) {
+      if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      throw err;
+    }
   }
 
   const diary = () => {

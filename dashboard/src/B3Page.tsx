@@ -1,6 +1,7 @@
 // The pages of #/b3, and #/b3/dados: is the Brazilian market data arriving, and can it be trusted? Portuguese only, behind the owner's password, and
 // read-only. Prices disappear as soon as the feed stops: an old quote must never look like a current one.
 import { B3Aggressors } from "./B3Aggressors";
+import { B3Assistente } from "./B3Assistente";
 import { useEffect, useState } from "react";
 import { B3Care } from "./B3Care";
 import { B3Daily } from "./B3Daily";
@@ -93,6 +94,7 @@ export function B3Page() {
   if (name === "colmeia") return item === "mapa" ? <B3Trail /> : item === "jev" ? <B3Jev /> : <B3Hive />;
   if (name === "estatisticas") return <B3Stats />;
   if (name === "agressores") return <B3Aggressors />;
+  if (name === "assistente") return <B3Assistente />;
   if (name === "noticias" || name === "exterior" || name === "ouro" || name === "forex") return <B3More name={name} />;
   return name === "dados" ? <LiveData /> : <B3Home />;
 }
