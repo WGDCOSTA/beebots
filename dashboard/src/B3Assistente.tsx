@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { AssistantStateView, ChatResponse, SavedPanel, Widget, WidgetKind } from "../../src/b3/assistente/types.js";
+import type { AssistantStateView, ChatResponse, PendingConfirmation, SavedPanel, Widget, WidgetKind } from "../../src/b3/assistente/types.js";
 import type { Who } from "../../src/b3/opinion/brains.js";
 import { WIDGET_LABELS, WidgetCard } from "./B3AssistenteWidgets";
 import { useAssistenteVoice, type SttMode } from "./assistenteVoice";
@@ -42,6 +42,7 @@ export function B3Assistente() {
   const [widgets, setWidgets] = useState<Widget[]>(DEFAULT_WIDGETS);
   const [addKind, setAddKind] = useState<WidgetKind>("candles");
   const [confirmDelete, setConfirmDelete] = useState<SavedPanel | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingConfirmation | null>(null);
   const voice = useAssistenteVoice();
 
   const load = useCallback(async () => {
@@ -106,6 +107,7 @@ export function B3Assistente() {
         return;
       }
       setMessages((m) => [...m, { role: "assistant", text: data.reply, tools: data.toolsUsed, openRoute: data.openRoute }]);
+      if (data.pendingConfirmation) setPendingAction(data.pendingConfirmation);
       if (state?.voice?.configured && !voice.prefs.textOnly) void voice.speak(data.reply);
       if (data.panel) {
         setPanelName(data.panel.name);
@@ -120,6 +122,20 @@ export function B3Assistente() {
     } finally {
       setSending(false);
     }
+  };
+
+  const onConfirmAction = async (confirmed: boolean) => {
+    if (!pendingAction) return;
+    const id = pendingAction.id;
+    setPendingAction(null);
+    const r = await fetch("/b3/assistente/confirmar", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id, confirmed }),
+    });
+    const res = (await r.json().catch(() => null)) as { message?: string; error?: string } | null;
+    setMessages((m) => [...m, { role: "assistant", text: res?.message ?? res?.error ?? (confirmed ? "Confirmado." : "Cancelado.") }]);
+    void load();
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -286,6 +302,22 @@ export function B3Assistente() {
               </div>
             ))}
           </div>
+
+          {pendingAction && (
+            <div role="alert" style={{ padding: "0.75rem", marginBottom: "0.75rem", borderRadius: "8px", border: "1px solid #fbbf24", background: "rgba(251, 191, 36, 0.1)" }}>
+              <strong>{pendingAction.title}</strong>
+              <div style={{ fontSize: "0.88em", marginTop: "0.25rem" }}>Antes: {pendingAction.before}</div>
+              <div style={{ fontSize: "0.88em" }}>Depois: {pendingAction.after}</div>
+              <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.5rem" }}>
+                <button type="button" onClick={() => void onConfirmAction(true)}>
+                  Confirmar
+                </button>
+                <button type="button" onClick={() => void onConfirmAction(false)}>
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
 
           <form onSubmit={onSubmit} style={{ display: "flex", gap: "0.5rem" }}>
             <input

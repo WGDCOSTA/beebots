@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
-import type { ChatResponse } from "../../src/b3/assistente/types.js";
+import type { ChatResponse, PendingConfirmation } from "../../src/b3/assistente/types.js";
 import { useAssistenteVoice } from "./assistenteVoice";
 
 export type SphereState = "parada" | "ouvindo" | "pensando" | "falando";
@@ -58,6 +58,7 @@ export function AssistenteSphere() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [reply, setReply] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingConfirmation | null>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
   const volumeRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -103,6 +104,7 @@ export function AssistenteSphere() {
           return;
         }
         setReply(data.reply);
+        if (data.pendingConfirmation) setPending(data.pendingConfirmation);
         if (data.openRoute) location.hash = data.openRoute;
         if (!voice.prefs.textOnly) void voice.speak(data.reply);
         setState("parada");
@@ -328,6 +330,38 @@ export function AssistenteSphere() {
             </a>
           </div>
           {reply && <p style={{ fontSize: "0.86em", margin: "0 0 0.6rem", whiteSpace: "pre-wrap", maxHeight: "160px", overflowY: "auto" }}>{reply}</p>}
+          {pending && (
+            <div role="alert" style={{ padding: "0.55rem", marginBottom: "0.6rem", borderRadius: "8px", border: "1px solid #fbbf24", background: "rgba(251,191,36,0.12)", fontSize: "0.82em" }}>
+              <strong>{pending.title}</strong>
+              <div>Antes: {pending.before}</div>
+              <div>Depois: {pending.after}</div>
+              <div style={{ display: "flex", gap: "0.4rem", marginTop: "0.4rem" }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const id = pending.id;
+                    setPending(null);
+                    const r = await fetch("/b3/assistente/confirmar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, confirmed: true }) });
+                    const d = (await r.json().catch(() => null)) as { message?: string } | null;
+                    if (d?.message) setReply(d.message);
+                  }}
+                >
+                  Confirmar
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const id = pending.id;
+                    setPending(null);
+                    await fetch("/b3/assistente/confirmar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, confirmed: false }) });
+                    setReply("Alteração cancelada.");
+                  }}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          )}
           <form onSubmit={sendQuick} style={{ display: "flex", gap: "0.4rem" }}>
             <input
               type="text"

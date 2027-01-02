@@ -260,6 +260,9 @@ function main(): void {
     indices,
     claudeKey,
     aiKeys,
+    controls,
+    phone,
+    operator,
     now: Date.now,
   });
   const server = startB3Server({ workshop, cfg, auth, ingest: new Ingest(store), market, signals, team, operator, agenda, live, gold, forex, indices, night, newsroom, newsKey, critic, claudeKey, panel, hive, jev, jevKey, duel, aiKeys, world: new World({ fetch }), pressure, tape: new Tape(), readings: new Readings(store), brokers: new Brokers(cfg.dir), scenes: new SceneBook(store), phone, copier, cloud, controls, journal, crypto: new CryptoBridge(cfg.cryptoUrl), assistente, voice, elevenlabsKey, board: new Board({ store, before: (asset) => signals.earlier(asset), gold: (minutes) => gold.candles(minutes) }) });

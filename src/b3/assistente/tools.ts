@@ -250,5 +250,8 @@ export function runTool(deps: ToolDeps, call: ToolCall): ToolOutput {
         panel: dup ? { name: dup.name, widgets: dup.widgets } : undefined,
       };
     }
+
+    default:
+      return { tool: call.tool, data: { erro: "Ferramenta requer confirmação ou execução direta." } };
   }
 }

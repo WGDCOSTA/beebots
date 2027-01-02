@@ -315,4 +315,74 @@ describe("B3 Assistente (Etapa 1)", () => {
     await expect(voice.transcribe(Buffer.from([1, 2, 3, 4]), "audio/webm")).rejects.toThrow("Limite diário de gasto de voz atingido");
     store.close();
   });
+
+  it("exige clique de confirmação (Antes/Depois) no Nível 2 e executa parar_tudo imediatamente", async () => {
+    const store = new AssistantStore(":memory:");
+    let paused = false;
+    const pressed: string[] = [];
+    const nowMs = 1_800_000_000_000;
+    let mode: "pause" | "stop" | "restart" = "pause";
+
+    const svc = new AssistantService({
+      store,
+      claudeKey: makeKey("sk-ant-test-key-0000000000"),
+      aiKeys: { openai: makeKey(null), kimi: makeKey(null), zai: makeKey(null) },
+      now: () => nowMs,
+      market: { snapshot: () => ({ now: nowMs, reader: { connected: true, lastSeenAt: nowMs }, latency: null, rejectsToday: 0, warnings: [], assets: [] }) } as never,
+      signals: { view: () => ({ assets: [], rules: [], error: null }) } as never,
+      team: { view: () => ({ bees: [{ method: "recuo-dia-estreito", name: "Mola", asset: "WIN", training: false, position: null, today: { reais: 0, trades: 0 }, stopped: null, retired: null, account: { balance: 0, trades: 0, wins: 0 } }] }) } as never,
+      diary: () => [],
+      newsroom: { view: () => ({ alert: null, today: [], headlines: [], latest: [], checkedAt: nowMs }) } as never,
+      gold: { view: () => ({ bees: [] }) } as never,
+      forex: { view: () => ({ bees: [] }) } as never,
+      indices: { view: () => ({ bees: [] }) } as never,
+      controls: {
+        paused: () => paused,
+        pause: (_id: string, on: boolean) => {
+          paused = on;
+          return true;
+        },
+        limits: () => ({ risk: 500, day: 2000, contracts: 5 }),
+        setLimits: () => null,
+        voice: () => null,
+        setVoice: () => true,
+      } as never,
+      operator: {
+        view: () => ({ state: "ligado" }),
+        press: (w: string) => pressed.push(w),
+      } as never,
+      ask: async (_who, _key, ask) => {
+        if (ask.name === "assistente_plano") {
+          const tool = mode === "pause" ? { tool: "pausar_abelha", args: { abelhaId: "Mola", pausada: true } } : mode === "stop" ? { tool: "parar_tudo", args: {} } : { tool: "religar_operador", args: {} };
+          return { data: { toolCalls: [tool] } as never, model: "mock", usd: 0.001 };
+        }
+        return { data: { reply: "Ok." } as never, model: "mock", usd: 0.001 };
+      },
+    });
+
+    // Nível 2: não executa durante o chat, nem com "sim" na conversa
+    const askPause = await svc.chat({ message: "Pausa a Mola" });
+    expect(paused).toBe(false);
+    expect(askPause.pendingConfirmation?.before).toContain("ativa");
+    expect(askPause.pendingConfirmation?.after).toContain("pausada");
+
+    // Só executa com confirmação explícita por clique
+    const confirmed = svc.confirm({ id: askPause.pendingConfirmation!.id, confirmed: true });
+    expect(confirmed.applied).toBe(true);
+    expect(paused).toBe(true);
+
+    // Exceção de segurança: parar_tudo é imediato
+    mode = "stop";
+    await svc.chat({ message: "Parar tudo!" });
+    expect(pressed).toEqual(["parar"]);
+
+    // Religar exige confirmação
+    mode = "restart";
+    const askRestart = await svc.chat({ message: "Religar operador" });
+    expect(pressed).toEqual(["parar"]);
+    expect(askRestart.pendingConfirmation?.tool).toBe("religar_operador");
+    svc.confirm({ id: askRestart.pendingConfirmation!.id, confirmed: false });
+    expect(pressed).toEqual(["parar"]);
+    store.close();
+  });
 });

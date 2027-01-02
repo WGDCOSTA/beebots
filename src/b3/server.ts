@@ -232,6 +232,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       case "POST /b3/assistente/paineis/acao":
       case "POST /b3/assistente/voz/falar":
       case "POST /b3/assistente/voz/ouvir":
+      case "POST /b3/assistente/confirmar":
         break;
       default:
         return send(res, 404, { error: "not found" });
@@ -268,6 +269,7 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
     if (path === "/b3/assistente/paineis/acao") return assistentePainelAcao(req, res);
     if (path === "/b3/assistente/voz/falar") return assistenteFalar(req, res);
     if (path === "/b3/assistente/voz/ouvir") return assistenteOuvir(req, res);
+    if (path === "/b3/assistente/confirmar") return assistenteConfirmar(req, res);
     if (lab?.[1] === "stats") {
       const [name, part, ...more] = (lab[2] ?? "").split("/");
       const asset = ASSETS.find((a) => a === name);
@@ -365,6 +367,22 @@ export function startB3Server(d: { cfg: B3Config; auth: B3Auth; ingest: Ingest; 
       return send(res, 200, await d.voice.transcribe(Buffer.concat(chunks), mime));
     } catch (err) {
       return send(res, 502, { error: err instanceof Error ? err.message : "Falha na transcrição." });
+    }
+  }
+
+  async function assistenteConfirmar(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!d.assistente) return send(res, 503, { error: "Assistente indisponível." });
+    let body: unknown;
+    try {
+      body = await readJson(req, 4096);
+    } catch {
+      return send(res, 400, { error: "Pedido inválido." });
+    }
+    try {
+      return send(res, 200, d.assistente.confirm(body));
+    } catch (err) {
+      if (err instanceof ZodError) return send(res, 400, { error: err.issues[0]?.message ?? "Entrada inválida." });
+      return send(res, 400, { error: err instanceof Error ? err.message : "Não foi possível confirmar." });
     }
   }
 

@@ -75,6 +75,17 @@ export interface SavedPanel {
   updatedAt: number;
 }
 
+export const LEVEL2_TOOLS = [
+  "pausar_abelha",
+  "mudar_limites",
+  "mudar_avisos",
+  "mudar_voz_abelha",
+  "apagar_painel",
+  "religar_operador",
+] as const;
+
+export type Level2Tool = (typeof LEVEL2_TOOLS)[number];
+
 export const TOOL_NAMES = [
   "ler_saude",
   "ler_cotacoes",
@@ -89,7 +100,22 @@ export const TOOL_NAMES = [
   "abrir_painel",
   "renomear_painel",
   "duplicar_painel",
+  "parar_tudo",
+  ...LEVEL2_TOOLS,
 ] as const;
+
+export const ConfirmRequestSchema = z.object({
+  id: z.string().trim().min(1).max(64),
+  confirmed: z.boolean(),
+});
+
+export interface PendingConfirmation {
+  id: string;
+  tool: Level2Tool;
+  title: string;
+  before: string;
+  after: string;
+}
 
 export type ToolName = (typeof TOOL_NAMES)[number];
 
@@ -110,6 +136,13 @@ export const ToolCallSchema = z.object({
       painelNome: z.string().trim().min(1).max(60).optional(),
       novoNome: z.string().trim().min(1).max(60).optional(),
       quadros: z.array(WidgetSchema).max(16).optional(),
+      abelhaId: z.string().trim().min(1).max(60).optional(),
+      pausada: z.boolean().optional(),
+      riscoReais: z.number().positive().optional(),
+      diaReais: z.number().positive().optional(),
+      contratos: z.number().int().positive().optional(),
+      avisosLigados: z.boolean().optional(),
+      iaVoz: z.union([z.enum(WHO), z.literal("rodizio")]).optional(),
     })
     .strict()
     .default({}),
@@ -164,6 +197,7 @@ export interface ChatResponse {
   toolsUsed: ToolName[];
   openRoute: AllowedRoute | null;
   panel?: { name: string; widgets: Widget[] } | null;
+  pendingConfirmation?: PendingConfirmation | null;
   warning: string | null;
   usage: {
     brain: Who | null;
